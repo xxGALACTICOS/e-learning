@@ -1,0 +1,31 @@
+<div class="flex flex-col mt-4">
+    <h1 class="text-center font-bold sm:text-2xl">Meet up with <span class="text-[#4378ea] underline">The Finest Teachers in Egypt</span></h1>
+    <section class="instructors">
+    <div class="instructors__inner">
+		<button type="button" class="instructors__arrow" (click)="showPrevious()" aria-label="Previous instructors">
+			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+		</button>
+
+		<swiper-container
+			#instructorSwiper
+			class="instructors__swiper"
+			slides-per-view="1.7"
+			space-between="12"
+			breakpoints='{"560":{"slidesPerView":3,"spaceBetween":16},"800":{"slidesPerView":6,"spaceBetween":15},"1100":{"slidesPerView":6,"spaceBetween":24}}'
+		>
+			@for (instructor of instructors; track instructor.name) {
+				<swiper-slide>
+					<article class="instructor-card">
+						<img class="instructor-card__portrait" [src]="instructor.image" [alt]="instructor.name" loading="lazy" [routerLink]="['/instructor', instructor.username]"/>
+						<h2>{{ instructor.name }}</h2>
+					</article>
+				</swiper-slide>
+			}
+		</swiper-container>
+
+		<button type="button" class="instructors__arrow" (click)="showNext()" aria-label="Next instructors">
+			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+		</button>
+	</div>
+    </section>
+</div>
