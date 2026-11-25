@@ -1,8 +1,9 @@
 import { Component } from '@angular/core';
 import { CourseCard } from '../course-card/course-card';
+import { FormsModule } from '@angular/forms';
 
 @Component({
-  imports: [CourseCard],
+  imports: [CourseCard, FormsModule],
   selector: 'app-courses-section',
   styleUrl: './courses-section.css',
   templateUrl: './courses-section.html',
@@ -25,4 +26,5 @@ export class CoursesSection {
       year: '2nd Secondary'
     }
   ];
+  userName = ''
 }
