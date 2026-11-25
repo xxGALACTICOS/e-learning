@@ -24,6 +24,20 @@ export class CoursesSection {
       title: 'Physics',
       instructor: 'Mohamed Ali',
       year: '2nd Secondary'
+    },
+    {
+      id: 3,
+      image: 'https://files.eduact.me/classrooms/blob1787821341608.webp',
+      title: '(Online) English - Eazy Englizy',
+      instructor: 'Mr Ibrahim Farid',
+      year: '3rd Secondary'
+    },
+    {
+      id: 4,
+      image: 'https://files.eduact.me/classrooms/blob1788445697133.webp',
+      title: 'Chemistry',
+      instructor: 'Sara Hassan',
+      year: '1st Secondary'
     }
   ];
   userName = ''
