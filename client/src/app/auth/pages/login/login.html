@@ -1,1 +1,33 @@
-<p>login works!</p>
+<app-auth-layout
+	heading="Welcome Back!"
+	submitLabel="Login"
+	footerText="Don't have an account?"
+	footerLinkText="Sign up"
+	footerLink="/signup"
+>
+	<div>
+		<label for="phone" class="mb-2 block text-sm font-semibold text-[#263650]">Phone number</label>
+		<input
+			id="phone"
+			name="phone"
+			type="tel"
+			autocomplete="tel"
+			placeholder="Enter your phone number"
+			required
+			class="w-full rounded-lg border border-gray-300 px-4 py-3 text-[#263650] outline-none transition focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
+		/>
+	</div>
+
+	<div>
+		<label for="password" class="mb-2 block text-sm font-semibold text-[#263650]">Password</label>
+		<input
+			id="password"
+			name="password"
+			type="password"
+			autocomplete="current-password"
+			placeholder="Enter your password"
+			required
+			class="w-full rounded-lg border border-gray-300 px-4 py-3 text-[#263650] outline-none transition focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
+		/>
+	</div>
+</app-auth-layout>

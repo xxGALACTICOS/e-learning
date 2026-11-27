@@ -1,0 +1,32 @@
+<div
+	class="grid min-h-[calc(100vh-8rem)] grid-cols-1 items-center gap-8 px-6 py-10 lg:grid-cols-2 lg:gap-12 lg:px-[8%] select-none"
+>
+	<section class="flex justify-center border border-gray-200 rounded-xl shadow-lg">
+		<div class="w-full max-w-md rounded-2xl bg-white p-8  sm:p-10">
+			<h1 class="text-lg font-extrabold text-gray-500 text-center">{{ heading }}</h1>
+
+			<form class="mt-8 space-y-5">
+				<ng-content />
+
+				<button
+					type="button"
+					class="w-full rounded-lg bg-[#4378ea] px-4 py-3 font-bold text-white transition hover:bg-[#3568d8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4378ea] cursor-pointer"
+				>
+					{{ submitLabel }}
+				</button>
+			</form>
+
+			<p class="mt-8 text-center text-sm text-gray-600">
+				{{ footerText }}
+				<a [routerLink]="footerLink" class="font-bold text-[#4378ea] hover:underline cursor-pointer">
+					{{ footerLinkText }}
+				</a>
+			</p>
+		</div>
+	</section>
+
+	<div class="flex justify-center">
+		<img class="h-auto w-full max-w-[440px] select-none" src="/images/landing-section.svg"
+			alt="A student learning online with a laptop" />
+	</div>
+</div>
