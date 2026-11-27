@@ -1,14 +1,8 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA, ElementRef, ViewChild } from '@angular/core';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, ElementRef, viewChild } from '@angular/core';
 import { register } from 'swiper/element/bundle';
 import { RouterLink } from '@angular/router';
 
 register();
-
-interface Instructor {
-  username: string;
-  name: string;
-  image: string;
-}
 
 interface SwiperElement extends HTMLElement {
   swiper: {
@@ -21,13 +15,12 @@ interface SwiperElement extends HTMLElement {
   imports: [RouterLink],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   selector: 'app-instructor-section',
-  styleUrl: './instructor-section.css',
   templateUrl: './instructor-section.html',
 })
 export class InstructorSection {
-  @ViewChild('instructorSwiper') private instructorSwiper?: ElementRef<SwiperElement>;
+  private readonly instructorSwiper = viewChild<ElementRef<SwiperElement>>('instructorSwiper');
 
-  readonly instructors: Instructor[] = [
+  readonly instructors = [
     {
       username: 'dr-maya-hassan',
       name: 'Dr. Maya Hassan',
@@ -57,14 +50,18 @@ export class InstructorSection {
       username: 'karim-adel',
       name: 'Karim Adel',
       image: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=720&q=85',
+    }, {
+      username: 'adssasam-nassar',
+      name: 'Adssasam Nassar',
+      image: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=720&q=85',
     },
   ];
 
   showPrevious(): void {
-    this.instructorSwiper?.nativeElement.swiper.slidePrev();
+    this.instructorSwiper()?.nativeElement.swiper.slidePrev();
   }
 
   showNext(): void {
-    this.instructorSwiper?.nativeElement.swiper.slideNext();
+    this.instructorSwiper()?.nativeElement.swiper.slideNext();
   }
 }
