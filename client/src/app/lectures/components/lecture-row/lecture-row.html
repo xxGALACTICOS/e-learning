@@ -1,0 +1,73 @@
+<div
+  class="border-b border-gray-100 transition-colors"
+  [class]="alt ? 'bg-[#f9fafc]' : 'bg-white'"
+>
+  <div class="flex items-center justify-between gap-4 px-5 py-5 sm:px-8">
+    <div class="flex min-w-0 flex-1 items-center gap-4">
+      <span class="flex w-8 shrink-0 items-center justify-center text-gray-400">
+        <ng-icon name="heroShoppingBagMicro" class="text-2xl" />
+      </span>
+
+      <div class="flex min-w-0 flex-col">
+        <a
+          class="truncate text-left text-sm font-semibold text-gray-900 transition-colors hover:text-[#4378ea]"
+          [routerLink]="['/course', courseId, 'lecture', lecture.id]"
+        >
+          {{ lecture.title }}
+        </a>
+        <button
+          type="button"
+          class="mt-1 flex w-fit items-center gap-1 text-xs text-gray-400 transition-colors hover:text-[#4378ea]"
+          [attr.aria-expanded]="expanded()"
+          (click)="toggleExpanded()"
+        >
+          Course details
+          <span class="text-sm leading-none transition-transform" [class.rotate-180]="expanded()">⌄</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="flex shrink-0 items-center gap-3 sm:gap-6">
+      <span class="hidden text-center text-xs text-gray-500 sm:inline">
+        {{ lecture.items.length }} lessons · {{ lecture.duration }}
+      </span>
+
+      <span class="w-16 text-center text-sm font-bold text-gray-600 sm:w-20">
+        {{ lecture.price ? lecture.price + ' EGP' : 'Free' }}
+      </span>
+
+      <button
+        type="button"
+        class="h-10 w-24 rounded-full border border-[#4378ea] text-xs font-bold transition-colors sm:h-12 sm:w-32 sm:text-sm"
+        [class]="lecture.price
+          ? 'text-[#4378ea] hover:bg-[#4378ea] hover:text-white'
+          : 'bg-[#4378ea] text-white hover:opacity-90'"
+      >
+        {{ lecture.price ? 'Buy Now' : 'Enroll' }}
+      </button>
+    </div>
+  </div>
+
+  @if (expanded()) {
+    <div class="border-t border-gray-100 px-5 py-2 sm:px-8">
+      @for (item of lecture.items; track $index; let i = $index) {
+        <div class="flex items-center gap-3 py-3" [class.border-b]="!$last" [class.border-gray-100]="!$last">
+          <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-semibold text-[#4378ea]">
+            {{ i + 1 }}
+          </span>
+          <span class="min-w-0 flex-1 truncate text-sm text-gray-700">{{ item.title }}</span>
+
+          @if (!isPurchased) {
+            <p-tag value="Locked" severity="secondary" class="!px-1.5 !py-0.5 !text-[10px] opacity-60" />
+          } @else if (item.completed) {
+            <p-tag value="Completed" severity="success" class="!px-1.5 !py-0.5 !text-[10px] opacity-60" />
+          } @else {
+            <p-tag value="Not completed" severity="warn" class="!px-1.5 !py-0.5 !text-[10px] opacity-60" />
+          }
+        </div>
+      } @empty {
+        <p class="py-3 text-sm text-gray-500">No lessons in this lecture yet.</p>
+      }
+    </div>
+  }
+</div>

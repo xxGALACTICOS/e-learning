@@ -1,0 +1,14 @@
+<div class="py-2">
+  <h2 class="px-5 pb-2 pt-4 text-lg font-bold text-[#4378ea] sm:px-8">
+    {{ section.title }}
+  </h2>
+
+  @for (lecture of section.lectures; track lecture.id; let i = $index) {
+    <app-lecture-row
+      [lecture]="lecture"
+      [courseId]="courseId"
+      [isPurchased]="isPurchased"
+      [alt]="i % 2 === 1"
+    />
+  }
+</div>

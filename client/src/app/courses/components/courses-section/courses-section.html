@@ -4,6 +4,7 @@
 		@for (course of courses; track course.id) {
 			<app-course-card
 				class="block h-full"
+				[id]="course.id"
 				[image]="course.image"
 				[title]="course.title"
 				[instructor]="course.instructor"

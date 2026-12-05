@@ -1,0 +1,53 @@
+<div class="min-h-screen bg-[#ecebfc] p-5">
+  <div class="rounded-2xl border border-gray-200 bg-white px-6 pb-10 pt-5 shadow-sm">
+    @if (course(); as course) {
+      <div class="flex flex-col gap-2" id="HEADER">
+        <h1 class="text-xl font-bold text-gray-900">{{ course.title }}</h1>
+        <h3 class="text-xs text-gray-600">{{ course.subject }}</h3>
+      </div>
+
+      <div class="mt-5 flex flex-col gap-6 md:flex-row">
+        <div class="w-full overflow-hidden rounded-2xl md:w-1/4">
+          <img [src]="course.image" [alt]="course.title" class="aspect-video h-full w-full object-cover">
+        </div>
+
+        <div class="flex flex-col gap-4">
+          <h2 class="font-medium">
+            Taught By
+            <a
+              class="cursor-pointer text-[#4378ea] underline"
+              [routerLink]="['/instructor', course.instructor]"
+            >
+              {{ course.instructor }}
+            </a>
+          </h2>
+
+          <div class="flex items-center gap-1 text-gray-500">
+            <ng-icon class="rotate-90" name="heroBookmarkMicro" />
+            <h4>{{ course.year }}</h4>
+          </div>
+
+          <p class="text-sm text-gray-600">{{ course.description }}</p>
+        </div>
+      </div>
+    } @else {
+      <p class="p-4 text-gray-500">Course not found.</p>
+    }
+  </div>
+
+  @if (course(); as course) {
+    <div class="mt-5 rounded-2xl border border-gray-200 bg-white shadow-sm">
+      <div class="border-b border-gray-200 px-5 sm:px-8">
+        <h2 class="-mb-px inline-block border-b-2 border-[#4378ea] pb-3 pt-4 text-sm font-semibold text-[#4378ea] sm:text-base">
+          Curriculum
+        </h2>
+      </div>
+
+      <div class="px-2 py-2">
+        @for (section of course.sections; track section.id) {
+          <app-course-section [section]="section" [courseId]="course.id" [isPurchased]="course.isPurchased ?? false" />
+        }
+      </div>
+    </div>
+  }
+</div>
