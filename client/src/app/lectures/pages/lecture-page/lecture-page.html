@@ -57,15 +57,16 @@
         </div>
 
         <div class="flex flex-col">
-          @for (lesson of data.lecture.items; track $index; let i = $index) {
+          @for (lesson of data.lecture.items; track $index) {
             <div class="flex items-center justify-between gap-4 border-b border-gray-100 py-4 last:border-b-0">
               <div class="flex min-w-0 items-center gap-3">
-                <span
-                  class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold"
-                  [class]="lesson.completed ? 'bg-blue-50 text-[#4378ea]' : 'bg-gray-100 text-gray-500'"
-                >
-                  {{ i + 1 }}
-                </span>
+                <ng-icon
+                  class="size-8 shrink-0"
+                  [class]="lesson.completed ? 'text-[#4378ea]/70' : 'text-gray-400/70'"
+                  [name]="lesson.type === 'video' ? 'heroPlayCircleMicro' : 'heroQuestionMarkCircleMicro'"
+                  role="img"
+                  [attr.aria-label]="lesson.type === 'video' ? 'Video lesson' : 'Quiz'"
+                />
                 <div class="min-w-0">
                   <p class="truncate text-sm font-semibold text-gray-900">{{ lesson.title }}</p>
                   <p class="mt-1 text-xs capitalize text-gray-500">{{ lesson.type }}</p>

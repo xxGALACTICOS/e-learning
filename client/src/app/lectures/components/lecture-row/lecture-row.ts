@@ -1,7 +1,7 @@
 import { Component, Input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { heroShoppingBagMicro } from '@ng-icons/heroicons/micro';
+import { heroPlayCircleMicro, heroQuestionMarkCircleMicro, heroShoppingBagMicro } from '@ng-icons/heroicons/micro';
 import { TagModule } from 'primeng/tag';
 import { Lecture } from '../../models/lecture.model';
 
@@ -10,6 +10,8 @@ import { Lecture } from '../../models/lecture.model';
   imports: [NgIcon, RouterLink, TagModule],
   viewProviders: [
     provideIcons({
+      heroPlayCircleMicro,
+      heroQuestionMarkCircleMicro,
       heroShoppingBagMicro,
     }),
   ],

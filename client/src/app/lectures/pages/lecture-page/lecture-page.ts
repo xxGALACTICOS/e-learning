@@ -1,7 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { heroBookmarkMicro } from '@ng-icons/heroicons/micro';
+import { heroBookmarkMicro, heroPlayCircleMicro, heroQuestionMarkCircleMicro } from '@ng-icons/heroicons/micro';
 import { TagModule } from 'primeng/tag';
 import { map } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -10,7 +10,7 @@ import { CourseService } from '../../../courses/services/course.service';
 @Component({
   selector: 'app-lecture-page',
   imports: [RouterLink, NgIcon, TagModule],
-  viewProviders: [provideIcons({ heroBookmarkMicro })],
+  viewProviders: [provideIcons({ heroBookmarkMicro, heroPlayCircleMicro, heroQuestionMarkCircleMicro })],
   templateUrl: './lecture-page.html',
   styleUrl: './lecture-page.css',
 })
