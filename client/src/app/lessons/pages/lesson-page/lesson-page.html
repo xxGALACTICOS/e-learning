@@ -1,0 +1,82 @@
+<div class="min-h-screen bg-[#ecebfc] p-5">
+  @if (pageData(); as data) {
+    @if (data.course && data.lecture && data.lesson) {
+      <div class="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
+        <div class="flex items-center gap-3">
+          <a
+            class="flex size-10 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-[#263650] shadow-sm transition-colors hover:text-[#4378ea]"
+            [routerLink]="['/course', data.course.id, 'lecture', data.lecture.id]"
+            aria-label="Back to lecture"
+          >
+            <ng-icon name="heroArrowLeftMicro" class="text-xl" />
+          </a>
+
+          <div class="min-w-0">
+            <p class="truncate text-xs text-gray-500">{{ data.lecture.title }}</p>
+            <h1 class="truncate text-base font-bold text-[#263650]">{{ data.lesson.title }}</h1>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_376px]">
+          <div class="flex flex-col gap-5">
+            <div class="rounded-2xl border border-gray-200 bg-white px-5 py-4 shadow-sm">
+              <p class="text-xs font-semibold text-gray-500">
+                Date Published: {{ data.lecture.publishedAt }}
+              </p>
+              <p class="mt-1 text-sm font-semibold text-[#263650]">{{ data.lecture.title }}</p>
+            </div>
+
+            <div
+              class="mx-auto aspect-video w-full max-w-[920px] overflow-hidden rounded-2xl border border-gray-200 bg-black shadow-sm"
+            >
+              @if (data.lesson.videoId) {
+                <iframe
+                  class="h-full w-full"
+                  [src]="videoUrl()"
+                  [title]="data.lesson.title"
+                  allow="
+                    accelerometer;
+                    autoplay;
+                    clipboard-write;
+                    encrypted-media;
+                    gyroscope;
+                    picture-in-picture;
+                    web-share;
+                  "
+                  referrerpolicy="strict-origin-when-cross-origin"
+                  allowfullscreen
+                ></iframe>
+              } @else {
+                <div class="flex h-full items-center justify-center text-sm text-white/70">
+                  No video has been added to this lesson yet.
+                </div>
+              }
+            </div>
+
+            <div class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+              <h2 class="text-sm font-semibold text-[#263650]">Description</h2>
+              <p class="mt-2 text-sm leading-6 text-gray-600">{{ data.lecture.description }}</p>
+            </div>
+          </div>
+
+          <app-lesson-nav
+            class="block"
+            [courseId]="data.course.id"
+            [lecture]="data.lecture"
+            [activeLessonId]="data.lesson.id"
+            [isPurchased]="data.course.isPurchased ?? false"
+          />
+        </div>
+      </div>
+    } @else {
+      <section
+        class="mx-auto max-w-2xl rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm"
+      >
+        <h1 class="text-lg font-bold text-[#263650]">Lesson not found</h1>
+        <p class="mt-2 text-sm text-gray-500">
+          This lesson may have been removed or the link is incorrect.
+        </p>
+      </section>
+    }
+  }
+</div>

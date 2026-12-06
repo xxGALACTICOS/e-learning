@@ -5,12 +5,17 @@ import { Signup } from './auth/pages/signup/signup';
 import { InstructorPage } from './instructors/pages/instructor-page/instructor-page';
 import { CoursePage } from './courses/pages/course-page/course-page';
 import { LecturePage } from './lectures/pages/lecture-page/lecture-page';
+import { LessonPage } from './lessons/pages/lesson-page/lesson-page';
 
 export const routes: Routes = [
   { path: '', component: Home },
   { path: 'login', component: Login },
   { path: 'signup', component: Signup },
   { path: 'instructor/:username', component: InstructorPage },
+  {
+    path: 'course/:courseID/lecture/:lec_id/lesson/:lesson_id',
+    component: LessonPage,
+  },
   { path: 'course/:courseID/lecture/:lec_id', component: LecturePage },
   { path: 'course/:courseID', component: CoursePage },
 ];

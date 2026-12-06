@@ -9,13 +9,20 @@
 
         <div class="mt-5 flex flex-col gap-6 md:flex-row">
           <div class="w-full overflow-hidden rounded-2xl md:w-1/4">
-            <img [src]="data.course.image" [alt]="data.course.title" class="aspect-video h-full w-full object-cover">
+            <img
+              [src]="data.course.image"
+              [alt]="data.course.title"
+              class="aspect-video h-full w-full object-cover"
+            />
           </div>
 
           <div class="flex flex-1 flex-col gap-4">
             <h2 class="font-medium">
               Taught By
-              <a class="cursor-pointer text-[#4378ea] underline" [routerLink]="['/instructor', data.course.instructor]">
+              <a
+                class="cursor-pointer text-[#4378ea] underline"
+                [routerLink]="['/instructor', data.course.instructor]"
+              >
                 {{ data.course.instructor }}
               </a>
             </h2>
@@ -40,7 +47,10 @@
                 aria-valuemax="100"
                 [attr.aria-label]="'Lecture progress: ' + progress() + '%'"
               >
-                <div class="h-full rounded-full bg-[#4378ea] transition-all duration-300" [style.width.%]="progress()"></div>
+                <div
+                  class="h-full rounded-full bg-[#4378ea] transition-all duration-300"
+                  [style.width.%]="progress()"
+                ></div>
               </div>
               <p class="mt-2 text-xs text-gray-500">
                 {{ completedCount() }} of {{ data.lecture.items.length }} lessons completed
@@ -57,19 +67,33 @@
         </div>
 
         <div class="flex flex-col">
-          @for (lesson of data.lecture.items; track $index) {
-            <div class="flex items-center justify-between gap-4 border-b border-gray-100 py-4 last:border-b-0">
+          @for (lesson of data.lecture.items; track lesson.id) {
+            <a
+              class="flex items-center justify-between gap-4 border-b border-gray-100 py-4 transition-colors last:border-b-0 hover:bg-[#f9fafc]"
+              [routerLink]="[
+                '/course',
+                data.course.id,
+                'lecture',
+                data.lecture.id,
+                'lesson',
+                lesson.id,
+              ]"
+            >
               <div class="flex min-w-0 items-center gap-3">
                 <ng-icon
                   class="size-8 shrink-0"
                   [class]="lesson.completed ? 'text-[#4378ea]/70' : 'text-gray-400/70'"
-                  [name]="lesson.type === 'video' ? 'heroPlayCircleMicro' : 'heroQuestionMarkCircleMicro'"
+                  [name]="
+                    lesson.type === 'video' ? 'heroPlayCircleMicro' : 'heroQuestionMarkCircleMicro'
+                  "
                   role="img"
                   [attr.aria-label]="lesson.type === 'video' ? 'Video lesson' : 'Quiz'"
                 />
                 <div class="min-w-0">
                   <p class="truncate text-sm font-semibold text-gray-900">{{ lesson.title }}</p>
-                  <p class="mt-1 text-xs capitalize text-gray-500">{{ lesson.type }}</p>
+                  <p class="mt-1 text-xs capitalize text-gray-500">
+                    {{ lesson.type }} · {{ lesson.duration }} minutes
+                  </p>
                 </div>
               </div>
 
@@ -80,16 +104,20 @@
               } @else {
                 <p-tag value="Not completed" severity="warn" class="text-xs opacity-60" />
               }
-            </div>
+            </a>
           } @empty {
-            <p class="py-5 text-sm text-gray-500">No lessons have been added to this lecture yet.</p>
+            <p class="py-5 text-sm text-gray-500">
+              No lessons have been added to this lecture yet.
+            </p>
           }
         </div>
       </section>
     } @else {
       <section class="rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
         <h1 class="text-lg font-bold text-gray-900">Lecture not found</h1>
-        <p class="mt-2 text-sm text-gray-500">This lecture may have been removed or the link is incorrect.</p>
+        <p class="mt-2 text-sm text-gray-500">
+          This lecture may have been removed or the link is incorrect.
+        </p>
       </section>
     }
   }

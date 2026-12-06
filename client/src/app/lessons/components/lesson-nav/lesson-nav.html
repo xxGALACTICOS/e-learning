@@ -1,0 +1,63 @@
+<div class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+  <div class="flex items-center border-b border-gray-200 px-5 py-4">
+    <span class="text-sm font-semibold text-[#263650]">Content</span>
+  </div>
+
+  <details class="group border-b border-gray-200" open>
+    <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5">
+      <span class="truncate text-sm font-semibold text-[#4378ea]">{{ lecture.title }}</span>
+      <ng-icon
+        name="heroChevronDownMicro"
+        class="size-4 shrink-0 rotate-90 text-gray-500 transition-transform group-open:rotate-0"
+      />
+    </summary>
+
+    <div class="border-t border-gray-100">
+      @for (item of videos; track item.id) {
+        <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: item }" />
+      }
+    </div>
+  </details>
+
+  @if (homework.length) {
+    <details class="group" open>
+      <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5">
+        <span class="truncate text-sm font-semibold text-[#4378ea]">1. Homework</span>
+        <ng-icon
+          name="heroChevronDownMicro"
+          class="size-4 shrink-0 rotate-90 text-gray-500 transition-transform group-open:rotate-0"
+        />
+      </summary>
+
+      <div class="border-t border-gray-100">
+        @for (item of homework; track item.id) {
+          <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: item }" />
+        }
+      </div>
+    </details>
+  }
+</div>
+
+<ng-template #row let-item>
+  <a
+    class="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-[#f9fafc]"
+    [class]="activeLessonId === item.id ? 'bg-[#f5f7ff]' : ''"
+    [routerLink]="['/course', courseId, 'lecture', lecture.id, 'lesson', item.id]"
+  >
+    <div class="min-w-0 flex-1">
+      <p
+        class="truncate text-sm"
+        [class]="activeLessonId === item.id ? 'font-semibold text-[#4378ea]' : 'text-[#263650]'"
+      >
+        {{ item.title }}
+      </p>
+      <p class="text-xs text-gray-500">{{ item.duration }} minutes</p>
+    </div>
+
+    @if (!isPurchased) {
+      <ng-icon name="heroLockClosedMicro" class="size-4 shrink-0 text-gray-500" />
+    } @else if (item.completed) {
+      <ng-icon name="heroCheckCircleMicro" class="size-4 shrink-0 text-[#4378ea]" />
+    }
+  </a>
+</ng-template>
