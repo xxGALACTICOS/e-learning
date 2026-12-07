@@ -1,0 +1,16 @@
+option {
+  color: #263650;
+}
+
+label:has(+ input[required])::after,
+label:has(+ select[required])::after {
+  color: #ef4444;
+  content: ' *';
+}
+
+label:has(+ input:not([required]))::after,
+label:has(+ select:not([required]))::after {
+  color: #6b7280;
+  content: ' (optional)';
+  font-weight: 400;
+}

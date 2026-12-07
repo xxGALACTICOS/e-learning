@@ -1,33 +1,50 @@
 <app-auth-layout
-	heading="Welcome Back!"
-	submitLabel="Login"
-	footerText="Don't have an account?"
-	footerLinkText="Sign up"
-	footerLink="/signup"
+  heading="Welcome Back!"
+  submitLabel="Login"
+  footerText="Don't have an account?"
+  footerLinkText="Sign up"
+  footerLink="/signup"
+  (submitted)="onSubmit()"
 >
-	<div>
-		<label for="phone" class="mb-2 block text-sm font-semibold text-[#263650]">Phone number</label>
-		<input
-			id="phone"
-			name="phone"
-			type="tel"
-			autocomplete="tel"
-			placeholder="Enter your phone number"
-			required
-			class="w-full rounded-lg border border-gray-300 px-4 py-3 text-[#263650] outline-none transition focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
-		/>
-	</div>
+  <div [formGroup]="form" class="space-y-5">
+    <div>
+      <label for="phone" class="mb-2 block text-sm font-semibold text-[#263650]">Phone number</label>
+      <input
+        id="phone"
+        type="tel"
+        autocomplete="tel"
+        placeholder="Enter your phone number"
+        required
+        formControlName="phone"
+        class="w-full rounded-lg border px-4 py-3 text-[#263650] outline-none transition focus:ring-2 focus:ring-[#4378ea]/20"
+        [class.border-gray-300]="!phoneError"
+        [class.border-red-500]="!!phoneError"
+      />
+      @if (phoneError) {
+        <p class="mt-1 text-xs text-red-500">{{ phoneError }}</p>
+      }
+    </div>
 
-	<div>
-		<label for="password" class="mb-2 block text-sm font-semibold text-[#263650]">Password</label>
-		<input
-			id="password"
-			name="password"
-			type="password"
-			autocomplete="current-password"
-			placeholder="Enter your password"
-			required
-			class="w-full rounded-lg border border-gray-300 px-4 py-3 text-[#263650] outline-none transition focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
-		/>
-	</div>
+    <div>
+      <label for="password" class="mb-2 block text-sm font-semibold text-[#263650]">Password</label>
+      <input
+        id="password"
+        type="password"
+        autocomplete="current-password"
+        placeholder="Enter your password"
+        required
+        formControlName="password"
+        class="w-full rounded-lg border px-4 py-3 text-[#263650] outline-none transition focus:ring-2 focus:ring-[#4378ea]/20"
+        [class.border-gray-300]="!passwordError"
+        [class.border-red-500]="!!passwordError"
+      />
+      @if (passwordError) {
+        <p class="mt-1 text-xs text-red-500">{{ passwordError }}</p>
+      }
+    </div>
+
+    @if (error()) {
+      <p class="text-sm text-red-500">{{ error() }}</p>
+    }
+  </div>
 </app-auth-layout>

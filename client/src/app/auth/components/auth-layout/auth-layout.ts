@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 @Component({
@@ -12,4 +12,11 @@ export class AuthLayout {
   @Input({ required: true }) footerText!: string;
   @Input({ required: true }) footerLinkText!: string;
   @Input({ required: true }) footerLink!: string;
+
+  @Output() readonly submitted = new EventEmitter<void>();
+
+  onSubmit(event: Event): void {
+    event.preventDefault();
+    this.submitted.emit();
+  }
 }

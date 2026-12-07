@@ -1,76 +1,127 @@
 <app-auth-layout
-	heading="Join Our Family"
-	submitLabel="Sign Up"
-	footerText="Already have an account?"
-	footerLinkText="Log in"
-	footerLink="/login"
+  heading="Join Our Family"
+  submitLabel="Sign Up"
+  footerText="Already have an account?"
+  footerLinkText="Log in"
+  footerLink="/login"
+  (submitted)="onSubmit()"
 >
-	<div class="grid grid-cols-2 gap-4">
-		<div>
-			<label for="first-name" class="mb-2 block text-sm font-semibold text-[#263650]">First name</label>
-			<input
-				id="first-name"
-				name="firstName"
-				type="text"
-				autocomplete="given-name"
-				placeholder="First name"
-				required
-				class="w-full rounded-lg border border-gray-300 px-4 py-3 text-[#263650] outline-none transition focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
-			/>
-		</div>
+  <div [formGroup]="form" class="space-y-5">
+    <div class="grid grid-cols-2 gap-4">
+      <div>
+        <label for="first-name" class="mb-2 block text-sm font-semibold text-[#263650]">First name</label>
+        <input
+          id="first-name"
+          type="text"
+          autocomplete="given-name"
+          placeholder="First name"
+          required
+          formControlName="firstName"
+          class="w-full rounded-lg border px-4 py-3 text-[#263650] outline-none transition focus:ring-2 focus:ring-[#4378ea]/20"
+          [class.border-gray-300]="!firstNameError"
+          [class.border-red-500]="!!firstNameError"
+        />
+        @if (firstNameError) {
+          <p class="mt-1 text-xs text-red-500">{{ firstNameError }}</p>
+        }
+      </div>
 
-		<div>
-			<label for="last-name" class="mb-2 block text-sm font-semibold text-[#263650]">Last name</label>
-			<input
-				id="last-name"
-				name="lastName"
-				type="text"
-				autocomplete="family-name"
-				placeholder="Last name"
-				required
-				class="w-full rounded-lg border border-gray-300 px-4 py-3 text-[#263650] outline-none transition focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
-			/>
-		</div>
-	</div>
+      <div>
+        <label for="last-name" class="mb-2 block text-sm font-semibold text-[#263650]">Last name</label>
+        <input
+          id="last-name"
+          type="text"
+          autocomplete="family-name"
+          placeholder="Last name"
+          required
+          formControlName="lastName"
+          class="w-full rounded-lg border px-4 py-3 text-[#263650] outline-none transition focus:ring-2 focus:ring-[#4378ea]/20"
+          [class.border-gray-300]="!lastNameError"
+          [class.border-red-500]="!!lastNameError"
+        />
+        @if (lastNameError) {
+          <p class="mt-1 text-xs text-red-500">{{ lastNameError }}</p>
+        }
+      </div>
+    </div>
 
-	<div>
-		<label for="phone" class="mb-2 block text-sm font-semibold text-[#263650]">Phone number</label>
-		<input
-			id="phone"
-			name="phone"
-			type="tel"
-			autocomplete="tel"
-			placeholder="Enter your phone number"
-			required
-			class="w-full rounded-lg border border-gray-300 px-4 py-3 text-[#263650] outline-none transition focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
-		/>
-	</div>
+    <div>
+      <label for="phone" class="mb-2 block text-sm font-semibold text-[#263650]">Phone number</label>
+      <input
+        id="phone"
+        type="tel"
+        autocomplete="tel"
+        placeholder="Enter your phone number"
+        required
+        formControlName="phone"
+        class="w-full rounded-lg border px-4 py-3 text-[#263650] outline-none transition focus:ring-2 focus:ring-[#4378ea]/20"
+        [class.border-gray-300]="!phoneError"
+        [class.border-red-500]="!!phoneError"
+      />
+      @if (phoneError) {
+        <p class="mt-1 text-xs text-red-500">{{ phoneError }}</p>
+      }
+    </div>
 
-	<div>
-		<label for="password" class="mb-2 block text-sm font-semibold text-[#263650]">Password</label>
-		<input
-			id="password"
-			name="password"
-			type="password"
-			autocomplete="new-password"
-			placeholder="Enter your password"
-			required
-			class="w-full rounded-lg border border-gray-300 px-4 py-3 text-[#263650] outline-none transition focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
-		/>
-	</div>
+    <div>
+      <label for="year" class="mb-2 block text-sm font-semibold text-[#263650]">Year</label>
+      <select
+        id="year"
+        required
+        formControlName="year"
+        class="w-full rounded-lg border bg-white px-4 py-3 outline-none transition focus:ring-2 focus:ring-[#4378ea]/20"
+        [style.color]="form.controls.year.value ? '#263650' : '#9ca3af'"
+        [class.border-gray-300]="!yearError"
+        [class.border-red-500]="!!yearError"
+      >
+        <option value="" disabled>Select your year</option>
+        @for (year of years; track year) {
+          <option [value]="year">{{ year }}</option>
+        }
+      </select>
+      @if (yearError) {
+        <p class="mt-1 text-xs text-red-500">{{ yearError }}</p>
+      }
+    </div>
 
-	<div>
-		<label for="confirm-password" class="mb-2 block text-sm font-semibold text-[#263650]">
-			Confirm password
-		</label>
-		<input
-			id="confirm-password"
-			name="confirmPassword"
-			type="password"
-			autocomplete="new-password"
-			placeholder="Confirm your password"
-			required
-			class="w-full rounded-lg border border-gray-300 px-4 py-3 text-[#263650] outline-none transition focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
-		/>
-	</div>
+    <div>
+      <label for="password" class="mb-2 block text-sm font-semibold text-[#263650]">Password</label>
+      <input
+        id="password"
+        type="password"
+        autocomplete="new-password"
+        placeholder="Enter your password"
+        required
+        formControlName="password"
+        class="w-full rounded-lg border px-4 py-3 text-[#263650] outline-none transition focus:ring-2 focus:ring-[#4378ea]/20"
+        [class.border-gray-300]="!passwordError"
+        [class.border-red-500]="!!passwordError"
+      />
+      @if (passwordError) {
+        <p class="mt-1 text-xs text-red-500">{{ passwordError }}</p>
+      }
+    </div>
+
+    <div>
+      <label for="confirm-password" class="mb-2 block text-sm font-semibold text-[#263650]">Confirm password</label>
+      <input
+        id="confirm-password"
+        type="password"
+        autocomplete="new-password"
+        placeholder="Confirm your password"
+        required
+        formControlName="confirmPassword"
+        class="w-full rounded-lg border px-4 py-3 text-[#263650] outline-none transition focus:ring-2 focus:ring-[#4378ea]/20"
+        [class.border-gray-300]="!confirmPasswordError"
+        [class.border-red-500]="!!confirmPasswordError"
+      />
+      @if (confirmPasswordError) {
+        <p class="mt-1 text-xs text-red-500">{{ confirmPasswordError }}</p>
+      }
+    </div>
+
+    @if (error()) {
+      <p class="text-sm text-red-500">{{ error() }}</p>
+    }
+  </div>
 </app-auth-layout>
