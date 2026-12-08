@@ -13,66 +13,8 @@ import {
   GradeRow,
   ProfileField,
   ProfileTab,
-  ProfileTabItem,
 } from '../../models/profile.model';
-
-// Demo data until the progress and grading endpoints are available.
-const ENROLLED_COURSES = [
-  { id: '1', completedLessons: 17, grade: 88 },
-  { id: '2', completedLessons: 9, grade: 76 },
-  { id: '3', completedLessons: 24, grade: 94 },
-];
-
-const GRADE_ROWS = [
-  {
-    id: 'math-quiz',
-    course: 'Mathematics',
-    assessment: 'Algebra quiz',
-    score: 18,
-    max: 20,
-    date: 'Nov 12, 2026',
-  },
-  {
-    id: 'math-midterm',
-    course: 'Mathematics',
-    assessment: 'Midterm exam',
-    score: 44,
-    max: 50,
-    date: 'Nov 28, 2026',
-  },
-  {
-    id: 'physics-quiz',
-    course: 'Physics',
-    assessment: 'Motion quiz',
-    score: 15,
-    max: 20,
-    date: 'Nov 18, 2026',
-  },
-  {
-    id: 'physics-lab',
-    course: 'Physics',
-    assessment: 'Forces lab report',
-    score: 8,
-    max: 20,
-    date: 'Dec 02, 2026',
-  },
-  {
-    id: 'english-essay',
-    course: 'English',
-    assessment: 'Writing essay',
-    score: 28,
-    max: 30,
-    date: 'Nov 22, 2026',
-  },
-  {
-    id: 'english-final',
-    course: 'English',
-    assessment: 'Final exam',
-    score: 46,
-    max: 50,
-    date: 'Dec 05, 2026',
-  },
-];
+import { ENROLLED_COURSES, GRADE_ROWS, PROFILE_TABS } from '../../../data/mock-data';
 
 @Component({
   imports: [ProfileHeader, ProfileSidebar, ProgressPanel, GradesPanel, PersonalPanel],
@@ -90,11 +32,7 @@ export class ProfilePage {
 
   readonly activeTab = signal<ProfileTab>('progress');
 
-  readonly tabs: ProfileTabItem[] = [
-    { id: 'progress', label: 'Progress', icon: 'heroChartBarMicro' },
-    { id: 'grades', label: 'Gradings', icon: 'heroAcademicCapMicro' },
-    { id: 'personal', label: 'Personal Information', icon: 'heroUserMicro' },
-  ];
+  readonly tabs = PROFILE_TABS;
 
   readonly displayName = computed(() => {
     const user = this.user();

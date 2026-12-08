@@ -10,17 +10,9 @@ import {
 import { Router } from '@angular/router';
 import { AuthLayout } from '../../components/auth-layout/auth-layout';
 import { AuthService } from '../../services/auth.service';
+import { ACADEMIC_YEARS } from '../../../data/mock-data';
 
 const PHONE_PATTERN = /^01[0125]\d{8}$/;
-
-const YEARS = [
-  '1st Prep',
-  '2nd Prep',
-  '3rd Prep',
-  '1st Secondary',
-  '2nd Secondary',
-  '3rd Secondary',
-];
 
 function passwordsMatch(group: AbstractControl): ValidationErrors | null {
   const password = group.get('password')?.value;
@@ -72,7 +64,7 @@ export class Signup {
   );
 
   readonly error = signal<string | null>(null);
-  readonly years = YEARS;
+  readonly years = ACADEMIC_YEARS;
 
   get firstNameError(): string | null {
     return this.requiredError('firstName');

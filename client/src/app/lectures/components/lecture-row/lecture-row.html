@@ -1,7 +1,4 @@
-<div
-  class="border-b border-gray-100 transition-colors"
-  [class]="alt ? 'bg-[#f9fafc]' : 'bg-white'"
->
+<div class="border-b border-gray-100 transition-colors" [class]="alt ? 'bg-[#f9fafc]' : 'bg-white'">
   <div class="flex items-center justify-between gap-4 px-5 py-5 sm:px-8">
     <div class="flex min-w-0 flex-1 items-center gap-4">
       <span class="flex w-8 shrink-0 items-center justify-center text-gray-400">
@@ -22,7 +19,11 @@
           (click)="toggleExpanded()"
         >
           Course details
-          <span class="text-[11px] leading-none transition-transform" [class.rotate-180]="expanded()">⌄</span>
+          <span
+            class="text-[11px] leading-none transition-transform"
+            [class.rotate-180]="expanded()"
+            >⌄</span
+          >
         </button>
       </div>
     </div>
@@ -41,20 +42,26 @@
       <button
         type="button"
         class="h-10 w-24 rounded-full border border-[#4378ea] text-xs font-bold transition-colors sm:h-12 sm:w-32 sm:text-sm"
-        [class]="lecture.price
-          ? 'text-[#4378ea] hover:bg-[#4378ea] hover:text-white'
-          : 'bg-[#4378ea] text-white hover:opacity-90'"
+        [class]="
+          !lecture.price || isPurchased
+            ? 'bg-[#4378ea] text-white hover:opacity-90'
+            : 'text-[#4378ea] hover:bg-[#4378ea] hover:text-white'
+        "
+        (click)="onAction()"
       >
-        {{ lecture.price ? 'Buy Now' : 'Enroll' }}
+        {{ actionLabel }}
       </button>
     </div>
   </div>
-
   @if (expanded()) {
     <div class="border-t border-gray-100 py-1 pr-5 pl-[68px] sm:pr-8 sm:pl-20">
       <div class="border-l border-[#e4eaf7] pl-4">
         @for (item of lecture.items; track $index) {
-          <div class="flex items-center gap-3 py-3" [class.border-b]="!$last" [class.border-gray-100]="!$last">
+          <div
+            class="flex items-center gap-3 py-3"
+            [class.border-b]="!$last"
+            [class.border-gray-100]="!$last"
+          >
             <ng-icon
               class="size-6 shrink-0 text-[#4378ea]/55"
               [name]="item.type === 'video' ? 'heroPlayCircleMicro' : 'heroQuestionMarkCircleMicro'"
@@ -64,11 +71,23 @@
             <span class="min-w-0 flex-1 truncate text-sm text-gray-600">{{ item.title }}</span>
 
             @if (!isPurchased) {
-              <p-tag value="Locked" severity="secondary" class="!px-1.5 !py-0.5 !text-[10px] opacity-60" />
+              <p-tag
+                value="Locked"
+                severity="secondary"
+                class="!px-1.5 !py-0.5 !text-[10px] opacity-60"
+              />
             } @else if (item.completed) {
-              <p-tag value="Completed" severity="success" class="!px-1.5 !py-0.5 !text-[10px] opacity-60" />
+              <p-tag
+                value="Completed"
+                severity="success"
+                class="!px-1.5 !py-0.5 !text-[10px] opacity-60"
+              />
             } @else {
-              <p-tag value="Not completed" severity="warn" class="!px-1.5 !py-0.5 !text-[10px] opacity-60" />
+              <p-tag
+                value="Not completed"
+                severity="warn"
+                class="!px-1.5 !py-0.5 !text-[10px] opacity-60"
+              />
             }
           </div>
         } @empty {
@@ -76,5 +95,14 @@
         }
       </div>
     </div>
+  }
+
+  @if (showCodeDialog()) {
+    <app-access-code-dialog
+      [courseId]="courseId"
+      [lectureTitle]="lecture.title"
+      (closed)="showCodeDialog.set(false)"
+      (unlocked)="onCodeAccepted()"
+    />
   }
 </div>
