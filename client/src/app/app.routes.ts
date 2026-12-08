@@ -6,11 +6,13 @@ import { InstructorPage } from './instructors/pages/instructor-page/instructor-p
 import { CoursePage } from './courses/pages/course-page/course-page';
 import { LecturePage } from './lectures/pages/lecture-page/lecture-page';
 import { LessonPage } from './lessons/pages/lesson-page/lesson-page';
+import { ProfilePage } from './profile/pages/profile-page/profile-page';
 
 export const routes: Routes = [
   { path: '', component: Home },
   { path: 'login', component: Login },
   { path: 'signup', component: Signup },
+  { path: 'profile', component: ProfilePage },
   { path: 'instructor/:username', component: InstructorPage },
   {
     path: 'course/:courseID/lecture/:lec_id/lesson/:lesson_id',

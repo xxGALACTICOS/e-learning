@@ -1,0 +1,28 @@
+<div class="flex flex-col gap-5">
+  <div>
+    <h2 class="text-lg font-extrabold text-[#263650]">Personal information</h2>
+    <p class="mt-1 text-sm text-gray-500">Your account details on Edumate.</p>
+  </div>
+
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    @for (field of fields; track field.label) {
+      <div class="rounded-xl border border-gray-200 bg-[#f9fafc] px-4 py-4">
+        <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+          {{ field.label }}
+        </p>
+        <p class="mt-1 truncate text-sm font-semibold text-[#263650]">{{ field.value }}</p>
+      </div>
+    }
+  </div>
+
+  @if (!isLoggedIn) {
+  <div class="flex items-start gap-3 rounded-xl bg-[#f5f7ff] px-4 py-3">
+    <ng-icon
+      name="heroInformationCircleMicro"
+      class="mt-0.5 size-5 shrink-0 text-[#4378ea]"
+    />
+    <p class="text-sm leading-6 text-gray-600">
+    </p>
+  </div>
+}
+</div>

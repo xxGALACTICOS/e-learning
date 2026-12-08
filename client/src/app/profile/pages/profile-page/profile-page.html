@@ -1,0 +1,49 @@
+<div class="min-h-screen bg-[#ecebfc] p-5">
+  <div class="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
+    <app-profile-header
+      class="block"
+      [name]="displayName()"
+      [initials]="initials()"
+      [year]="year()"
+      [phone]="phone()"
+    />
+
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
+      <app-profile-sidebar
+        class="block"
+        [tabs]="tabs"
+        [activeTab]="activeTab()"
+        [isLoggedIn]="isLoggedIn()"
+        (tabSelected)="selectTab($event)"
+        (logout)="logout()"
+      />
+
+      <section class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-7">
+        @switch (activeTab()) {
+          @case ('progress') {
+            <app-progress-panel
+              class="block"
+              [courses]="courseProgress"
+              [overallProgress]="overallProgress()"
+              [averageGrade]="averageGrade()"
+            />
+          }
+          @case ('grades') {
+            <app-grades-panel
+              class="block"
+              [rows]="gradeRows"
+              [averageGrade]="averageGrade()"
+            />
+          }
+          @case ('personal') {
+            <app-personal-panel
+              class="block"
+              [fields]="personalFields()"
+              [isLoggedIn]="isLoggedIn()"
+            />
+          }
+        }
+      </section>
+    </div>
+  </div>
+</div>
