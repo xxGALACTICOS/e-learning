@@ -1,0 +1,15 @@
+package e_learning.demo.auth.dto;
+
+import lombok.Getter;
+import lombok.AllArgsConstructor;
+
+@Getter
+@AllArgsConstructor
+public class AuthResponse {
+    private String token;
+    private Long id;
+    private String firstName;
+    private String lastName;
+    private String phone;
+    private String year;
+}
