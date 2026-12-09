@@ -1,13 +1,124 @@
 package e_learning.demo.Course;
 
+import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
+
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+
+import e_learning.demo.Lesson.Lesson;
+import e_learning.demo.constants.GradeEnum;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 @Entity
+@Table(name = "courses", uniqueConstraints = @UniqueConstraint(name = "uk_course_name_grade", columnNames = { "name",
+        "grade" }))
 public class Course {
-        @Id
-        @GeneratedValue(strategy = GenerationType.IDENTITY)
-        private Long id;
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private String id;
+
+    @Column(nullable = false)
+    private String name;
+
+    @Column(nullable = false)
+    private String description;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private GradeEnum grade;
+
+    @Column(nullable = false)
+    private Integer price;
+
+    @Column(name = "cover_image")
+    private String coverImage;
+
+
+    @OneToMany(mappedBy = "course")
+    private Set<Lesson> lessons = new HashSet<>();
+
+    @CreationTimestamp
+    private LocalDateTime createdAt;
+
+    @UpdateTimestamp
+    private LocalDateTime updatedAt;
+
+    public Course() {
+    }
+
+    public Course(String name, String description) {
+        this.name = name;
+        this.description = description;
+    }
+
+    public Course(String name, String description, GradeEnum grade, Integer price, String coverImage) {
+        this.name = name;
+        this.description = description;
+        this.grade = grade;
+        this.price = price;
+        this.coverImage = coverImage;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public void setId(String id) {
+        this.id = id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    public GradeEnum getGrade() {
+        return grade;
+    }
+
+    public void setGrade(GradeEnum grade) {
+        this.grade = grade;
+    }
+
+    public Integer getPrice() {
+        return price;
+    }
+
+    public void setPrice(Integer price) {
+        this.price = price;
+    }
+
+    public String getCoverImage() {
+        return coverImage;
+    }
+
+    public void setCoverImage(String coverImage) {
+        this.coverImage = coverImage;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
 }

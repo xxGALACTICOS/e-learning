@@ -1,0 +1,165 @@
+package e_learning.demo.Upload;
+
+import java.time.Duration;
+import java.util.Map;
+import java.util.UUID;
+
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+
+import e_learning.demo.Course.CourseRepository;
+import e_learning.demo.Lesson.LessonType;
+import e_learning.demo.Upload.dtos.CreateUploadRequest;
+import e_learning.demo.Upload.dtos.UploadIntent;
+import e_learning.demo.Upload.dtos.UploadResponse;
+import e_learning.demo.common.BadRequestException;
+import e_learning.demo.common.ConflictException;
+import e_learning.demo.config.AwsProperties;
+import jakarta.persistence.EntityNotFoundException;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+
+@Service
+public class UploadService {
+
+    private static final Duration IDEMPOTENCY_TTL = Duration.ofHours(24);
+    private static final String KEY_PREFIX = "upload:idempotency:";
+
+    private final S3Presigner s3Presigner;
+    private final AwsProperties awsProperties;
+    private final StringRedisTemplate redisTemplate;
+    private final ObjectMapper objectMapper;
+    private final CourseRepository courseRepository;
+
+    public UploadService(
+            S3Presigner s3Presigner,
+            AwsProperties awsProperties,
+            StringRedisTemplate redisTemplate,
+            ObjectMapper objectMapper,
+            CourseRepository courseRepository) {
+        this.s3Presigner = s3Presigner;
+        this.awsProperties = awsProperties;
+        this.redisTemplate = redisTemplate;
+        this.objectMapper = objectMapper;
+        this.courseRepository = courseRepository;
+    }
+
+    public UploadResponse createUpload(String idempotencyKey, CreateUploadRequest request) {
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            throw new BadRequestException("Idempotency-Key header is required");
+        }
+        if (request.type() == LessonType.QUIZ) {
+            throw new BadRequestException("Quiz uploads are not supported yet");
+        }
+        if (!this.courseRepository.existsById(request.courseId())) {
+            throw new EntityNotFoundException("Course not found: " + request.courseId());
+        }
+        ensureBucketConfigured();
+
+        String cacheKey = KEY_PREFIX + idempotencyKey;
+        UploadIntent proposed = new UploadIntent(
+                buildObjectKey(request),
+                request.fileName(),
+                request.contentType(),
+                request.sizeBytes(),
+                request.courseId(),
+                request.type());
+
+        Boolean stored = this.redisTemplate.opsForValue()
+                .setIfAbsent(cacheKey, serialize(proposed), IDEMPOTENCY_TTL);
+
+        UploadIntent effective = proposed;
+        boolean replayed = !Boolean.TRUE.equals(stored);
+
+        if (replayed) {
+            String existing = this.redisTemplate.opsForValue().get(cacheKey);
+            if (existing != null) {
+                effective = deserialize(existing);
+                if (!effective.matches(request)) {
+                    throw new ConflictException(
+                            "Idempotency-Key was already used with a different upload payload");
+                }
+            } else {
+                this.redisTemplate.opsForValue().set(cacheKey, serialize(proposed), IDEMPOTENCY_TTL);
+                replayed = false;
+            }
+        }
+
+        String presignedUrl = presignPut(effective.objectKey(), effective.contentType());
+        int expiryMinutes = this.awsProperties.s3().presignedUrlExpiryMinutes();
+
+        return new UploadResponse(
+                presignedUrl,
+                effective.objectKey(),
+                "PUT",
+                expiryMinutes * 60L,
+                Map.of("Content-Type", effective.contentType()),
+                replayed);
+    }
+
+    private String buildObjectKey(CreateUploadRequest request) {
+        String folder = request.type() == LessonType.TUTORIAL ? "tutorials" : "attachments";
+        return "courses/%s/%s/%s-%s".formatted(
+                request.courseId(),
+                folder,
+                UUID.randomUUID(),
+                sanitizeFileName(request.fileName()));
+    }
+
+    private String presignPut(String objectKey, String contentType) {
+        PutObjectRequest putObjectRequest = PutObjectRequest.builder()
+                .bucket(this.awsProperties.s3().bucket())
+                .key(objectKey)
+                .contentType(contentType)
+                .build();
+
+        return this.s3Presigner.presignPutObject(builder -> builder
+                .signatureDuration(Duration.ofMinutes(this.awsProperties.s3().presignedUrlExpiryMinutes()))
+                .putObjectRequest(putObjectRequest))
+                .url()
+                .toString();
+    }
+
+    private String sanitizeFileName(String fileName) {
+        String normalized = fileName.replace('\\', '/');
+        String baseName = normalized.substring(normalized.lastIndexOf('/') + 1);
+        String sanitized = baseName.replaceAll("[^\\p{L}\\p{N}._-]", "_");
+        if (sanitized.isBlank()) {
+            sanitized = "file";
+        }
+        return sanitized.length() > 120
+                ? sanitized.substring(sanitized.length() - 120)
+                : sanitized;
+    }
+
+    private void ensureBucketConfigured() {
+        if (this.awsProperties.s3() == null
+                || this.awsProperties.s3().bucket() == null
+                || this.awsProperties.s3().bucket().isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "AWS_S3_BUCKET is not configured");
+        }
+    }
+
+    private String serialize(UploadIntent intent) {
+        try {
+            return this.objectMapper.writeValueAsString(intent);
+        } catch (JacksonException ex) {
+            throw new IllegalStateException("Failed to serialize upload intent", ex);
+        }
+    }
+
+    private UploadIntent deserialize(String value) {
+        try {
+            return this.objectMapper.readValue(value, UploadIntent.class);
+        } catch (JacksonException ex) {
+            throw new IllegalStateException("Failed to read stored upload intent", ex);
+        }
+    }
+}
