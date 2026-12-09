@@ -12,6 +12,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.persistence.EntityNotFoundException;
 import software.amazon.awssdk.services.s3.model.S3Exception;
@@ -62,6 +63,12 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.BAD_GATEWAY, "Storage Error", message);
     }
 
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ProblemDetail> handleResponseStatus(ResponseStatusException ex) {
+        HttpStatus status = HttpStatus.valueOf(ex.getStatusCode().value());
+        String message = ex.getReason() != null ? ex.getReason() : status.getReasonPhrase();
+        return problem(status, status.getReasonPhrase(), message);
+    }
     private ResponseEntity<ProblemDetail> problem(HttpStatus status, String title, String detail) {
         ProblemDetail detailBody = ProblemDetail.forStatusAndDetail(status, detail);
         detailBody.setTitle(title);

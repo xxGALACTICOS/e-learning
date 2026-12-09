@@ -8,10 +8,13 @@ import lombok.Setter;
 @Setter
 public class LoginRequest {
 
-    @NotBlank
-    @Pattern(regexp = "^01[0125]\\d{8}$")
+    @NotBlank(message = "Phone number is required.")
+    @Pattern(
+        regexp = "^01[0125]\\d{8}$",
+        message = "Phone number must be a valid Egyptian mobile number (11 digits)."
+    )
     private String phone;
 
-    @NotBlank
+    @NotBlank(message = "Password is required.")
     private String password;
 }

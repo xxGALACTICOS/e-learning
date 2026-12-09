@@ -8,20 +8,23 @@ import lombok.Setter;
 @Setter
 public class RegisterRequest {
 
-    @NotBlank
+    @NotBlank(message = "First name is required.")
     private String firstName;
 
-    @NotBlank
+    @NotBlank(message = "Last name is required.")
     private String lastName;
 
-    @NotBlank
-    @Pattern(regexp = "^01[0125]\\d{8}$")
+    @NotBlank(message = "Phone number is required.")
+    @Pattern(
+        regexp = "^01[0125]\\d{8}$",
+        message = "Phone number must be a valid Egyptian mobile number (11 digits)."
+    )
     private String phone;
 
-    @NotBlank
+    @NotBlank(message = "Academic year is required.")
     private String year;
 
-    @NotBlank
-    @Size(min = 8)
+    @NotBlank(message = "Password is required.")
+    @Size(min = 8, message = "Password must be at least 8 characters long.")
     private String password;
 }

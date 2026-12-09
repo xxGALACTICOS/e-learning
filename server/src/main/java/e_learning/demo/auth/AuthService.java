@@ -20,7 +20,7 @@ public class AuthService {
     public AuthResponse register(RegisterRequest request) {
         if (studentService.existsByPhone(request.getPhone())) {
             throw new ResponseStatusException(
-                HttpStatus.CONFLICT, "Phone number already exists"
+                HttpStatus.CONFLICT, "This phone number is already registered."
             );
         }
 
@@ -38,12 +38,12 @@ public class AuthService {
     public AuthResponse login(LoginRequest request) {
         Student student = studentService.findByPhone(request.getPhone())
             .orElseThrow(() -> new ResponseStatusException(
-                HttpStatus.UNAUTHORIZED, "Invalid phone or password"
+                HttpStatus.UNAUTHORIZED, "Invalid phone number or password."
             ));
 
         if (!passwordEncoder.matches(request.getPassword(), student.getPassword())) {
             throw new ResponseStatusException(
-                HttpStatus.UNAUTHORIZED, "Invalid phone or password"
+                HttpStatus.UNAUTHORIZED, "Invalid phone number or password."
             );
         }
 
