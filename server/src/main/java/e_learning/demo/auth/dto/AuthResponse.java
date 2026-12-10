@@ -1,5 +1,7 @@
 package e_learning.demo.auth.dto;
 
+import e_learning.demo.constants.GradeEnum;
+
 import lombok.Getter;
 import lombok.AllArgsConstructor;
 
@@ -11,5 +13,5 @@ public class AuthResponse {
     private String firstName;
     private String lastName;
     private String phone;
-    private String year;
+    private GradeEnum year;
 }

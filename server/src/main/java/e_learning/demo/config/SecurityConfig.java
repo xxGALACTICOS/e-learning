@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -43,7 +44,23 @@ public class SecurityConfig {
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers("/api/auth/register", "/api/auth/login").permitAll()
                 .requestMatchers("/api/v1/webhooks/**").permitAll()
-                .anyRequest().authenticated())
+                // Administrative write operations
+                .requestMatchers(HttpMethod.POST,
+                    "/api/v1/courses",
+                    "/api/v1/courses/*/lessons",
+                    "/api/v1/uploads",
+                    "/api/v1/access-codes").hasRole("ADMIN")
+                // Student operations
+                .requestMatchers(
+                    "/api/v1/students/**",
+                    "/api/v1/enrollments/**",
+                    "/api/v1/access-codes/redeem",
+                    "/api/v1/courses/*/progress",
+                    "/api/v1/lessons/*/complete",
+                    "/api/v1/lessons/*/quiz/**",
+                    "/api/v1/lessons/*/quiz").hasRole("STUDENT")
+                .requestMatchers(HttpMethod.GET, "/api/v1/courses/*").authenticated()
+                .anyRequest().denyAll())
             .exceptionHandling(exception -> exception
                 .authenticationEntryPoint((request, response, ex) ->
                     response.sendError(HttpServletResponse.SC_UNAUTHORIZED)))

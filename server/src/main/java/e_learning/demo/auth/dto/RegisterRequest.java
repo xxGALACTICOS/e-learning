@@ -1,5 +1,7 @@
 package e_learning.demo.auth.dto;
 
+import e_learning.demo.constants.GradeEnum;
+
 import jakarta.validation.constraints.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -21,8 +23,8 @@ public class RegisterRequest {
     )
     private String phone;
 
-    @NotBlank(message = "Academic year is required.")
-    private String year;
+    @NotNull(message = "Academic year is required.")
+    private GradeEnum year;
 
     @NotBlank(message = "Password is required.")
     @Size(min = 8, message = "Password must be at least 8 characters long.")

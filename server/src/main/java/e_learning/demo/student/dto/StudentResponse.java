@@ -1,4 +1,15 @@
 package e_learning.demo.student.dto;
 
+import e_learning.demo.constants.GradeEnum;
+import lombok.Getter;
+import lombok.AllArgsConstructor;
+
+@Getter
+@AllArgsConstructor
 public class StudentResponse {
+    private Long id;
+    private String firstName;
+    private String lastName;
+    private String phone;
+    private GradeEnum year;
 }
