@@ -26,10 +26,10 @@ export class LessonNav {
   @Input() isPurchased = false;
 
   get videos(): LessonItem[] {
-    return this.lecture.items.filter((item) => item.type === 'video');
+    return this.lecture.items.filter((item) => item.type !== 'quiz' && item.status !== 'Draft');
   }
 
   get homework(): LessonItem[] {
-    return this.lecture.items.filter((item) => item.type === 'quiz');
+    return this.lecture.items.filter((item) => item.type === 'quiz' && item.status !== 'Draft');
   }
 }

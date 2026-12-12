@@ -1,20 +1,25 @@
 import { Component, Input, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
+  heroBookOpenMicro,
+  heroDocumentTextMicro,
   heroPlayCircleMicro,
   heroQuestionMarkCircleMicro,
   heroShoppingBagMicro,
 } from '@ng-icons/heroicons/micro';
 import { TagModule } from 'primeng/tag';
 import { Lecture } from '../../models/lecture.model';
+import { AccessCodeService } from '../../services/access-code.service';
 import { AccessCodeDialog } from '../access-code-dialog/access-code-dialog';
 
 @Component({
   selector: 'app-lecture-row',
-  imports: [NgIcon, RouterLink, TagModule, AccessCodeDialog],
+  imports: [NgIcon, TagModule, AccessCodeDialog],
   viewProviders: [
     provideIcons({
+      heroBookOpenMicro,
+      heroDocumentTextMicro,
       heroPlayCircleMicro,
       heroQuestionMarkCircleMicro,
       heroShoppingBagMicro,
@@ -30,9 +35,36 @@ export class LectureRow {
   @Input() alt = false;
 
   private readonly router = inject(Router);
+  private readonly accessCodes = inject(AccessCodeService);
 
   readonly expanded = signal(false);
   readonly showCodeDialog = signal(false);
+
+  iconForType(type: Lecture['items'][number]['type']): string {
+    switch (type) {
+      case 'video':
+        return 'heroPlayCircleMicro';
+      case 'pdf':
+        return 'heroDocumentTextMicro';
+      case 'article':
+        return 'heroBookOpenMicro';
+      case 'quiz':
+        return 'heroQuestionMarkCircleMicro';
+    }
+  }
+
+  labelForType(type: Lecture['items'][number]['type']): string {
+    switch (type) {
+      case 'video':
+        return 'Video lesson';
+      case 'pdf':
+        return 'PDF worksheet';
+      case 'article':
+        return 'Written notes';
+      case 'quiz':
+        return 'Quiz';
+    }
+  }
 
   get actionLabel(): string {
     if (this.isPurchased) return 'View';
@@ -55,6 +87,7 @@ export class LectureRow {
 
   onCodeAccepted(): void {
     this.showCodeDialog.set(false);
+    this.accessCodes.unlock(this.lecture.id);
     void this.openLecture();
   }
 

@@ -25,15 +25,10 @@
               class="block"
               [courses]="courseProgress"
               [overallProgress]="overallProgress()"
-              [averageGrade]="averageGrade()"
             />
           }
           @case ('grades') {
-            <app-grades-panel
-              class="block"
-              [rows]="gradeRows"
-              [averageGrade]="averageGrade()"
-            />
+            <app-grades-panel class="block" [rows]="gradeRows" [averageGrade]="averageGrade()" />
           }
           @case ('personal') {
             <app-personal-panel

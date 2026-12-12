@@ -1,7 +1,13 @@
 import { Component, computed, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { heroBookmarkMicro, heroPlayCircleMicro, heroQuestionMarkCircleMicro } from '@ng-icons/heroicons/micro';
+import {
+  heroBookOpenMicro,
+  heroBookmarkMicro,
+  heroDocumentTextMicro,
+  heroPlayCircleMicro,
+  heroQuestionMarkCircleMicro,
+} from '@ng-icons/heroicons/micro';
 import { TagModule } from 'primeng/tag';
 import { map } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -10,7 +16,15 @@ import { CourseService } from '../../../courses/services/course.service';
 @Component({
   selector: 'app-lecture-page',
   imports: [RouterLink, NgIcon, TagModule],
-  viewProviders: [provideIcons({ heroBookmarkMicro, heroPlayCircleMicro, heroQuestionMarkCircleMicro })],
+  viewProviders: [
+    provideIcons({
+      heroBookOpenMicro,
+      heroBookmarkMicro,
+      heroDocumentTextMicro,
+      heroPlayCircleMicro,
+      heroQuestionMarkCircleMicro,
+    }),
+  ],
   templateUrl: './lecture-page.html',
   styleUrl: './lecture-page.css',
 })
@@ -18,15 +32,34 @@ export class LecturePage {
   private readonly route = inject(ActivatedRoute);
   private readonly courseService = inject(CourseService);
 
+  iconForType(type: 'video' | 'pdf' | 'article' | 'quiz'): string {
+    switch (type) {
+      case 'video':
+        return 'heroPlayCircleMicro';
+      case 'pdf':
+        return 'heroDocumentTextMicro';
+      case 'article':
+        return 'heroBookOpenMicro';
+      case 'quiz':
+        return 'heroQuestionMarkCircleMicro';
+    }
+  }
+
   readonly pageData = toSignal(
     this.route.paramMap.pipe(
       map((params) => {
         const course = this.courseService.getCourseById(params.get('courseID') ?? '');
         const lectureId = params.get('lec_id');
 
-        const lecture = course?.sections
+        const sourceLecture = course?.sections
           .flatMap((section) => section.lectures)
           .find((item) => item.id === lectureId);
+        const lecture = sourceLecture
+          ? {
+              ...sourceLecture,
+              items: sourceLecture.items.filter((item) => item.status !== 'Draft'),
+            }
+          : undefined;
 
         return { course, lecture };
       }),

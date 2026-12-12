@@ -1,0 +1,240 @@
+:host { display: block; }
+
+.instructor-hero {
+  --blue: #4378ea;
+  min-height: min(760px, calc(100vh - 150px));
+  display: grid;
+  grid-template-columns: minmax(260px, .82fr) minmax(420px, 1.18fr);
+  align-items: center;
+  gap: clamp(1rem, 5vw, 5rem);
+  overflow: hidden;
+  padding: clamp(2rem, 5vw, 5rem) clamp(1.25rem, 7vw, 7rem);
+  color: #263650;
+  background: radial-gradient(ellipse at 76% 48%, rgba(67,120,234,.08), transparent 38%), #fbfcff;
+}
+
+.intro { position: relative; z-index: 2; max-width: 490px; }
+.eyebrow { display: inline-block; margin-bottom: 1.25rem; color: var(--blue); font-size: .72rem; font-weight: 800; letter-spacing: .19em; }
+.intro h1 { margin: 0; font-size: clamp(2.6rem,5vw,5rem); line-height: 1.04; letter-spacing: -.065em; font-weight: 800; }
+.intro h1 span { color: var(--blue); }
+.intro p { max-width: 390px; margin: 1.5rem 0 1.8rem; color: #718096; font-size: clamp(.95rem,1.2vw,1.08rem); line-height: 1.8; }
+.instructor-details { display: grid; gap: .8rem; }
+.detail-group h2 { margin: 0 0 .4rem; color: #718096; font-size: .64rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.detail-badges { display: flex; flex-wrap: wrap; gap: .35rem; }
+.detail-badges span { padding: .3rem .6rem; border: 1px solid #dce3ed; border-radius: 999px; background: #f5f7ff; color: #4378ea; font-size: .68rem; font-weight: 600; line-height: 1.2; }
+
+.portrait-stage {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-height: 590px;
+  overflow: visible;
+}
+
+.geometry-art {
+  position: absolute;
+  z-index: 3;
+  inset: 1% -2% 4%;
+  width: 104%;
+  height: 95%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* sits behind the portrait so subject art can peek out from beside the instructor */
+.geometry-base {
+  position: absolute;
+  z-index: 1;
+  inset: 1% -2% 4%;
+  width: 104%;
+  height: 95%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* dashed construction circles */
+.ghost { stroke: #6d97f0; stroke-width: 1.2; stroke-dasharray: 3 8; stroke-linecap: round; opacity: .5; }
+
+/* line-art shapes */
+.ink { fill: none; stroke: url(#mmStroke); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.ink-base { fill: none; stroke: url(#baseStroke); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.ink-hair { stroke-width: 1.5; }
+.ink-soft { stroke-opacity: .55; }
+.dot { stroke-opacity: .65; }
+
+/* draw-on / erase loop */
+.draw {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: ink-draw 11s cubic-bezier(.5,.1,.35,.95) infinite;
+  animation-delay: var(--draw-delay, 0s);
+}
+.d1 { --draw-delay: -.8s; }
+.d2 { --draw-delay: -2.9s; }
+.d3 { --draw-delay: -1.4s; }
+.d4 { --draw-delay: -4.2s; }
+.d5 { --draw-delay: -5.3s; }
+.d6 { --draw-delay: -6.4s; }
+.d7 { --draw-delay: -8.6s; }
+
+@keyframes ink-draw {
+  0%, 5% { stroke-dashoffset: 100; }
+  48%, 84% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: 100; }
+}
+
+/* slow floating drift for every group */
+.geo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: geo-drift var(--drift-duration, 18s) ease-in-out infinite;
+  animation-delay: var(--drift-delay, 0s);
+}
+.drift-1 { --dx: 10px; --dy: -14px; --rot: 3deg; --drift-duration: 17s; --drift-delay: -3s; }
+.drift-2 { --dx: -12px; --dy: 10px; --rot: -3deg; --drift-duration: 21s; --drift-delay: -7s; }
+.drift-3 { --dx: 8px; --dy: 12px; --rot: 2deg; --drift-duration: 19s; --drift-delay: -5s; }
+.drift-4 { --dx: -9px; --dy: -8px; --rot: -4deg; --drift-duration: 23s; --drift-delay: -11s; }
+.drift-5 { --dx: 6px; --dy: -10px; --rot: 3deg; --drift-duration: 16s; --drift-delay: -2s; }
+.drift-6 { --dx: -7px; --dy: 9px; --rot: -5deg; --drift-duration: 20s; --drift-delay: -9s; }
+.drift-7 { --dx: 9px; --dy: -7px; --rot: 2deg; --drift-duration: 24s; --drift-delay: -6s; }
+.drift-8 { --dx: -8px; --dy: -9px; --rot: 2deg; --drift-duration: 26s; --drift-delay: -13s; }
+.drift-9 { --dx: 11px; --dy: -11px; --rot: 3deg; --drift-duration: 22s; --drift-delay: -4s; }
+
+@keyframes geo-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0) scale(1); }
+  33% { transform: translate3d(var(--dx, 8px), var(--dy, -14px), 0) rotate(var(--rot, 3deg)) scale(1.02); }
+  66% { transform: translate3d(calc(var(--dx, 8px) * -.6), calc(var(--dy, -14px) * -.5), 0) rotate(calc(var(--rot, 3deg) * -1)) scale(.985); }
+}
+
+.formula-layer {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.formula {
+  position: absolute;
+  color: #4777d5;
+  font: 600 clamp(.76rem,1.05vw,.98rem) Georgia, 'Times New Roman', serif;
+  white-space: nowrap;
+  opacity: 0;
+  animation: formula-reveal 6.2s ease-in-out infinite;
+}
+
+/* egyptian glyphs drawn for the history subject */
+.symbol-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.symbol-icon { display: block; width: clamp(30px, 3vw, 44px); height: auto; aspect-ratio: 1; }
+
+/* glyph slots: a ring that hugs the portrait instead of overlapping it */
+.g1, .g2, .g3, .g4, .g5, .g6, .g7, .g8, .g9, .g10 {
+  animation-name: glyph-reveal;
+  animation-duration: 7.4s;
+}
+.g1 { top: 2%; left: 23%; animation-delay: -.4s; }
+.g2 { top: 3%; right: 23%; animation-delay: -1.1s; }
+.g3 { top: 21%; left: 2%; animation-delay: -1.8s; }
+.g4 { top: 41%; left: 6%; animation-delay: -2.5s; }
+.g5 { top: 61%; left: 1%; animation-delay: -3.2s; }
+.g6 { bottom: 4%; left: 4%; animation-delay: -3.9s; }
+.g7 { top: 22%; right: 1%; animation-delay: -4.6s; }
+.g8 { top: 43%; right: 6%; animation-delay: -5.3s; }
+.g9 { top: 63%; right: 2%; animation-delay: -1.5s; }
+.g10 { bottom: 5%; right: 4%; animation-delay: -3s; }
+
+@keyframes glyph-reveal {
+  0%, 100% { opacity: .16; transform: scale(.94); }
+  22%, 78% { opacity: .9; transform: scale(1); }
+}
+.subject-label {
+  position: absolute;
+  z-index: 4;
+  top: -1.9rem;
+  left: 50%;
+  color: #4777d5;
+  font: 700 clamp(1.15rem, 1.6vw, 1.5rem)/1 Georgia, 'Times New Roman', serif;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.f1 { top: 4%; left: 26%; animation-delay: -.4s; }
+.f2 { top: 5%; right: 29%; animation-delay: -1.1s; }
+.f3 { top: 35%; left: 2%; animation-delay: -1.8s; }
+.f4 { top: 41%; left: 8%; animation-delay: -2.5s; }
+.f5 { top: 40%; right: 3%; animation-delay: -3.2s; }
+.f6 { top: 58%; right: 2%; animation-delay: -3.9s; }
+.f7 { bottom: 4%; left: 3%; animation-delay: -4.6s; }
+.f8 { bottom: 13%; right: 4%; animation-delay: -5.3s; }
+.f9 { bottom: 6%; right: 3%; animation-delay: -1.5s; }
+.f10 { top: 4%; right: 4%; animation-delay: -3s; }
+
+@keyframes formula-reveal {
+  0%, 12%, 100% { opacity: 0; transform: scale(.94); }
+  24%, 76% { opacity: .65; transform: scale(1); }
+  90% { opacity: 0; transform: scale(.96); }
+}
+
+.instructor-photo {
+  position: relative;
+  z-index: 2;
+  align-self: end;
+  width: auto;
+  max-width: 96%;
+  height: min(590px, 86vh);
+  min-height: 420px;
+  object-fit: contain;
+  object-position: center bottom;
+  -webkit-mask-image: linear-gradient(to bottom, #000 74%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 74%, transparent 100%);
+}
+
+.portrait-caption {
+  position: absolute;
+  z-index: 3;
+  bottom: 4%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .7rem 1rem;
+  border: 1px solid rgba(220,229,247,.9);
+  border-radius: 999px;
+  background: rgba(255,255,255,.88);
+  box-shadow: 0 8px 30px rgba(36,59,99,.08);
+  color: #263650;
+  font-size: .8rem;
+  font-weight: 750;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  backdrop-filter: blur(12px);
+}
+.portrait-caption small { padding-left: .5rem; border-left: 1px solid #dce5f7; color: #8a97aa; font-size: .58rem; font-weight: 800; letter-spacing: .08em; }
+.caption-dot { width: 7px; height: 7px; border-radius: 50%; background: #4378ea; box-shadow: 0 0 0 4px rgba(67,120,234,.12); }
+
+@media (max-width: 850px) {
+  .instructor-hero { grid-template-columns: 1fr; gap: .5rem; padding-top: 3rem; }
+  .intro { text-align: center; margin-inline: auto; }
+  .intro p { margin-inline: auto; }
+  .detail-badges { justify-content: center; }
+  .portrait-stage { min-height: 510px; margin-top: 1.5rem; }
+}
+@media (max-width: 720px) {
+  .formula-layer { display: none; }
+  .subject-label { top: -1.6rem; font-size: 1.05rem; }
+}
+@media (max-width: 520px) {
+  .instructor-hero { padding-inline: 1rem; }
+  .portrait-stage { min-height: 410px; }
+  .instructor-photo { height: 380px; min-height: 0; max-width: 94%; }
+  .formula { font-size: .7rem; }
+  .portrait-caption { bottom: 3%; gap: .35rem; padding: .6rem .75rem; }
+  .portrait-caption small { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .geo, .draw, .formula { animation: none; }
+  .draw { stroke-dashoffset: 0; }
+  .formula { opacity: .45; }
+}

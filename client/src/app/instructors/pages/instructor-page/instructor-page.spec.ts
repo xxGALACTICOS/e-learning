@@ -26,7 +26,17 @@ describe('InstructorPage', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should display the instructor username from the route', () => {
-    expect(fixture.nativeElement.querySelector('h1').textContent).toContain('dr-maya-hassan');
+  it('should display the instructor name and compact details in the hero', () => {
+    const hero = fixture.nativeElement.querySelector('app-instructor-hero');
+
+    expect(hero.querySelector('h1').textContent).toContain('Dr. Maya Hassan');
+    expect(hero.querySelector('.detail-badges').textContent).toContain('Egyptian Baccalaureate');
+  });
+
+  it('should theme the hero from the instructor subject', () => {
+    const hero = fixture.nativeElement.querySelector('app-instructor-hero');
+
+    expect(hero.querySelector('.formula').textContent).toContain('a² + b² = c²');
+    expect(hero.querySelector('.symbol-icon')).toBeNull();
   });
 });

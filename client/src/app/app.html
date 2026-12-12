@@ -1,7 +1,11 @@
-<main class="flex flex-col justify-between min-h-screen">
-  <app-navbar></app-navbar>
-    <main class="flex-1">
-      <router-outlet />
-    </main>
-  <app-footer></app-footer>
+<main class="flex min-h-screen flex-col justify-between">
+  @if (!isInstructorPortal()) {
+    <app-navbar></app-navbar>
+  }
+  <main class="flex-1">
+    <router-outlet />
+  </main>
+  @if (!isInstructorPortal()) {
+    <app-footer></app-footer>
+  }
 </main>

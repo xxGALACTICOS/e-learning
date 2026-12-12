@@ -1,0 +1,174 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { routes } from '../../../app.routes';
+import { InstructorPortalService } from '../../services/instructor-portal.service';
+
+describe('Instructor portal routes', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      providers: [provideRouter(routes)],
+    }).compileComponents();
+  });
+
+  it('navigates between sections and preserves grade/course selection in the URL', async () => {
+    const harness = await RouterTestingHarness.create();
+    const portal = TestBed.inject(InstructorPortalService);
+
+    await harness.navigateByUrl('/instructor-portal');
+    expect(harness.routeNativeElement?.textContent).toContain('Instructor dashboard');
+    expect(harness.routeNativeElement?.textContent).not.toContain(
+      'Choose a grade to view and organize its courses.',
+    );
+
+    await harness.navigateByUrl('/instructor-portal/assessments');
+    expect(harness.routeNativeElement?.textContent).toContain('Assessments & grading');
+
+    await harness.navigateByUrl('/instructor-portal/progress');
+    expect(harness.routeNativeElement?.textContent).toContain('Student progress & engagement');
+
+    await harness.navigateByUrl('/instructor-portal/courses/grade/prep-3');
+    expect(harness.routeNativeElement?.textContent).toContain('3rd Prep');
+
+    const course = portal.getCoursesByGradeId('prep-3')[0];
+    await harness.navigateByUrl('/instructor-portal/courses');
+    const courseList = harness.routeNativeElement?.querySelector('#course-list');
+    const manageLink = Array.from(courseList?.querySelectorAll<HTMLAnchorElement>('a') ?? []).find(
+      (link) => link.getAttribute('href')?.endsWith(`/${course.id}`),
+    );
+    expect(manageLink?.textContent).toContain('Manage');
+    expect(courseList?.textContent).not.toContain('Preview');
+    expect(
+      Array.from(courseList?.querySelectorAll('button') ?? []).some(
+        (button) => button.textContent?.trim() === 'Published',
+      ),
+    ).toBe(false);
+
+    await harness.navigateByUrl(`/instructor-portal/courses/${course.id}`);
+    expect(harness.routeNativeElement?.textContent).toContain(course.title);
+    expect(harness.routeNativeElement?.textContent).toContain('Curriculum');
+  });
+
+  it('filters course rows by year and publication status', async () => {
+    const harness = await RouterTestingHarness.create();
+    const portal = TestBed.inject(InstructorPortalService);
+    const draftCourse = portal.courses().find((course) => course.status === 'Draft');
+    if (!draftCourse) throw new Error('Expected a draft course in the test data.');
+
+    await harness.navigateByUrl('/instructor-portal/courses');
+    expect(harness.routeNativeElement?.textContent).not.toContain('Curriculum builder');
+
+    const yearFilter =
+      harness.routeNativeElement?.querySelector<HTMLSelectElement>('#course-year-filter');
+    const statusFilter =
+      harness.routeNativeElement?.querySelector<HTMLSelectElement>('#course-status-filter');
+    expect(yearFilter).not.toBeNull();
+    expect(statusFilter).not.toBeNull();
+    if (!yearFilter || !statusFilter) return;
+
+    yearFilter.value = draftCourse.year;
+    yearFilter.dispatchEvent(new Event('change', { bubbles: true }));
+    statusFilter.value = 'Draft';
+    statusFilter.dispatchEvent(new Event('change', { bubbles: true }));
+    harness.detectChanges();
+
+    const courseList = harness.routeNativeElement?.querySelector('#course-list');
+    expect(courseList?.querySelectorAll('article')).toHaveLength(1);
+    expect(courseList?.textContent).toContain(draftCourse.title);
+  });
+
+  it('places Add Course in the page header and removes duplicate summary cards', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/instructor-portal/courses');
+
+    const page = harness.routeNativeElement;
+    expect(page?.textContent).not.toContain('Total lectures');
+    expect(page?.textContent).not.toContain('Materials & quizzes');
+
+    const addCourseLink = page?.querySelector<HTMLAnchorElement>('a[aria-label="Add course"]');
+    expect(addCourseLink?.getAttribute('href')).toBe('/instructor-portal/courses/new');
+
+    await harness.navigateByUrl('/instructor-portal/courses/new');
+    expect(harness.routeNativeElement?.textContent).toContain('Course details');
+    expect(harness.routeNativeElement?.textContent).toContain('Create course');
+    expect(harness.routeNativeElement?.textContent).not.toContain('Lead instructor');
+    const subjectSelect =
+      harness.routeNativeElement?.querySelector<HTMLSelectElement>('#editor-course-subject');
+    expect(subjectSelect?.tagName).toBe('SELECT');
+    expect(subjectSelect?.options.length).toBeGreaterThan(1);
+    const imagePreview = harness.routeNativeElement?.querySelector('#course-image-preview');
+    expect(imagePreview).not.toBeNull();
+    expect(imagePreview?.classList.contains('aspect-video')).toBe(true);
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('#course-image-preview-container')
+        ?.classList.contains('md:w-1/4'),
+    ).toBe(true);
+    expect(harness.routeNativeElement?.querySelector('#course-image-field button')).toBeNull();
+  });
+
+  it('allows archiving a course from its management page', async () => {
+    const harness = await RouterTestingHarness.create();
+    const portal = TestBed.inject(InstructorPortalService);
+    const course = portal.courses().find((item) => item.status === 'Published');
+    if (!course) throw new Error('Expected a published course in the test data.');
+
+    await harness.navigateByUrl(`/instructor-portal/courses/${course.id}`);
+
+    const page = harness.routeNativeElement;
+    const statusSelect = page?.querySelector<HTMLSelectElement>('#editor-course-status');
+    expect(statusSelect).not.toBeNull();
+    if (!statusSelect) return;
+
+    expect(Array.from(statusSelect.options).map((option) => option.value)).toContain('Archived');
+    statusSelect.value = 'Archived';
+    statusSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    page
+      ?.querySelector('form')
+      ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    harness.detectChanges();
+
+    expect(portal.courses().find((item) => item.id === course.id)?.status).toBe('Archived');
+  });
+
+  it('updates the student-facing instructor profile from settings', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/instructor-portal/settings');
+
+    const settings = harness.routeNativeElement;
+    expect(settings?.textContent).toContain('Profile settings');
+
+    const nameInput = settings?.querySelector<HTMLInputElement>('#profile-name');
+    const imageInput = settings?.querySelector<HTMLInputElement>('#profile-image');
+    const bioInput = settings?.querySelector<HTMLTextAreaElement>('#profile-bio');
+    const frenchOption = Array.from(
+      settings?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ?? [],
+    ).find((input) => input.parentElement?.textContent?.includes('French'));
+    expect(nameInput).not.toBeNull();
+    expect(imageInput).not.toBeNull();
+    expect(bioInput).not.toBeNull();
+    expect(frenchOption?.checked).toBe(true);
+    if (!nameInput || !imageInput || !bioInput || !frenchOption) return;
+
+    nameInput.value = 'Dr. Maya Updated';
+    nameInput.dispatchEvent(new Event('input', { bubbles: true }));
+    imageInput.value = 'https://example.com/maya-updated.jpg';
+    imageInput.dispatchEvent(new Event('input', { bubbles: true }));
+    bioInput.value = 'A refreshed instructor biography.';
+    bioInput.dispatchEvent(new Event('input', { bubbles: true }));
+    frenchOption.checked = false;
+    frenchOption.dispatchEvent(new Event('change', { bubbles: true }));
+    settings
+      ?.querySelector('form')
+      ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    harness.detectChanges();
+
+    await harness.navigateByUrl('/instructor/dr-maya-hassan');
+    const hero = harness.routeNativeElement?.querySelector('app-instructor-hero');
+    expect(hero?.querySelector('h1')?.textContent).toContain('Dr. Maya Updated');
+    expect(hero?.querySelector('.instructor-photo')?.getAttribute('src')).toBe(
+      'https://example.com/maya-updated.jpg',
+    );
+    expect(hero?.querySelector('.detail-badges')?.textContent).not.toContain('French');
+  });
+});

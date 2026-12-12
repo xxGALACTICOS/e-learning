@@ -27,7 +27,9 @@ export class LessonPage {
         const lecture = course?.sections
           .flatMap((section) => section.lectures)
           .find((item) => item.id === params.get('lec_id'));
-        const lesson = lecture?.items.find((item) => item.id === params.get('lesson_id'));
+        const lesson = lecture?.items.find(
+          (item) => item.id === params.get('lesson_id') && item.status !== 'Draft',
+        );
 
         return { course, lecture, lesson };
       }),

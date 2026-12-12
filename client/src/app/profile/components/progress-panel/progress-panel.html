@@ -1,12 +1,10 @@
 <div class="flex flex-col gap-5">
   <div>
     <h2 class="text-lg font-extrabold text-[#263650]">Your progress</h2>
-    <p class="mt-1 text-sm text-gray-500">
-      Track how far you have come in each of your courses.
-    </p>
+    <p class="mt-1 text-sm text-gray-500">Track how far you have come in each of your courses.</p>
   </div>
 
-  <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
     <div class="rounded-xl border border-gray-200 bg-[#f9fafc] p-4">
       <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
         Enrolled courses
@@ -20,15 +18,6 @@
       </p>
       <p class="mt-1 text-2xl font-extrabold text-[#263650]">
         {{ overallProgress }}<span class="text-base font-bold text-[#4378ea]">%</span>
-      </p>
-    </div>
-
-    <div class="rounded-xl border border-gray-200 bg-[#f9fafc] p-4">
-      <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
-        Average grade
-      </p>
-      <p class="mt-1 text-2xl font-extrabold text-[#263650]">
-        {{ averageGrade }}<span class="text-base font-bold text-[#4378ea]">%</span>
       </p>
     </div>
   </div>

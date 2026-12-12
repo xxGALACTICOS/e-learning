@@ -1,8 +1,18 @@
 <nav class="flex justify-between items-center h-20 bg-white sticky top-0 z-5 shadow-md select-none">
   <img src="/images/Logo.svg" alt="Edumate Logo" class="w-42 cursor-pointer" routerLink="/" />
-  <div class="flex gap-10">
+  <div class="flex items-center gap-6 sm:gap-10">
+    <a routerLink="/instructor-portal" class="hover:text-[#4378ea] transform-all duration-200 text-xs">
+      Instructor Portal
+    </a>
     @if (user()) {
-      <a routerLink="/profile" class="hover:text-[#4378ea] transform-all duration-200 text-xs">Profile</a>
+      <a
+        routerLink="/profile"
+        class="flex size-10 items-center justify-center rounded-full bg-[#f5f7ff] text-sm font-extrabold text-[#4378ea] ring-2 ring-[#dce3ed] transition-shadow duration-200 hover:ring-[#4378ea]"
+        [attr.aria-label]="'Open profile for ' + user()!.firstName + ' ' + user()!.lastName"
+        [attr.title]="user()!.firstName + ' ' + user()!.lastName"
+      >
+        {{ initials() }}
+      </a>
     } @else {
       <a routerLink="/login" class="hover:text-[#4378ea] transform-all duration-200 text-xs">Login</a>
       <a routerLink="/signup" class="hover:text-[#4378ea] transform-all duration-200 text-xs">Sign Up</a>

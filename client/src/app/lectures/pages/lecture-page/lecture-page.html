@@ -83,11 +83,9 @@
                 <ng-icon
                   class="size-8 shrink-0"
                   [class]="lesson.completed ? 'text-[#4378ea]/70' : 'text-gray-400/70'"
-                  [name]="
-                    lesson.type === 'video' ? 'heroPlayCircleMicro' : 'heroQuestionMarkCircleMicro'
-                  "
+                  [name]="iconForType(lesson.type)"
                   role="img"
-                  [attr.aria-label]="lesson.type === 'video' ? 'Video lesson' : 'Quiz'"
+                  [attr.aria-label]="lesson.type"
                 />
                 <div class="min-w-0">
                   <p class="truncate text-sm font-semibold text-gray-900">{{ lesson.title }}</p>
