@@ -1,0 +1,34 @@
+.panel { background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:16px; }
+h2 { margin:0 0 6px; font-size:20px; }
+.muted { color:#6b7280; font-size:13px; }
+.row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+button { border:1px solid #c2410c; background:#ea580c; color:#fff; padding:8px 12px; border-radius:8px; font-weight:600; cursor:pointer; }
+button.secondary { background:#fff; color:#9a3412; }
+code { background:#f3f4f6; padding:1px 5px; border-radius:4px; }
+.status { margin:10px 0 0; font-size:14px; }
+.status.err { color:#b91c1c; }
+.lessons { display:grid; gap:8px; margin-top:12px; }
+.lesson { text-align:left; background:#fafafa; color:#1f2937; border:1px solid #e5e7eb; display:flex; flex-direction:column; gap:2px; }
+.lesson .name { font-weight:600; }
+.lesson .meta { font-size:12px; color:#6b7280; }
+.watch { margin-top:12px; }
+.url { word-break:break-all; font-size:12px; }
+.video-shell {
+  margin-top: 8px;
+  width: min(100%, 360px);
+  max-width: 100%;
+}
+.video {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  max-height: 64vh;
+  margin: 0 auto;
+  border-radius: 8px;
+  background: #000;
+  object-fit: contain;
+  /* Avoid Chromium compositing bug that can render black frames while audio plays */
+  transform: translateZ(0);
+}
+pre { margin-top:10px; max-height:220px; overflow:auto; background:#111827; color:#e5e7eb; padding:10px; border-radius:8px; font-size:12px; }

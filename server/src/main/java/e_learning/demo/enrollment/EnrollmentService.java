@@ -46,8 +46,19 @@ public class EnrollmentService {
         return enrollmentRepository.existsByStudent_IdAndCourse_Id(getStudent(phone).getId(), courseId);
     }
 
+    @Transactional(readOnly = true)
+    public boolean isEnrolled(Long studentId, String courseId) {
+        return enrollmentRepository.existsByStudent_IdAndCourse_Id(studentId, courseId);
+    }
+
     public void requireEnrollment(String phone, String courseId) {
         if (!isEnrolled(phone, courseId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Student is not enrolled in this course.");
+        }
+    }
+
+    public void requireEnrollment(Long studentId, String courseId) {
+        if (studentId == null || !isEnrolled(studentId, courseId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Student is not enrolled in this course.");
         }
     }

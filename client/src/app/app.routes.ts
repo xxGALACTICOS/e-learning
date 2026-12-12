@@ -7,6 +7,7 @@ import { CoursePage } from './courses/pages/course-page/course-page';
 import { LecturePage } from './lectures/pages/lecture-page/lecture-page';
 import { LessonPage } from './lessons/pages/lesson-page/lesson-page';
 import { ProfilePage } from './profile/pages/profile-page/profile-page';
+import { UploadFlowTestPage } from './tests/pages/upload-flow-test-page/upload-flow-test-page';
 
 export const routes: Routes = [
   { path: '', component: Home },
@@ -20,4 +21,5 @@ export const routes: Routes = [
   },
   { path: 'course/:courseID/lecture/:lec_id', component: LecturePage },
   { path: 'course/:courseID', component: CoursePage },
+  { path: 'tests/upload-flow', component: UploadFlowTestPage },
 ];

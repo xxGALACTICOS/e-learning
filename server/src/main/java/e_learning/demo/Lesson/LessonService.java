@@ -1,5 +1,6 @@
 package e_learning.demo.Lesson;
 
+import java.time.Duration;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -14,9 +15,15 @@ import e_learning.demo.Lesson.Types.Tutorial.Tutorial;
 import e_learning.demo.Lesson.Types.Tutorial.TutorialRepository;
 import e_learning.demo.Lesson.dtos.CreateLessonFromUploadRequest;
 import e_learning.demo.Lesson.dtos.CreateLessonRequest;
+import e_learning.demo.Lesson.dtos.LessonDetailResponse;
+import e_learning.demo.Lesson.dtos.LessonWatchResponse;
+import e_learning.demo.Lesson.dtos.UpdateLessonRequest;
 import e_learning.demo.common.BadRequestException;
 import e_learning.demo.config.AwsProperties;
+import e_learning.demo.enrollment.EnrollmentService;
 import jakarta.persistence.EntityNotFoundException;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 @Service
 public class LessonService {
@@ -26,18 +33,24 @@ public class LessonService {
     private final TutorialRepository tutorialRepository;
     private final AttachmentRepository attachmentRepository;
     private final AwsProperties awsProperties;
+    private final S3Presigner s3Presigner;
+    private final EnrollmentService enrollmentService;
 
     public LessonService(
             LessonRepository lessonRepository,
             CourseRepository courseRepository,
             TutorialRepository tutorialRepository,
             AttachmentRepository attachmentRepository,
-            AwsProperties awsProperties) {
+            AwsProperties awsProperties,
+            S3Presigner s3Presigner,
+            EnrollmentService enrollmentService) {
         this.lessonRepository = lessonRepository;
         this.courseRepository = courseRepository;
         this.tutorialRepository = tutorialRepository;
         this.attachmentRepository = attachmentRepository;
         this.awsProperties = awsProperties;
+        this.s3Presigner = s3Presigner;
+        this.enrollmentService = enrollmentService;
     }
 
     public Lesson createLesson(CreateLessonRequest request) {
@@ -85,15 +98,140 @@ public class LessonService {
                 .orElseThrow(() -> new EntityNotFoundException("Lesson not found: " + id));
     }
 
+    @Transactional(readOnly = true)
     public List<Lesson> getLessonsByCourse(String courseId) {
-        return this.lessonRepository.findByCourseId(courseId);
+        requireCourse(courseId);
+        return this.lessonRepository.findByCourseIdOrderByPositionAsc(courseId);
     }
 
-    public void deleteLesson(String id) {
-        if (!this.lessonRepository.existsById(id)) {
-            throw new EntityNotFoundException("Lesson not found: " + id);
+    @Transactional(readOnly = true)
+    public Lesson getLessonByCourse(String courseId, String lessonId) {
+        requireCourse(courseId);
+        return this.lessonRepository.findByIdAndCourseId(lessonId, courseId)
+                .orElseThrow(() -> new EntityNotFoundException("Lesson not found: " + lessonId));
+    }
+
+    @Transactional(readOnly = true)
+    public LessonDetailResponse getLessonDetails(String courseId, String lessonId) {
+        Lesson lesson = getLessonByCourse(courseId, lessonId);
+        MaterialInfo material = resolveMaterial(lesson);
+        return LessonDetailResponse.from(
+                lesson,
+                material.objectKey(),
+                material.url(),
+                material.contentType(),
+                material.sizeBytes());
+    }
+
+    @Transactional(readOnly = true)
+    public LessonWatchResponse getLessonWatch(String courseId, String lessonId, Long studentId) {
+        requireCourse(courseId);
+        this.enrollmentService.requireEnrollment(studentId, courseId);
+        return buildWatchResponse(courseId, lessonId);
+    }
+
+    /**
+     * Test-only watch resolver (no enrollment check). Used by e2e_tests.
+     */
+    @Transactional(readOnly = true)
+    public LessonWatchResponse getLessonWatchForTest(String courseId, String lessonId) {
+        requireCourse(courseId);
+        return buildWatchResponse(courseId, lessonId);
+    }
+
+    private LessonWatchResponse buildWatchResponse(String courseId, String lessonId) {
+        Lesson lesson = getLessonByCourse(courseId, lessonId);
+        MaterialInfo material = resolveMaterial(lesson);
+
+        if (!StringUtils.hasText(material.objectKey())) {
+            throw new BadRequestException("Lesson material does not have an object key");
         }
-        this.lessonRepository.deleteById(id);
+
+        int expiryMinutes = this.awsProperties.s3() != null
+                ? this.awsProperties.s3().presignedUrlExpiryMinutes()
+                : 15;
+
+        GetObjectRequest getObjectRequest = GetObjectRequest.builder()
+                .bucket(this.awsProperties.s3().bucket())
+                .key(material.objectKey())
+                .build();
+
+        String watchUrl = this.s3Presigner.presignGetObject(builder -> builder
+                .signatureDuration(Duration.ofMinutes(expiryMinutes))
+                .getObjectRequest(getObjectRequest))
+                .url()
+                .toString();
+
+        return new LessonWatchResponse(
+                lesson.getId(),
+                lesson.getMaterialId(),
+                material.objectKey(),
+                watchUrl,
+                material.contentType(),
+                material.sizeBytes(),
+                expiryMinutes * 60L);
+    }
+
+    @Transactional
+    public Lesson updateLesson(String courseId, String lessonId, UpdateLessonRequest request) {
+        Lesson lesson = getLessonByCourse(courseId, lessonId);
+
+        if (request.name() != null) {
+            if (!StringUtils.hasText(request.name())) {
+                throw new BadRequestException("name must not be blank");
+            }
+            lesson.setName(request.name().trim());
+        }
+        if (request.description() != null) {
+            if (!StringUtils.hasText(request.description())) {
+                throw new BadRequestException("description must not be blank");
+            }
+            lesson.setDescription(request.description().trim());
+        }
+        if (request.sectionName() != null) {
+            if (!StringUtils.hasText(request.sectionName())) {
+                throw new BadRequestException("sectionName must not be blank");
+            }
+            lesson.setSectionName(request.sectionName().trim());
+        }
+        if (request.position() != null) {
+            if (request.position() < 1) {
+                throw new BadRequestException("position must be >= 1");
+            }
+            lesson.setPosition(request.position());
+        }
+
+        Lesson saved = this.lessonRepository.save(lesson);
+        saved.setCourseId(courseId);
+        return saved;
+    }
+
+    @Transactional
+    public void deleteLesson(String courseId, String lessonId) {
+        Lesson lesson = getLessonByCourse(courseId, lessonId);
+        this.lessonRepository.delete(lesson);
+    }
+
+    private Course requireCourse(String courseId) {
+        return this.courseRepository.findById(courseId)
+                .orElseThrow(() -> new EntityNotFoundException("Course not found: " + courseId));
+    }
+
+    private MaterialInfo resolveMaterial(Lesson lesson) {
+        String materialId = lesson.getMaterialId();
+        if (!StringUtils.hasText(materialId)) {
+            return new MaterialInfo(null, null, null, null);
+        }
+
+        return switch (lesson.getType()) {
+            case TUTORIAL -> this.tutorialRepository.findById(materialId)
+                    .map(t -> new MaterialInfo(t.getObjectKey(), t.getUrl(), t.getContentType(), t.getSizeBytes()))
+                    .orElse(new MaterialInfo(null, null, null, null));
+            case ATTACHMENT -> this.attachmentRepository.findById(materialId)
+                    .map(a -> new MaterialInfo(a.getObjectKey(), a.getUrl(), a.getContentType(), a.getSizeBytes()))
+                    .orElse(new MaterialInfo(null, null, null, null));
+            case QUIZ -> new MaterialInfo(null, null, null, null);
+        };
     }
 
     private String createTutorial(CreateLessonFromUploadRequest request) {
@@ -131,5 +269,8 @@ public class LessonService {
 
     private static String trimTrailingSlash(String value) {
         return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
+    }
+
+    private record MaterialInfo(String objectKey, String url, String contentType, Long sizeBytes) {
     }
 }

@@ -1,0 +1,26 @@
+<section class="panel">
+  <h2>Upload video (no auth)</h2>
+  <p class="muted">Creates a mock course, requests presigned upload, uploads to S3, then confirms to create material + lesson.</p>
+
+  <div class="grid">
+    <label>Course name <input [(ngModel)]="courseName" /></label>
+    <label>Lesson name <input [(ngModel)]="lessonName" /></label>
+    <label>Section <input [(ngModel)]="sectionName" /></label>
+    <label>Position <input [(ngModel)]="position" type="number" min="1" /></label>
+  </div>
+  <label class="full">Lesson description <textarea [(ngModel)]="lessonDescription" rows="2"></textarea></label>
+
+  <div class="row">
+    <button type="button" (click)="createCourse()">1) Create mock course</button>
+    <span class="muted">courseId: <code>{{ state.courseId() || '-' }}</code></span>
+  </div>
+
+  <div class="row">
+    <input type="file" (change)="onFileSelected($event)" accept="video/*,*/*" />
+    <span class="muted">{{ selectedFileName() || 'No file selected' }}</span>
+    <button type="button" (click)="upload()">2) Upload + confirm</button>
+  </div>
+
+  <p class="status" [class.err]="error()"><strong>Status:</strong> {{ status() }} <span *ngIf="error()">- {{ error() }}</span></p>
+  <pre *ngIf="lastPayload() as p">{{ p | json }}</pre>
+</section>

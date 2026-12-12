@@ -7,6 +7,7 @@ import java.util.UUID;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import tools.jackson.core.JacksonException;
@@ -35,20 +36,24 @@ public class UploadService {
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
     private final CourseRepository courseRepository;
+    private final PendingUploadRepository pendingUploadRepository;
 
     public UploadService(
             S3Presigner s3Presigner,
             AwsProperties awsProperties,
             StringRedisTemplate redisTemplate,
             ObjectMapper objectMapper,
-            CourseRepository courseRepository) {
+            CourseRepository courseRepository,
+            PendingUploadRepository pendingUploadRepository) {
         this.s3Presigner = s3Presigner;
         this.awsProperties = awsProperties;
         this.redisTemplate = redisTemplate;
         this.objectMapper = objectMapper;
         this.courseRepository = courseRepository;
+        this.pendingUploadRepository = pendingUploadRepository;
     }
 
+    @Transactional
     public UploadResponse createUpload(String idempotencyKey, CreateUploadRequest request) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             throw new BadRequestException("Idempotency-Key header is required");
@@ -68,7 +73,11 @@ public class UploadService {
                 request.contentType(),
                 request.sizeBytes(),
                 request.courseId(),
-                request.type());
+                request.type(),
+                request.lessonName(),
+                request.lessonDescription(),
+                request.sectionName(),
+                request.position());
 
         Boolean stored = this.redisTemplate.opsForValue()
                 .setIfAbsent(cacheKey, serialize(proposed), IDEMPOTENCY_TTL);
@@ -90,6 +99,12 @@ public class UploadService {
             }
         }
 
+        // Persist the upload intent so the S3 webhook can confirm it later and
+        // create the material + lesson as a single chain.
+        final UploadIntent toPersist = effective;
+        this.pendingUploadRepository.findByObjectKey(toPersist.objectKey())
+                .orElseGet(() -> this.pendingUploadRepository.save(toPendingUpload(toPersist)));
+
         String presignedUrl = presignPut(effective.objectKey(), effective.contentType());
         int expiryMinutes = this.awsProperties.s3().presignedUrlExpiryMinutes();
 
@@ -100,6 +115,20 @@ public class UploadService {
                 expiryMinutes * 60L,
                 Map.of("Content-Type", effective.contentType()),
                 replayed);
+    }
+
+    private PendingUpload toPendingUpload(UploadIntent intent) {
+        return new PendingUpload(
+                intent.objectKey(),
+                intent.fileName(),
+                intent.contentType(),
+                intent.sizeBytes(),
+                intent.courseId(),
+                intent.type(),
+                intent.lessonName(),
+                intent.lessonDescription(),
+                intent.sectionName(),
+                intent.position());
     }
 
     private String buildObjectKey(CreateUploadRequest request) {

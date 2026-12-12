@@ -42,14 +42,26 @@ public class SecurityConfig {
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/api/auth/register", "/api/auth/login").permitAll()
                 .requestMatchers("/api/v1/webhooks/**").permitAll()
-                // Administrative write operations
+                // E2E test endpoints (no auth) - for local flow testing only.
+                .requestMatchers("/api/v1/e2e/**").permitAll()
+                // OpenAPI / Swagger UI
+                .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                // Administrative / teacher write operations
                 .requestMatchers(HttpMethod.POST,
                     "/api/v1/courses",
                     "/api/v1/courses/*/lessons",
-                    "/api/v1/uploads",
-                    "/api/v1/access-codes").hasRole("ADMIN")
+                    "/api/v1/courses/*/quizzes",
+                    "/api/v1/uploads").hasAnyRole("ADMIN", "TEACHER")
+                .requestMatchers(HttpMethod.PATCH,
+                    "/api/v1/courses/*",
+                    "/api/v1/courses/*/lessons/*").hasAnyRole("ADMIN", "TEACHER")
+                .requestMatchers(HttpMethod.DELETE,
+                    "/api/v1/courses/*",
+                    "/api/v1/courses/*/lessons/*").hasAnyRole("ADMIN", "TEACHER")
+                .requestMatchers(HttpMethod.POST, "/api/v1/access-codes").hasRole("ADMIN")
                 // Student operations
                 .requestMatchers(
                     "/api/v1/students/**",
@@ -59,7 +71,13 @@ public class SecurityConfig {
                     "/api/v1/lessons/*/complete",
                     "/api/v1/lessons/*/quiz/**",
                     "/api/v1/lessons/*/quiz").hasRole("STUDENT")
-                .requestMatchers(HttpMethod.GET, "/api/v1/courses/*").authenticated()
+                .requestMatchers(HttpMethod.GET,
+                    "/api/v1/courses",
+                    "/api/v1/courses/*",
+                    "/api/v1/courses/*/lessons",
+                    "/api/v1/courses/*/lessons/*").authenticated()
+                .requestMatchers(HttpMethod.GET,
+                    "/api/v1/courses/*/lessons/*/watch").hasRole("STUDENT")
                 .anyRequest().denyAll())
             .exceptionHandling(exception -> exception
                 .authenticationEntryPoint((request, response, ex) ->
@@ -73,10 +91,20 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of("http://localhost:4200"));
+        configuration.setAllowedOrigins(List.of(
+                "http://localhost:4200",
+                "http://127.0.0.1:4200"));
         configuration.setAllowedMethods(
             List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        configuration.setAllowedHeaders(List.of(
+                "Authorization",
+                "Content-Type",
+                "Idempotency-Key",
+                "Accept",
+                "Origin",
+                "X-Requested-With"));
+        configuration.setAllowCredentials(false);
+        configuration.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);

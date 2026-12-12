@@ -1,0 +1,38 @@
+<section class="panel">
+  <h2>Watch video (no auth)</h2>
+  <p class="muted">Lists lessons for the mock course and requests a presigned watch URL (no enrollment/auth check).</p>
+
+  <div class="row">
+    <button type="button" (click)="loadLessons()">1) Load lessons</button>
+    <button type="button" class="secondary" (click)="watch()">2) Get watch URL (last)</button>
+    <span class="muted">courseId: <code>{{ state.courseId() || '-' }}</code></span>
+  </div>
+
+  <p class="status" [class.err]="error()"><strong>Status:</strong> {{ status() }} <span *ngIf="error()">- {{ error() }}</span></p>
+
+  <div class="lessons" *ngIf="lessons().length">
+    <button type="button" class="lesson" *ngFor="let l of lessons()" (click)="watch(l)">
+      <span class="name">{{ l.position }}. {{ l.name }}</span>
+      <span class="meta">{{ l.type }} · {{ l.id }}</span>
+    </button>
+  </div>
+
+  <div *ngIf="watchUrl()" class="watch">
+    <p class="muted">Presigned URL:</p>
+    <p class="url"><a [href]="watchUrl()" target="_blank" rel="noreferrer">{{ watchUrl() }}</a></p>
+    <div class="video-shell">
+      <video
+        [src]="watchUrl()"
+        controls
+        controlsList="nodownload noplaybackrate noremoteplayback"
+        playsinline
+        preload="metadata"
+        class="video"
+        (contextmenu)="$event.preventDefault()"
+        (dblclick)="$event.preventDefault()"
+      ></video>
+    </div>
+  </div>
+
+  <pre *ngIf="payload() as p">{{ p | json }}</pre>
+</section>
