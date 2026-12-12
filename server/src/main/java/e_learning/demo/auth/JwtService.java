@@ -9,7 +9,7 @@ import java.util.Date;
 @Service
 public class JwtService {
  @Value("${jwt.secret}") private String secretKey;
- @Value("${jwt.expiration-ms}") private long expiration;
+ @Value("${jwt.expiration_ms}") private long expiration;
  private SecretKey getSigningKey(){return Keys.hmacShaKeyFor(Decoders.BASE64.decode(secretKey));}
  public String generateToken(Long userId){
   return Jwts.builder().subject(userId.toString()).issuedAt(new Date()).expiration(new Date(System.currentTimeMillis()+expiration)).signWith(getSigningKey()).compact();
