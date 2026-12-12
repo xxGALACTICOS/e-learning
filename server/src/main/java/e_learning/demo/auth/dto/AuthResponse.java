@@ -14,4 +14,5 @@ public class AuthResponse {
     private String lastName;
     private String phone;
     private GradeEnum year;
+    private e_learning.demo.user.Role role;
 }

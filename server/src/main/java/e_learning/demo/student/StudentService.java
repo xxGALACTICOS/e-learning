@@ -16,22 +16,22 @@ public class StudentService {
     }
 
     public Optional<Student> findByPhone(String phone) {
-        return studentRepository.findByPhone(phone);
+        return studentRepository.findByUserAccount_PhoneAndUserAccount_DeletedAtIsNull(phone);
     }
 
     public boolean existsByPhone(String phone) {
-        return studentRepository.existsByPhone(phone);
+        return studentRepository.existsByUserAccount_Phone(phone);
     }
 
     public StudentResponse getProfile(String phone) {
-        Student student = studentRepository.findByPhone(phone)
+        Student student = studentRepository.findByUserAccount_PhoneAndUserAccount_DeletedAtIsNull(phone)
                 .orElseThrow(() -> new EntityNotFoundException("Student not found"));
 
         return new StudentResponse(
                 student.getId(),
-                student.getFirstName(),
-                student.getLastName(),
-                student.getPhone(),
+                student.getUserAccount().getFirstName(),
+                student.getUserAccount().getLastName(),
+                student.getUserAccount().getPhone(),
                 student.getYear()
         );
     }

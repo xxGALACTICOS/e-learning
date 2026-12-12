@@ -1,36 +1,18 @@
 package e_learning.demo.student;
-
 import e_learning.demo.constants.GradeEnum;
-
+import e_learning.demo.user.UserAccount;
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
-import lombok.NoArgsConstructor;
-
+import lombok.*;
 @Entity
 @Table(name = "students")
-@Getter
-@Setter
-@NoArgsConstructor
+@Getter @Setter @NoArgsConstructor
 public class Student {
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
-    @Column(nullable = false)
-    private String firstName;
-
-    @Column(nullable = false)
-    private String lastName;
-
-    @Column(nullable = false, unique = true, length = 11)
-    private String phone;
-
+    @OneToOne(optional = false, cascade = CascadeType.PERSIST)
+    @JoinColumn(name = "user_id", nullable = false, unique = true)
+    private UserAccount userAccount;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, name = "academic_year")
     private GradeEnum year;
-
-    @Column(nullable = false)
-    private String password;
-}
+}   

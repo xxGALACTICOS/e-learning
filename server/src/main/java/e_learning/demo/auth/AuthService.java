@@ -1,65 +1,47 @@
 package e_learning.demo.auth;
-
 import e_learning.demo.auth.dto.*;
-import e_learning.demo.student.Student;
-import e_learning.demo.student.StudentService;
+import e_learning.demo.student.*;
+import e_learning.demo.user.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
-
-@Service
-@RequiredArgsConstructor
+@Service @RequiredArgsConstructor
 public class AuthService {
-
-    private final StudentService studentService;
-    private final PasswordEncoder passwordEncoder;
-    private final JwtService jwtService;
-
-    public AuthResponse register(RegisterRequest request) {
-        if (studentService.existsByPhone(request.getPhone())) {
-            throw new ResponseStatusException(
-                HttpStatus.CONFLICT, "This phone number is already registered."
-            );
-        }
-
-        Student student = new Student();
-        student.setFirstName(request.getFirstName());
-        student.setLastName(request.getLastName());
-        student.setPhone(request.getPhone());
-        student.setYear(request.getYear());
-        student.setPassword(passwordEncoder.encode(request.getPassword()));
-
-        Student savedStudent = studentService.createStudent(student);
-        return buildAuthResponse(savedStudent);
-    }
-
-    public AuthResponse login(LoginRequest request) {
-        Student student = studentService.findByPhone(request.getPhone())
-            .orElseThrow(() -> new ResponseStatusException(
-                HttpStatus.UNAUTHORIZED, "Invalid phone number or password."
-            ));
-
-        if (!passwordEncoder.matches(request.getPassword(), student.getPassword())) {
-            throw new ResponseStatusException(
-                HttpStatus.UNAUTHORIZED, "Invalid phone number or password."
-            );
-        }
-
-        return buildAuthResponse(student);
-    }
-
-    private AuthResponse buildAuthResponse(Student student) {
-        String token = jwtService.generateToken(student.getPhone());
-
-        return new AuthResponse(
-            token,
-            student.getId(),
-            student.getFirstName(),
-            student.getLastName(),
-            student.getPhone(),
-            student.getYear()
-        );
-    }
+ private final StudentService studentService;
+ private final UserAccountRepository userRepository;
+ private final PasswordEncoder passwordEncoder;
+ private final JwtService jwtService;
+ @Transactional
+ public AuthResponse register(RegisterRequest request) {
+  if(userRepository.existsByPhone(request.getPhone()))
+   throw new ResponseStatusException(HttpStatus.CONFLICT,"This phone number is already registered.");
+  UserAccount user=new UserAccount();
+  user.setUsername(request.getPhone());
+  user.setFirstName(request.getFirstName());
+  user.setLastName(request.getLastName());
+  user.setPhone(request.getPhone());
+  user.setPassword(passwordEncoder.encode(request.getPassword()));
+  user.setRole(Role.STUDENT);
+  Student student=new Student();
+  student.setUserAccount(user);
+  student.setYear(request.getYear());
+  Student saved=studentService.createStudent(student);
+  return response(user,saved);
+ }
+ @Transactional(readOnly=true)
+ public AuthResponse login(LoginRequest request) {
+  String identifier=request.getIdentifier().trim();
+  UserAccount user=(identifier.contains("@") ? userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(identifier) : userRepository.findByPhoneAndDeletedAtIsNull(identifier))
+   .orElseThrow(this::invalidCredentials);
+  if(!passwordEncoder.matches(request.getPassword(),user.getPassword())) throw invalidCredentials();
+  Student student=user.getRole()==Role.STUDENT ? studentService.findByPhone(user.getPhone()).orElseThrow(this::invalidCredentials) : null;
+  return response(user,student);
+ }
+ private ResponseStatusException invalidCredentials(){return new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Invalid email, phone or password.");}
+ private AuthResponse response(UserAccount user,Student student){
+  return new AuthResponse(jwtService.generateToken(user.getId()),student==null?user.getId():student.getId(),user.getFirstName(),user.getLastName(),user.getPhone(),student==null?null:student.getYear(),user.getRole());
+ }
 }
