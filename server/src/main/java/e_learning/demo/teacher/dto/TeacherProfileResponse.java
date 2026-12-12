@@ -1,0 +1,18 @@
+package e_learning.demo.teacher.dto;
+
+import e_learning.demo.teacher.TeacherStatus;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+
+@Getter
+@AllArgsConstructor
+public class TeacherProfileResponse {
+    private Long id;
+    private String firstName;
+    private String lastName;
+    private String phone;
+    private String email;
+    private String specialization;
+    private String bio;
+    private TeacherStatus status;
+}
