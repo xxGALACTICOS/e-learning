@@ -9,6 +9,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import e_learning.demo.Upload.dtos.CreateUploadRequest;
 import e_learning.demo.Upload.dtos.UploadResponse;
+import e_learning.demo.auth.AuthenticatedUser;
+import e_learning.demo.auth.CurrentUser;
+import e_learning.demo.user.Role;
 import jakarta.validation.Valid;
 
 @RestController
@@ -23,8 +26,10 @@ public class UploadController {
 
     @PostMapping
     public ResponseEntity<UploadResponse> createUpload(
+            @CurrentUser AuthenticatedUser currentUser,
             @RequestHeader("Idempotency-Key") String idempotencyKey,
             @Valid @RequestBody CreateUploadRequest request) {
+        currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
         return ResponseEntity.ok(this.uploadService.createUpload(idempotencyKey, request));
     }
 }

@@ -7,6 +7,7 @@ import { CoursePage } from './courses/pages/course-page/course-page';
 import { LecturePage } from './lectures/pages/lecture-page/lecture-page';
 import { LessonPage } from './lessons/pages/lesson-page/lesson-page';
 import { ProfilePage } from './profile/pages/profile-page/profile-page';
+import { UploadFlowTestPage } from './tests/pages/upload-flow-test-page/upload-flow-test-page';
 import { lectureAccessGuard } from './lectures/guards/lecture-access.guard';
 import { AssessmentsPanel } from './instructor-portal/components/assessments-panel/assessments-panel';
 import { PortalProgressPanel } from './instructor-portal/components/progress-panel/progress-panel';
@@ -55,4 +56,5 @@ export const routes: Routes = [
     canActivate: [lectureAccessGuard],
   },
   { path: 'course/:courseID', component: CoursePage },
+  { path: 'tests/upload-flow', component: UploadFlowTestPage },
 ];

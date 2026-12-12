@@ -14,6 +14,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import e_learning.demo.Upload.UploadConfirmationService;
+import e_learning.demo.Upload.UploadConfirmationService.ConfirmationOutcome;
+import e_learning.demo.Upload.UploadConfirmationService.S3ObjectCreatedEvent;
 import e_learning.demo.Webhook.dtos.WebhookResponse;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -27,14 +30,17 @@ public class S3WebhookService {
 
     private final ObjectMapper objectMapper;
     private final StringRedisTemplate redisTemplate;
+    private final UploadConfirmationService uploadConfirmationService;
     private final String secret;
 
     public S3WebhookService(
             ObjectMapper objectMapper,
             StringRedisTemplate redisTemplate,
+            UploadConfirmationService uploadConfirmationService,
             @Value("${webhook.s3.secret:}") String secret) {
         this.objectMapper = objectMapper;
         this.redisTemplate = redisTemplate;
+        this.uploadConfirmationService = uploadConfirmationService;
         this.secret = secret;
     }
 
@@ -56,12 +62,32 @@ public class S3WebhookService {
             etag = textOrNull(object, "eTag");
         }
 
-        boolean duplicate = isDuplicate(eventId);
+        // Fast-path dedupe (best effort). DB confirmation is the source of truth.
+        boolean duplicateEvent = isDuplicate(eventId);
+        log.info("Received S3 webhook eventId={} type={} bucket={} key={} size={} etag={} duplicateEvent={}",
+                eventId, detailType, bucket, objectKey, size, etag, duplicateEvent);
 
-        log.info("Received S3 webhook eventId={} type={} bucket={} key={} size={} etag={} duplicate={}",
-                eventId, detailType, bucket, objectKey, size, etag, duplicate);
+        if (duplicateEvent) {
+            return WebhookResponse.duplicate(eventId);
+        }
 
-        return new WebhookResponse(true, eventId, duplicate);
+        S3ObjectCreatedEvent event = new S3ObjectCreatedEvent(
+                eventId,
+                bucket,
+                objectKey,
+                size >= 0 ? size : null,
+                etag);
+
+        ConfirmationOutcome outcome = this.uploadConfirmationService.confirmIfPending(event);
+
+        // Mark event as seen only after successful handling so transient failures can be retried by AWS.
+        markSeen(eventId);
+
+        return switch (outcome.status()) {
+            case CONFIRMED -> WebhookResponse.confirmed(eventId, false, outcome.lessonId(), outcome.materialId());
+            case ALREADY_CONFIRMED -> WebhookResponse.confirmed(eventId, true, outcome.lessonId(), outcome.materialId());
+            case IGNORED -> WebhookResponse.ignored(eventId);
+        };
     }
 
     private void verifySecret(String providedSecret) {
@@ -80,12 +106,22 @@ public class S3WebhookService {
             return false;
         }
         try {
-            Boolean firstSeen = this.redisTemplate.opsForValue()
-                    .setIfAbsent(DEDUPE_PREFIX + eventId, "1", DEDUPE_TTL);
-            return !Boolean.TRUE.equals(firstSeen);
+            return Boolean.TRUE.equals(this.redisTemplate.hasKey(DEDUPE_PREFIX + eventId));
         } catch (RuntimeException ex) {
-            log.warn("Could not deduplicate S3 webhook event {}: {}", eventId, ex.getMessage());
+            // Fail-open on dedupe infra issues; DB confirmation is still idempotent by object key.
+            log.warn("Could not check dedupe for S3 webhook event {}: {}", eventId, ex.getMessage());
             return false;
+        }
+    }
+
+    private void markSeen(String eventId) {
+        if (eventId == null) {
+            return;
+        }
+        try {
+            this.redisTemplate.opsForValue().set(DEDUPE_PREFIX + eventId, "1", DEDUPE_TTL);
+        } catch (RuntimeException ex) {
+            log.warn("Could not mark S3 webhook event as seen {}: {}", eventId, ex.getMessage());
         }
     }
 

@@ -1,0 +1,13 @@
+.panel { background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:16px; }
+h2 { margin:0 0 6px; font-size:20px; }
+.muted { color:#6b7280; font-size:13px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin-top:10px; }
+label { display:flex; flex-direction:column; gap:4px; font-size:13px; color:#374151; }
+input, textarea { border:1px solid #d1d5db; border-radius:8px; padding:8px 10px; font:inherit; }
+.full { display:flex; margin-top:10px; }
+.row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+button { border:1px solid #c2410c; background:#ea580c; color:#fff; padding:8px 12px; border-radius:8px; font-weight:600; cursor:pointer; }
+code { background:#f3f4f6; padding:1px 5px; border-radius:4px; }
+.status { margin:10px 0 0; font-size:14px; }
+.status.err { color:#b91c1c; }
+pre { margin-top:10px; max-height:220px; overflow:auto; background:#111827; color:#e5e7eb; padding:10px; border-radius:8px; font-size:12px; }
