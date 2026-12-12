@@ -11,5 +11,5 @@ import { CourseService } from '../../services/course.service';
 export class CoursesSection {
   private readonly courseService = inject(CourseService);
 
-  readonly courses = this.courseService.getCourses();
+  readonly courses = this.courseService.publishedCourses;
 }

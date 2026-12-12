@@ -14,5 +14,4 @@ import { CourseProgress } from '../../models/profile.model';
 export class ProgressPanel {
   @Input({ required: true }) courses!: CourseProgress[];
   @Input({ required: true }) overallProgress!: number;
-  @Input({ required: true }) averageGrade!: number;
 }

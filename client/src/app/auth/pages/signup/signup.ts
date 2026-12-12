@@ -8,9 +8,8 @@ import {
   Validators,
 } from '@angular/forms';
 import { Router } from '@angular/router';
-import { AuthLayout } from '../../components/auth-layout/auth-layout';
-import { AuthService } from '../../services/auth.service';
 import { ACADEMIC_YEARS } from '../../../data/mock-data';
+import { AuthLayout } from '../../components/auth-layout/auth-layout';
 
 const PHONE_PATTERN = /^01[0125]\d{8}$/;
 
@@ -30,7 +29,6 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
   templateUrl: './signup.html',
 })
 export class Signup {
-  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
   readonly form = new FormGroup(
@@ -122,12 +120,12 @@ export class Signup {
 
     const { firstName, lastName, phone, year, password } = this.form.getRawValue();
 
-    if (!this.auth.signup({ firstName, lastName, phone, year, password })) {
-      this.error.set('An account with this phone number already exists.');
-      return;
-    }
-
-    await this.router.navigateByUrl('/');
+    await this.router.navigate(['/otp'], {
+      queryParams: { phone, purpose: 'signup' },
+      state: {
+        signupData: { firstName, lastName, phone, year, password },
+      },
+    });
   }
 
   private requiredError(name: 'firstName' | 'lastName'): string | null {

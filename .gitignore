@@ -33,3 +33,4 @@ docker-compose.override.yml
 *.swp
 *~
 client/mise.toml
+client/.mcp.json

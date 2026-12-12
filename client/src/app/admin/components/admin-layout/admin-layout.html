@@ -1,0 +1,9 @@
+﻿<div class="min-h-screen bg-[#f6f8fc] p-3 sm:p-5 text-[#263650]">
+  <div class="mx-auto flex max-w-[1440px] flex-col gap-5">
+    <app-admin-navbar />
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
+      <app-admin-sidebar class="block lg:sticky lg:top-5" />
+      <main class="min-w-0"><router-outlet /></main>
+    </div>
+  </div>
+</div>

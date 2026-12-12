@@ -1,0 +1,34 @@
+<header class="border-b border-[#e8edf5] bg-white/95 backdrop-blur">
+  <div class="mx-auto flex min-h-[76px] w-full max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+    <div class="flex min-w-0 items-center gap-3">
+      <img src="/images/Logo.svg" alt="Edumate" class="h-9 w-auto max-w-[154px] object-contain" />
+      <span class="hidden h-7 w-px bg-[#edf0f5] sm:block"></span>
+      <p class="hidden text-xs font-semibold text-[#8794a8] sm:block">Instructor workspace</p>
+    </div>
+
+    <div class="hidden items-center gap-5 md:flex">
+      <div class="flex items-center gap-2 text-xs text-[#718096]">
+        <span class="size-2 rounded-full bg-emerald-500"></span>
+        Workspace active
+      </div>
+      <div class="h-8 w-px bg-[#edf0f5]"></div>
+      <div class="flex items-center gap-3">
+        <div class="text-right">
+          <p class="text-sm font-bold text-[#263650]">{{ name }}</p>
+          <p class="text-[11px] text-[#8794a8]">{{ specialization }}</p>
+        </div>
+        <div class="flex size-10 items-center justify-center rounded-full bg-[#edf3ff] text-sm font-extrabold text-[#4378ea] ring-1 ring-[#dce7ff]">
+          {{ initials }}
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 md:hidden">
+      <span class="rounded-full bg-[#f2f6ff] px-2.5 py-1 text-[10px] font-bold text-[#4378ea]">{{ courseCount }} courses</span>
+      @if (pendingSubmissions > 0) {
+        <span class="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700">{{ pendingSubmissions }} to grade</span>
+      }
+      <div class="flex size-9 items-center justify-center rounded-full bg-[#edf3ff] text-xs font-extrabold text-[#4378ea]">{{ initials }}</div>
+    </div>
+  </div>
+</header>

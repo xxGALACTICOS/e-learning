@@ -1,0 +1,187 @@
+<header class="rounded-2xl border border-gray-200 bg-white px-4 py-3.5 shadow-sm sm:px-6">
+  <div class="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <a routerLink="/instructor-portal" class="flex items-center gap-3">
+        <div
+          class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#4378ea] text-white shadow-sm"
+        >
+          <ng-icon name="heroAcademicCapMicro" class="size-5" />
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-extrabold text-[#263650]">Edumate Studio</span>
+            <span
+              class="inline-flex items-center gap-1 rounded-full border border-[#dce3ed] bg-[#f5f7ff] px-2 py-0.5 text-[10px] font-bold text-[#4378ea]"
+            >
+              <span class="size-1.5 rounded-full bg-emerald-500"></span>
+              Instructor
+            </span>
+          </div>
+          <p class="text-[11px] text-gray-500">Curriculum, lessons &amp; student diagnostics</p>
+        </div>
+      </a>
+
+      <nav class="flex flex-wrap items-center gap-1.5" aria-label="Instructor studio navigation">
+        <a
+          routerLink="/instructor-portal"
+          class="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-colors"
+          [class]="
+            activeSection() === 'studio'
+              ? 'bg-[#f5f7ff] text-[#4378ea] ring-1 ring-[#dce3ed]'
+              : 'text-[#263650] hover:bg-gray-50'
+          "
+        >
+          <ng-icon name="heroSquares2x2Micro" class="size-4" />
+          <span>Grades &amp; Courses</span>
+        </a>
+
+        <a
+          routerLink="/instructor-portal/assessments"
+          class="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-colors"
+          [class]="
+            activeSection() === 'assessments'
+              ? 'bg-[#f5f7ff] text-[#4378ea] ring-1 ring-[#dce3ed]'
+              : 'text-[#263650] hover:bg-gray-50'
+          "
+        >
+          <ng-icon name="heroClipboardDocumentCheckMicro" class="size-4" />
+          <span>Assessments &amp; Grading</span>
+          @if (pendingCount() > 0) {
+            <span class="rounded-full bg-[#4378ea] px-1.5 py-0.5 text-[10px] font-bold text-white">
+              {{ pendingCount() }}
+            </span>
+          }
+        </a>
+
+        <a
+          routerLink="/instructor-portal/progress"
+          class="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-colors"
+          [class]="
+            activeSection() === 'progress'
+              ? 'bg-[#f5f7ff] text-[#4378ea] ring-1 ring-[#dce3ed]'
+              : 'text-[#263650] hover:bg-gray-50'
+          "
+        >
+          <ng-icon name="heroChartBarMicro" class="size-4" />
+          <span>Student Progress</span>
+        </a>
+      </nav>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5">
+      <div class="relative min-w-[210px] flex-1 sm:w-64 sm:flex-none">
+        <ng-icon
+          name="heroMagnifyingGlassMicro"
+          class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-gray-400"
+        />
+        <input
+          type="search"
+          [value]="searchQuery()"
+          placeholder="Jump to grade or course..."
+          aria-label="Quick search grades and courses"
+          class="w-full rounded-xl border border-gray-200 bg-[#f9fafc] py-2 pr-8 pl-9 text-xs text-[#263650] outline-none transition focus:border-[#4378ea] focus:bg-white focus:ring-2 focus:ring-[#4378ea]/15"
+          (focus)="searchFocused.set(true)"
+          (blur)="onSearchBlur()"
+          (input)="searchQuery.set($any($event.target).value); searchFocused.set(true)"
+        />
+        @if (searchQuery()) {
+          <button
+            type="button"
+            class="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-gray-400 hover:text-[#263650]"
+            aria-label="Clear quick search"
+            (click)="searchQuery.set('')"
+          >
+            <ng-icon name="heroXMarkMicro" class="size-3.5" />
+          </button>
+        }
+
+        @if (searchFocused() && searchQuery().trim()) {
+          <div
+            class="absolute right-0 left-0 top-full z-30 mt-1.5 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg"
+          >
+            @if (searchResults().grades.length || searchResults().courses.length) {
+              @if (searchResults().grades.length) {
+                <div class="border-b border-gray-100 p-1.5">
+                  <p
+                    class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-400"
+                  >
+                    Academic Grades
+                  </p>
+                  @for (grade of searchResults().grades; track grade.id) {
+                    <button
+                      type="button"
+                      class="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-[#263650] hover:bg-[#f5f7ff]"
+                      (mousedown)="navigateToGrade(grade.id)"
+                    >
+                      <span class="font-semibold">{{ grade.label }}</span>
+                      <span class="text-[10px] font-bold text-[#4378ea]">{{ grade.code }}</span>
+                    </button>
+                  }
+                </div>
+              }
+
+              @if (searchResults().courses.length) {
+                <div class="p-1.5">
+                  <p
+                    class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-400"
+                  >
+                    Courses
+                  </p>
+                  @for (entry of searchResults().courses; track entry.course.id) {
+                    <button
+                      type="button"
+                      class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-[#263650] hover:bg-[#f5f7ff]"
+                      (mousedown)="navigateToCourse(entry.course.id)"
+                    >
+                      <span class="truncate font-semibold">{{ entry.course.title }}</span>
+                      <span class="shrink-0 text-[10px] text-gray-400">{{
+                        entry.course.year
+                      }}</span>
+                    </button>
+                  }
+                </div>
+              }
+            } @else {
+              <p class="px-3 py-3 text-center text-xs text-gray-400">
+                No matching grades or courses.
+              </p>
+            }
+          </div>
+        }
+      </div>
+
+      <a
+        routerLink="/"
+        class="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-[#263650] transition-colors hover:border-[#4378ea] hover:text-[#4378ea]"
+      >
+        <ng-icon name="heroArrowTopRightOnSquareMicro" class="size-4" />
+        <span class="hidden sm:inline">Student View</span>
+      </a>
+
+      @if (showQuickCreate()) {
+        <button
+          type="button"
+          class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#4378ea] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#2f60ca]"
+          (click)="quickCreateClicked.emit()"
+        >
+          <ng-icon name="heroPlusCircleMicro" class="size-4" />
+          <span>New Course</span>
+        </button>
+      }
+
+      <div
+        class="hidden items-center gap-2 rounded-xl border border-gray-200 bg-[#f9fafc] py-1 pr-2.5 pl-1.5 xl:flex"
+      >
+        <div
+          class="flex size-7 items-center justify-center rounded-lg bg-[#f5f7ff] text-xs font-extrabold text-[#4378ea] ring-1 ring-[#dce3ed]"
+        >
+          {{ initials() }}
+        </div>
+        <div class="leading-tight">
+          <p class="text-[11px] font-bold text-[#263650]">          {{ instructor().name }}</p>
+          <p class="text-[10px] font-medium text-emerald-600">Online</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>

@@ -6,12 +6,9 @@
       </span>
 
       <div class="flex min-w-0 flex-col">
-        <a
-          class="truncate text-left text-sm font-semibold text-gray-900 transition-colors hover:text-[#4378ea]"
-          [routerLink]="['/course', courseId, 'lecture', lecture.id]"
-        >
+        <span class="truncate text-left text-sm font-semibold text-gray-900">
           {{ lecture.title }}
-        </a>
+        </span>
         <button
           type="button"
           class="mt-1 flex w-fit items-center gap-1 text-[11px] text-gray-400 transition-colors hover:text-[#4378ea]"
@@ -64,9 +61,9 @@
           >
             <ng-icon
               class="size-6 shrink-0 text-[#4378ea]/55"
-              [name]="item.type === 'video' ? 'heroPlayCircleMicro' : 'heroQuestionMarkCircleMicro'"
+              [name]="iconForType(item.type)"
               role="img"
-              [attr.aria-label]="item.type === 'video' ? 'Video lesson' : 'Quiz'"
+              [attr.aria-label]="labelForType(item.type)"
             />
             <span class="min-w-0 flex-1 truncate text-sm text-gray-600">{{ item.title }}</span>
 

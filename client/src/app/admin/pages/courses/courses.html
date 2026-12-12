@@ -1,0 +1,62 @@
+﻿<section>
+  <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+    <div><h1 class="text-2xl font-bold">Courses</h1><p class="mt-1 text-gray-500">Manage your platform courses.</p></div>
+    <button class="primary-btn" (click)="openForm()"><ng-icon name="heroPlus" size="20" /> Add Course</button>
+  </div>
+  <div class="mb-5 flex flex-wrap items-center gap-4">
+    <div class="search-box flex-1"><ng-icon name="heroMagnifyingGlass" size="20" /><input #q placeholder="Search courses..." aria-label="Search courses" (input)="search.set(q.value); page.set(0)" /></div>
+    <select class="student-select" aria-label="Filter by grade" #g (change)="grade.set(g.value); page.set(0)">
+      <option value="">All Grades</option>
+      @for (year of years; track year) { <option [value]="year">{{ year }}</option> }
+    </select>
+  </div>
+  <div class="grid grid-cols-1 gap-5">
+    @for (course of pagedCourses(); track course.id) {
+      <article class="flex flex-col sm:flex-row overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+        <div class="relative flex aspect-video sm:aspect-auto sm:w-[35%] sm:min-h-[200px] shrink-0 items-center justify-center overflow-hidden bg-[#f5f7ff] text-[#4378ea]">
+          <ng-icon name="heroBookOpen" size="64" />
+          @if (course.coverImage) {
+            <img class="absolute inset-0 h-full w-full object-cover" [src]="course.coverImage" [alt]="course.name" (error)="$any($event.target).style.display = 'none'" />
+          }
+        </div>
+        <div class="flex flex-1 flex-col gap-3 p-5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="rounded-full bg-[#f5f7ff] px-3 py-1 text-xs font-bold text-[#4378ea]">{{ course.grade }}</span>
+            <span class="font-extrabold text-[#4378ea]">{{ course.price }} EGP</span>
+          </div>
+          <h2 class="text-lg font-extrabold">{{ course.name }}</h2>
+          <p class="text-sm text-gray-500">{{ course.description }}</p>
+          <div class="mt-auto flex justify-end gap-3 border-t border-gray-100 pt-4">
+            <button class="secondary-btn" (click)="openForm(course)"><ng-icon name="heroPencilSquare" size="18" /> Edit</button>
+            <button class="cursor-pointer rounded-full bg-red-50 px-3 text-red-600 hover:bg-red-100" aria-label="Delete course" (click)="openDelete(course)"><ng-icon name="heroTrash" size="20" /></button>
+          </div>
+        </div>
+      </article>
+    } @empty { <p class="col-span-full rounded-2xl bg-white p-6 text-center text-gray-500">No courses found.</p> }
+  </div>
+  @if (filteredCourses().length > pageSize) {
+    <div class="mt-5 flex items-center justify-end gap-4">
+      <button class="secondary-btn" [disabled]="page() === 0" (click)="page.set(page() - 1)">Previous</button>
+      <span class="text-sm">Page {{ page() + 1 }}</span>
+      <button class="secondary-btn" [disabled]="(page() + 1) * pageSize >= filteredCourses().length" (click)="page.set(page() + 1)">Next</button>
+    </div>
+  }
+  <p-dialog [header]="selected ? 'Edit Course' : 'Add Course'" [(visible)]="showForm" [modal]="true" [draggable]="false" styleClass="admin-dialog" maskStyleClass="admin-mask" [style]="{width:'480px',maxWidth:'95vw'}">
+    <form [formGroup]="form" (ngSubmit)="save()" class="flex flex-col gap-4">
+      <div class="form-field"><label for="cn">Course Name *</label><input id="cn" formControlName="name" /></div>
+      <div class="form-field"><label for="cd">Description *</label><textarea id="cd" rows="3" class="student-select" formControlName="description"></textarea></div>
+      <div class="grid grid-cols-2 gap-4">
+        <div class="form-field"><label for="cg">Grade *</label><select id="cg" class="student-select" formControlName="grade"><option value="">Select grade</option>@for (year of years; track year) { <option [value]="year">{{ year }}</option> }</select></div>
+        <div class="form-field"><label for="cp">Price (EGP) *</label><input id="cp" type="number" min="0" step="1" formControlName="price" /></div>
+      </div>
+      <div class="form-field"><label for="ci">Cover Image URL</label><input id="ci" formControlName="coverImage" /></div>
+      @if (error) { <p class="text-sm text-red-600">{{ error }}</p> }
+      <div class="flex justify-end gap-3"><button type="button" class="secondary-btn" (click)="showForm=false">Cancel</button><button class="primary-btn" type="submit">Save Course</button></div>
+    </form>
+  </p-dialog>
+  <p-dialog header="Delete Course" [(visible)]="showDelete" [modal]="true" [draggable]="false" styleClass="admin-dialog" maskStyleClass="admin-mask" [style]="{width:'400px',maxWidth:'95vw'}">
+    <p>Are you sure you want to delete <strong>{{ selected?.name }}</strong>?</p>
+    @if (error) { <p class="mt-3 text-sm text-red-600">{{ error }}</p> }
+    <div class="mt-6 flex justify-end gap-3"><button class="secondary-btn" (click)="showDelete=false">Cancel</button><button class="delete-btn" (click)="deleteCourse()">Delete</button></div>
+  </p-dialog>
+</section>

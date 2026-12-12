@@ -2,6 +2,9 @@ package e_learning.demo.auth;
 
 import e_learning.demo.user.Role;
 import e_learning.demo.user.UserAccountRepository;
+import e_learning.demo.teacher.TeacherRepository;
+import e_learning.demo.teacher.TeacherStatus;
+import e_learning.demo.user.*;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
