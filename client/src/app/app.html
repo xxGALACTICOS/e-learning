@@ -1,11 +1,11 @@
-<main class="flex min-h-screen flex-col justify-between">
-  @if (!isInstructorPortal()) {
-    <app-navbar></app-navbar>
+﻿<div class="flex min-h-screen flex-col justify-between">
+  @if (!isAdmin() && !isInstructorPortal()) {
+    <app-navbar />
   }
   <main class="flex-1">
     <router-outlet />
   </main>
-  @if (!isInstructorPortal()) {
-    <app-footer></app-footer>
+  @if (!isAdmin() && !isInstructorPortal()) {
+    <app-footer />
   }
-</main>
+</div>

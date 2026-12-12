@@ -17,6 +17,7 @@ import { InstructorPortalPage } from './instructor-portal/pages/instructor-porta
 import { InstructorSettingsPage } from './instructor-portal/pages/instructor-settings-page/instructor-settings-page';
 
 export const routes: Routes = [
+  { path: 'admin', loadChildren: () => import('./admin/admin.routes').then((m) => m.adminRoutes) },
   { path: '', component: Home },
   { path: 'login', component: Login },
   { path: 'signup', component: Signup },
