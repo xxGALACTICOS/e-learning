@@ -1,17 +1,52 @@
-import { Component, computed, inject } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DomSanitizer } from '@angular/platform-browser';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { heroArrowLeftMicro } from '@ng-icons/heroicons/micro';
+import {
+  heroArrowLeftMicro,
+  heroArrowRightMicro,
+  heroArrowUpTrayMicro,
+  heroCheckCircleMicro,
+  heroDocumentTextMicro,
+} from '@ng-icons/heroicons/micro';
 import { map } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { AuthService } from '../../../auth/services/auth.service';
 import { CourseService } from '../../../courses/services/course.service';
+import { QuizService } from '../../../quiz/services/quiz.service';
+import { QuizSessionService } from '../../../quiz/services/quiz-session.service';
 import { LessonNav } from '../../components/lesson-nav/lesson-nav';
+import { HomeworkService } from '../../services/homework.service';
+
+const MAX_HOMEWORK_BYTES = 10 * 1024 * 1024;
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+
+  const units = ['KB', 'MB', 'GB'];
+  let value = bytes;
+  let unit = -1;
+  do {
+    value /= 1024;
+    unit += 1;
+  } while (value >= 1024 && unit < units.length - 1);
+
+  return `${value.toFixed(value >= 10 ? 0 : 1)} ${units[unit]}`;
+}
 
 @Component({
   selector: 'app-lesson-page',
-  imports: [RouterLink, NgIcon, LessonNav],
-  viewProviders: [provideIcons({ heroArrowLeftMicro })],
+  imports: [RouterLink, NgIcon, NgTemplateOutlet, LessonNav],
+  viewProviders: [
+    provideIcons({
+      heroArrowLeftMicro,
+      heroArrowRightMicro,
+      heroArrowUpTrayMicro,
+      heroCheckCircleMicro,
+      heroDocumentTextMicro,
+    }),
+  ],
   templateUrl: './lesson-page.html',
   styleUrl: './lesson-page.css',
 })
@@ -19,6 +54,15 @@ export class LessonPage {
   private readonly route = inject(ActivatedRoute);
   private readonly courseService = inject(CourseService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly quizService = inject(QuizService);
+  private readonly quizSession = inject(QuizSessionService);
+  private readonly auth = inject(AuthService);
+  private readonly homework = inject(HomeworkService);
+
+  readonly quizSubmitted = this.quizSession.submitted;
+  readonly quizScore = computed(
+    () => `${this.quizService.correctCount()} / ${this.quizService.questions().length}`,
+  );
 
   readonly pageData = toSignal(
     this.route.paramMap.pipe(
@@ -37,6 +81,33 @@ export class LessonPage {
     { initialValue: undefined },
   );
 
+  readonly fileUrl = computed(() => this.pageData()?.lesson?.fileUrl ?? '');
+  readonly fileSize = computed(() => this.pageData()?.lesson?.fileSize ?? '');
+
+  readonly articleText = computed(() => {
+    const data = this.pageData();
+    const lesson = data?.lesson;
+
+    return lesson?.articleContent || lesson?.description || data?.lecture?.description || '';
+  });
+
+  readonly studentName = computed(() => {
+    const user = this.auth.user();
+
+    return user ? `${user.firstName} ${user.lastName}`.trim() : 'Guest Student';
+  });
+
+  readonly studentYear = computed(() => this.auth.user()?.year ?? 'Student');
+
+  readonly homeworkSubmission = computed(() => {
+    const lesson = this.pageData()?.lesson;
+    if (!lesson) return undefined;
+
+    return this.homework.findForStudent(lesson.id, this.studentName());
+  });
+
+  readonly uploadError = signal<string | null>(null);
+
   readonly videoUrl = computed(() => {
     const videoId = this.pageData()?.lesson?.videoId;
 
@@ -46,4 +117,58 @@ export class LessonPage {
         )
       : null;
   });
+
+  onHomeworkFileInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (file) this.uploadHomework(file);
+    input.value = '';
+  }
+
+  onHomeworkDragOver(event: DragEvent): void {
+    event.preventDefault();
+  }
+
+  onHomeworkDrop(event: DragEvent): void {
+    event.preventDefault();
+    const file = event.dataTransfer?.files?.[0];
+    if (file) this.uploadHomework(file);
+  }
+
+  removeHomeworkSubmission(): void {
+    const submission = this.homeworkSubmission();
+    if (submission) this.homework.remove(submission.id);
+    this.uploadError.set(null);
+  }
+
+  uploadHomework(file: File): void {
+    const data = this.pageData();
+    const { course, lecture, lesson } = data ?? {};
+    if (!course || !lecture || !lesson) return;
+
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    if (!isPdf) {
+      this.uploadError.set('Submit your homework as a PDF file.');
+      return;
+    }
+    if (file.size > MAX_HOMEWORK_BYTES) {
+      this.uploadError.set('PDFs must be 10 MB or smaller.');
+      return;
+    }
+
+    this.uploadError.set(null);
+    this.homework.upload({
+      lessonId: lesson.id,
+      lessonTitle: lesson.title,
+      lectureTitle: lecture.title,
+      courseId: course.id,
+      courseTitle: course.title,
+      studentName: this.studentName(),
+      studentYear: this.studentYear(),
+      maxScore: lesson.maxScore ?? 20,
+      fileName: file.name,
+      fileSize: formatFileSize(file.size),
+      fileUrl: URL.createObjectURL(file),
+    });
+  }
 }

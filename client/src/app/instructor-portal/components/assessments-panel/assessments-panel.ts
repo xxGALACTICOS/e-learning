@@ -2,19 +2,11 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
-  heroCheckCircleMicro,
-  heroClipboardDocumentCheckMicro,
-  heroClockMicro,
-  heroPlusMicro,
-  heroQuestionMarkCircleMicro,
+  heroPaperClipMicro,
+  heroPencilSquareMicro,
   heroXMarkMicro,
 } from '@ng-icons/heroicons/micro';
-import {
-  AssessmentStatus,
-  AssessmentType,
-  InstructorAssessment,
-  StudentSubmission,
-} from '../../models/instructor-portal.model';
+import { StudentSubmission } from '../../models/instructor-portal.model';
 import { InstructorPortalService } from '../../services/instructor-portal.service';
 
 @Component({
@@ -22,11 +14,8 @@ import { InstructorPortalService } from '../../services/instructor-portal.servic
   imports: [ReactiveFormsModule, NgIcon],
   viewProviders: [
     provideIcons({
-      heroCheckCircleMicro,
-      heroClipboardDocumentCheckMicro,
-      heroClockMicro,
-      heroPlusMicro,
-      heroQuestionMarkCircleMicro,
+      heroPaperClipMicro,
+      heroPencilSquareMicro,
       heroXMarkMicro,
     }),
   ],
@@ -36,24 +25,38 @@ export class AssessmentsPanel {
   private readonly portalService = inject(InstructorPortalService);
 
   readonly courses = this.portalService.courses;
-  readonly assessments = this.portalService.assessments;
-  readonly submissions = this.portalService.submissions;
-  readonly pendingCount = this.portalService.pendingSubmissionsCount;
-  readonly publishedCount = this.portalService.publishedAssessmentsCount;
-  readonly averageGradedScore = this.portalService.averageGradedScore;
+  readonly submissions = this.portalService.homeworkSubmissions;
+  readonly pendingCount = this.portalService.pendingHomeworkCount;
+  readonly gradedCount = computed(
+    () => this.submissions().filter((item) => item.status === 'Graded').length,
+  );
+  readonly averageGrade = computed(() => {
+    const graded = this.submissions().filter(
+      (item) => item.status === 'Graded' && item.score !== null && item.maxScore > 0,
+    );
+    if (!graded.length) return 0;
 
-  readonly showAssessmentForm = signal(false);
-  readonly expandedAssessmentId = signal<string | null>(null);
+    const totalPercent = graded.reduce(
+      (sum, item) => sum + Math.round(((item.score ?? 0) / item.maxScore) * 100),
+      0,
+    );
+    return Math.round(totalPercent / graded.length);
+  });
+
+  readonly courseOptions = computed(() => {
+    const courses = new Map<string, string>();
+    for (const submission of this.submissions()) {
+      if (!courses.has(submission.courseId)) {
+        courses.set(submission.courseId, this.courseTitle(submission.courseId));
+      }
+    }
+    return [...courses.entries()].map(([id, title]) => ({ id, title }));
+  });
+
   readonly selectedCourseFilter = signal<string>('all');
   readonly submissionStatusFilter = signal<'all' | 'Pending' | 'Graded'>('all');
   readonly gradingSubmissionId = signal<string | null>(null);
   readonly statusMessage = signal<string | null>(null);
-
-  readonly filteredAssessments = computed(() => {
-    const courseFilter = this.selectedCourseFilter();
-    const list = this.assessments();
-    return courseFilter === 'all' ? list : list.filter((item) => item.courseId === courseFilter);
-  });
 
   readonly filteredSubmissions = computed(() => {
     const courseFilter = this.selectedCourseFilter();
@@ -66,41 +69,6 @@ export class AssessmentsPanel {
     });
   });
 
-  readonly assessmentForm = new FormGroup({
-    courseId: new FormControl(this.courses()[0]?.id ?? '1', {
-      nonNullable: true,
-      validators: [Validators.required],
-    }),
-    title: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    type: new FormControl<AssessmentType>('Quiz', { nonNullable: true }),
-    dueDate: new FormControl('Dec 30, 2026', {
-      nonNullable: true,
-      validators: [Validators.required],
-    }),
-    durationMinutes: new FormControl(30, {
-      nonNullable: true,
-      validators: [Validators.required, Validators.min(5)],
-    }),
-    maxScore: new FormControl(20, {
-      nonNullable: true,
-      validators: [Validators.required, Validators.min(1)],
-    }),
-    status: new FormControl<AssessmentStatus>('Published', { nonNullable: true }),
-  });
-
-  readonly questionForm = new FormGroup({
-    prompt: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    points: new FormControl(10, {
-      nonNullable: true,
-      validators: [Validators.required, Validators.min(1)],
-    }),
-    optionA: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    optionB: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    optionC: new FormControl('', { nonNullable: true }),
-    optionD: new FormControl('', { nonNullable: true }),
-    correctOptionIndex: new FormControl(0, { nonNullable: true }),
-  });
-
   readonly gradeForm = new FormGroup({
     score: new FormControl(0, {
       nonNullable: true,
@@ -108,79 +76,6 @@ export class AssessmentsPanel {
     }),
     feedback: new FormControl('', { nonNullable: true }),
   });
-
-  openCreateAssessment(): void {
-    this.assessmentForm.reset({
-      courseId: this.courses()[0]?.id ?? '',
-      title: '',
-      type: 'Quiz',
-      dueDate: 'Dec 30, 2026',
-      durationMinutes: 30,
-      maxScore: 20,
-      status: 'Published',
-    });
-    this.showAssessmentForm.set(true);
-  }
-
-  submitAssessment(): void {
-    if (this.assessmentForm.invalid) {
-      this.assessmentForm.markAllAsTouched();
-      return;
-    }
-
-    const created = this.portalService.createAssessment(this.assessmentForm.getRawValue());
-    if (created) {
-      this.showAssessmentForm.set(false);
-      this.expandedAssessmentId.set(created.id);
-      this.statusMessage.set(`Created "${created.title}" (${created.status}). Add questions below.`);
-    }
-  }
-
-  toggleQuestions(assessmentId: string): void {
-    this.expandedAssessmentId.update((current) => (current === assessmentId ? null : assessmentId));
-    this.questionForm.reset({
-      prompt: '',
-      points: 10,
-      optionA: '',
-      optionB: '',
-      optionC: '',
-      optionD: '',
-      correctOptionIndex: 0,
-    });
-  }
-
-  submitQuestion(assessmentId: string): void {
-    if (this.questionForm.invalid) {
-      this.questionForm.markAllAsTouched();
-      return;
-    }
-
-    const raw = this.questionForm.getRawValue();
-    const added = this.portalService.addQuestion(assessmentId, {
-      prompt: raw.prompt,
-      points: raw.points,
-      options: [raw.optionA, raw.optionB, raw.optionC, raw.optionD],
-      correctOptionIndex: raw.correctOptionIndex,
-    });
-
-    if (added) {
-      this.questionForm.reset({
-        prompt: '',
-        points: 10,
-        optionA: '',
-        optionB: '',
-        optionC: '',
-        optionD: '',
-        correctOptionIndex: 0,
-      });
-      this.statusMessage.set('Added question to assessment.');
-    }
-  }
-
-  setStatus(assessment: InstructorAssessment, status: AssessmentStatus): void {
-    this.portalService.setAssessmentStatus(assessment.id, status);
-    this.statusMessage.set(`"${assessment.title}" is now ${status}.`);
-  }
 
   startGrading(submission: StudentSubmission): void {
     this.gradingSubmissionId.set(submission.id);
@@ -190,6 +85,10 @@ export class AssessmentsPanel {
     });
   }
 
+  cancelGrading(): void {
+    this.gradingSubmissionId.set(null);
+  }
+
   submitGrade(submission: StudentSubmission): void {
     if (this.gradeForm.invalid) {
       this.gradeForm.markAllAsTouched();
@@ -197,7 +96,7 @@ export class AssessmentsPanel {
     }
 
     const { score, feedback } = this.gradeForm.getRawValue();
-    const bounded = Math.min(submission.maxScore, Math.max(0, score));
+    const bounded = Math.min(submission.maxScore, Math.max(0, Math.round(score)));
 
     if (this.portalService.gradeSubmission(submission.id, bounded, feedback)) {
       this.gradingSubmissionId.set(null);
@@ -207,24 +106,19 @@ export class AssessmentsPanel {
     }
   }
 
-  assessmentTitle(assessmentId: string): string {
+  courseTitle(courseId: string): string {
     return (
-      this.assessments().find((item) => item.id === assessmentId)?.title ?? 'Course assessment'
+      this.submissions().find((item) => item.courseId === courseId)?.courseTitle ??
+      this.courses().find((item) => item.id === courseId)?.title ??
+      'Course'
     );
   }
 
-  courseTitle(courseId: string): string {
-    return this.courses().find((item) => item.id === courseId)?.title ?? 'Course';
+  homeworkTitle(submission: StudentSubmission): string {
+    return submission.lessonTitle ?? submission.answerSummary;
   }
 
-  statusBadgeClass(status: AssessmentStatus): string {
-    switch (status) {
-      case 'Published':
-        return 'bg-emerald-50 text-emerald-600';
-      case 'Closed':
-        return 'bg-amber-50 text-amber-600';
-      default:
-        return 'bg-gray-100 text-gray-600';
-    }
+  fileMeta(submission: StudentSubmission): string {
+    return [submission.fileName, submission.fileSize].filter(Boolean).join(' · ');
   }
 }

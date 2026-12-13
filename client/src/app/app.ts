@@ -25,4 +25,5 @@ export class App {
   private readonly path = computed(() => this.url().split(/[?#]/)[0]);
   readonly isAdmin = computed(() => this.path() === '/admin' || this.path().startsWith('/admin/'));
   readonly isInstructorPortal = computed(() => this.path() === '/instructor-portal' || this.path().startsWith('/instructor-portal/'));
+  readonly isQuizPortal = computed(() => this.path() === '/quiz' || this.path().startsWith('/quiz/'));
 }

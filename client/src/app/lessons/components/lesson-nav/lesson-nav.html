@@ -3,26 +3,46 @@
     <span class="text-sm font-semibold text-[#263650]">Content</span>
   </div>
 
-  <details class="group border-b border-gray-200" open>
-    <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5">
-      <span class="truncate text-sm font-semibold text-[#4378ea]">{{ lecture.title }}</span>
-      <ng-icon
-        name="heroChevronDownMicro"
-        class="size-4 shrink-0 rotate-90 text-gray-500 transition-transform group-open:rotate-0"
-      />
-    </summary>
+  @if (videos.length) {
+    <details class="group border-b border-gray-200" open>
+      <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5">
+        <span class="truncate text-sm font-semibold text-[#4378ea]">{{ lecture.title }}</span>
+        <ng-icon
+          name="heroChevronDownMicro"
+          class="size-4 shrink-0 rotate-90 text-gray-500 transition-transform group-open:rotate-0"
+        />
+      </summary>
 
-    <div class="border-t border-gray-100">
-      @for (item of videos; track item.id) {
-        <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: item }" />
-      }
-    </div>
-  </details>
+      <div class="border-t border-gray-100">
+        @for (item of videos; track item.id) {
+          <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: item }" />
+        }
+      </div>
+    </details>
+  }
+
+  @for (section of sections; track section.id) {
+    <details class="group border-b border-gray-200" open>
+      <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5">
+        <span class="truncate text-sm font-semibold text-[#4378ea]">{{ section.title }}</span>
+        <ng-icon
+          name="heroChevronDownMicro"
+          class="size-4 shrink-0 rotate-90 text-gray-500 transition-transform group-open:rotate-0"
+        />
+      </summary>
+
+      <div class="border-t border-gray-100">
+        @for (item of section.items; track item.id) {
+          <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: item }" />
+        }
+      </div>
+    </details>
+  }
 
   @if (homework.length) {
     <details class="group" open>
       <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5">
-        <span class="truncate text-sm font-semibold text-[#4378ea]">1. Homework</span>
+        <span class="truncate text-sm font-semibold text-[#4378ea]">Homework</span>
         <ng-icon
           name="heroChevronDownMicro"
           class="size-4 shrink-0 rotate-90 text-gray-500 transition-transform group-open:rotate-0"
@@ -51,7 +71,13 @@
       >
         {{ item.title }}
       </p>
-      <p class="text-xs text-gray-500">{{ item.duration }} minutes</p>
+      <p class="text-xs text-gray-500">
+        @if (item.type === 'homework') {
+          {{ item.dueDate ? 'Due ' + item.dueDate : 'Homework upload' }}
+        } @else {
+          {{ item.duration }} minutes
+        }
+      </p>
     </div>
 
     @if (!isPurchased) {

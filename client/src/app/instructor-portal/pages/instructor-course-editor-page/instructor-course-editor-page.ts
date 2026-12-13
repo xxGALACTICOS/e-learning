@@ -3,20 +3,49 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  heroArrowRightMicro,
+  heroClipboardDocumentCheckMicro,
+  heroDocumentTextMicro,
+  heroInboxArrowDownMicro,
+  heroVideoCameraMicro,
+} from '@ng-icons/heroicons/micro';
 import { map } from 'rxjs';
 import { Course, CourseStatus } from '../../../courses/models/course.model';
 import { CourseService, CreateCourseInput } from '../../../courses/services/course.service';
 import { ACADEMIC_YEARS, COURSE_COVER_PRESETS } from '../../../data/mock-data';
-import { Lecture } from '../../../lectures/models/lecture.model';
-import {
-  ContentPublishStatus,
-  LessonContentType,
-  LessonItem,
-} from '../../../lessons/models/lesson.model';
+import { Lecture, LectureSection } from '../../../lectures/models/lecture.model';
+import { LessonEditorType, LessonItem } from '../../../lessons/models/lesson.model';
+import { PortalBreadcrumbs } from '../../components/portal-breadcrumbs/portal-breadcrumbs';
+import type { PortalBreadcrumb } from '../../components/portal-breadcrumbs/portal-breadcrumbs';
 import { InstructorPortalService } from '../../services/instructor-portal.service';
 
+type LessonItemEntry = {
+  item: LessonItem;
+  index: number;
+  first: boolean;
+  last: boolean;
+};
+
+type LectureBlock = {
+  id: string | null;
+  title: string;
+  section?: LectureSection;
+  items: LessonItemEntry[];
+};
+
 @Component({
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, NgIcon, PortalBreadcrumbs],
+  viewProviders: [
+    provideIcons({
+      heroArrowRightMicro,
+      heroClipboardDocumentCheckMicro,
+      heroDocumentTextMicro,
+      heroInboxArrowDownMicro,
+      heroVideoCameraMicro,
+    }),
+  ],
   templateUrl: './instructor-course-editor-page.html',
 })
 export class InstructorCourseEditorPage {
@@ -34,6 +63,15 @@ export class InstructorCourseEditorPage {
     return id ? (this.courseService.getCourseById(id) ?? null) : null;
   });
   readonly isNew = computed(() => this.courseId() === null);
+  readonly breadcrumbs = computed<PortalBreadcrumb[]>(() => {
+    const items: PortalBreadcrumb[] = [{ label: 'Courses', link: '/instructor-portal/courses' }];
+    if (this.isNew()) {
+      items.push({ label: 'New course' });
+    } else {
+      items.push({ label: this.course()?.title ?? 'Course' });
+    }
+    return items;
+  });
   readonly legacyGrade = computed(() => {
     const id = this.courseId();
     return id && !this.course() ? (this.portalService.getGradeById(id) ?? null) : null;
@@ -76,32 +114,57 @@ export class InstructorCourseEditorPage {
   readonly editingSectionId = signal<string | null>(null);
   readonly activeLectureSectionId = signal<string | null>(null);
   readonly editingLectureId = signal<string | null>(null);
-  readonly activeItemLectureId = signal<string | null>(null);
-  readonly editingItemId = signal<string | null>(null);
+  readonly lessonPickerLectureId = signal<string | null>(null);
+  readonly lessonPickerSectionId = signal<string | null>(null);
+
+  readonly lectureSectionTitleControl = new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.required],
+  });
+  readonly lectureSectionFormLectureId = signal<string | null>(null);
+  readonly editingLectureSectionId = signal<string | null>(null);
+
+  readonly lessonTypes: {
+    type: LessonEditorType;
+    label: string;
+    description: string;
+    icon: string;
+    iconClass: string;
+  }[] = [
+    {
+      type: 'quiz',
+      label: 'Quiz',
+      description: 'Build questions and set the score.',
+      icon: 'heroClipboardDocumentCheckMicro',
+      iconClass: 'bg-[#eef4ff] text-[#4378ea]',
+    },
+    {
+      type: 'video',
+      label: 'Video',
+      description: 'Attach a video lecture.',
+      icon: 'heroVideoCameraMicro',
+      iconClass: 'bg-[#f3efff] text-[#7c5cd6]',
+    },
+    {
+      type: 'article',
+      label: 'Article',
+      description: 'Write a reading lesson.',
+      icon: 'heroDocumentTextMicro',
+      iconClass: 'bg-[#ecfbf3] text-[#1f9d63]',
+    },
+    {
+      type: 'homework',
+      label: 'Homework',
+      description: 'Students upload a PDF to be graded.',
+      icon: 'heroInboxArrowDownMicro',
+      iconClass: 'bg-[#fff4e6] text-[#d9822b]',
+    },
+  ];
 
   readonly lectureForm = new FormGroup({
     title: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     description: new FormControl('', { nonNullable: true }),
     price: new FormControl('', { nonNullable: true }),
-  });
-
-  readonly itemForm = new FormGroup({
-    type: new FormControl<LessonContentType>('video', { nonNullable: true }),
-    title: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    duration: new FormControl(15, {
-      nonNullable: true,
-      validators: [Validators.required, Validators.min(1)],
-    }),
-    videoId: new FormControl('', { nonNullable: true }),
-    fileUrl: new FormControl('', { nonNullable: true }),
-    fileName: new FormControl('', { nonNullable: true }),
-    articleContent: new FormControl('', { nonNullable: true }),
-    questionCount: new FormControl(10, { nonNullable: true, validators: [Validators.min(1)] }),
-    passScore: new FormControl(70, {
-      nonNullable: true,
-      validators: [Validators.min(0), Validators.max(100)],
-    }),
-    status: new FormControl<ContentPublishStatus>('Published', { nonNullable: true }),
   });
 
   constructor() {
@@ -143,6 +206,9 @@ export class InstructorCourseEditorPage {
         });
       }
     });
+
+    const notice = this.route.snapshot.queryParamMap.get('notice');
+    if (notice) this.statusMessage.set(notice);
   }
 
   saveCourseDetails(): void {
@@ -269,90 +335,51 @@ export class InstructorCourseEditorPage {
     if (!course || !window.confirm(`Delete "${title}" and all of its learning materials?`)) return;
     this.courseService.deleteLecture(course.id, sectionId, lectureId);
     if (this.editingLectureId() === lectureId) this.cancelLectureEdit();
-    if (this.activeItemLectureId() === lectureId) this.cancelItemEdit();
+    if (this.lessonPickerLectureId() === lectureId) this.cancelLessonPicker();
+    if (this.lectureSectionFormLectureId() === lectureId) this.cancelLectureSectionEdit();
     this.notify(`Deleted lecture "${title}".`);
   }
 
-  openAddItem(lectureId: string, type: LessonContentType = 'video'): void {
-    this.editingItemId.set(null);
-    this.activeItemLectureId.set(lectureId);
-    this.itemForm.reset({
-      type,
-      title: '',
-      duration: type === 'quiz' ? 20 : 15,
-      videoId: '',
-      fileUrl: '',
-      fileName: '',
-      articleContent: '',
-      questionCount: 10,
-      passScore: 70,
-      status: 'Published',
-    });
-    this.updateItemTypeValidators();
+  openLessonPicker(lectureId: string, sectionId: string | null = null): void {
+    const sameTarget =
+      this.lessonPickerLectureId() === lectureId && this.lessonPickerSectionId() === sectionId;
+    if (sameTarget) {
+      this.cancelLessonPicker();
+      return;
+    }
+    this.lessonPickerLectureId.set(lectureId);
+    this.lessonPickerSectionId.set(sectionId);
+  }
+
+  cancelLessonPicker(): void {
+    this.lessonPickerLectureId.set(null);
+    this.lessonPickerSectionId.set(null);
+  }
+
+  startLesson(lectureId: string, type: LessonEditorType): void {
+    const course = this.course();
+    if (!course) return;
+    const sectionId = this.lessonPickerSectionId();
+    this.cancelLessonPicker();
+    void this.router.navigate(
+      ['/instructor-portal', 'courses', course.id, 'lectures', lectureId, 'lessons', 'new', type],
+      sectionId ? { queryParams: { section: sectionId } } : {},
+    );
   }
 
   openEditItem(lectureId: string, item: LessonItem): void {
-    this.editingItemId.set(item.id);
-    this.activeItemLectureId.set(lectureId);
-    this.itemForm.reset({
-      type: item.type,
-      title: item.title,
-      duration: item.duration,
-      videoId: item.videoId ?? '',
-      fileUrl: item.fileUrl ?? '',
-      fileName: item.fileName ?? '',
-      articleContent: item.articleContent ?? '',
-      questionCount: item.questionCount ?? 10,
-      passScore: item.passScore ?? 70,
-      status: item.status ?? 'Published',
-    });
-    this.updateItemTypeValidators();
-  }
-
-  onItemTypeChange(): void {
-    this.updateItemTypeValidators();
-  }
-
-  saveItem(lectureId: string): void {
     const course = this.course();
-    const type = this.itemForm.controls.type.value;
-    const title = this.itemForm.controls.title.value.trim();
-    if (
-      !course ||
-      this.itemForm.invalid ||
-      !title ||
-      (type === 'article' && !this.itemForm.controls.articleContent.value.trim())
-    ) {
-      if (!title) this.itemForm.controls.title.setErrors({ required: true });
-      this.itemForm.markAllAsTouched();
-      return;
-    }
-
-    const value = this.itemForm.getRawValue();
-    const input = {
-      ...value,
-      videoId: type === 'video' ? value.videoId : undefined,
-      fileUrl: type === 'pdf' ? value.fileUrl : undefined,
-      fileName: type === 'pdf' ? value.fileName : undefined,
-      articleContent: type === 'article' ? value.articleContent : undefined,
-      questionCount: type === 'quiz' ? value.questionCount : undefined,
-      passScore: type === 'quiz' ? value.passScore : undefined,
-    };
-    const editingId = this.editingItemId();
-    if (editingId) {
-      this.courseService.updateLessonItem(course.id, lectureId, editingId, input);
-      this.notify(`Updated "${title}".`);
-    } else {
-      const item = this.courseService.addLessonItem(course.id, lectureId, input);
-      if (!item) return;
-      this.notify(`Added "${item.title}".`);
-    }
-    this.cancelItemEdit();
-  }
-
-  cancelItemEdit(): void {
-    this.activeItemLectureId.set(null);
-    this.editingItemId.set(null);
+    if (!course) return;
+    void this.router.navigate([
+      '/instructor-portal',
+      'courses',
+      course.id,
+      'lectures',
+      lectureId,
+      'lessons',
+      item.id,
+      'edit',
+    ]);
   }
 
   toggleItemStatus(lectureId: string, itemId: string): void {
@@ -362,26 +389,140 @@ export class InstructorCourseEditorPage {
 
   moveItem(lectureId: string, itemId: string, direction: 'up' | 'down'): void {
     const course = this.course();
-    if (course) this.courseService.moveLessonItem(course.id, lectureId, itemId, direction);
+    if (!course) return;
+    const lecture = this.findLecture(lectureId);
+    if (!lecture) return;
+    const block = this.lectureItemBlocks(lecture).find((entry) =>
+      entry.items.some((row) => row.item.id === itemId),
+    );
+    if (!block) return;
+    const position = block.items.findIndex((row) => row.item.id === itemId);
+    const neighbour = block.items[direction === 'up' ? position - 1 : position + 1];
+    if (!neighbour) return;
+    this.courseService.swapLessonItems(course.id, lectureId, itemId, neighbour.item.id);
+  }
+
+  moveItemToSection(lectureId: string, itemId: string, sectionId: string): void {
+    const course = this.course();
+    if (!course) return;
+    this.courseService.moveLessonItemToSection(course.id, lectureId, itemId, sectionId || null);
+    const title = this.findLecture(lectureId)?.sections?.find((entry) => entry.id === sectionId);
+    this.notify(title ? `Moved to "${title.title}".` : 'Moved out of its section.');
   }
 
   removeItem(lectureId: string, itemId: string): void {
     const course = this.course();
-    if (!course || !window.confirm('Remove this learning item?')) return;
+    if (!course || !window.confirm('Remove this lesson?')) return;
     this.courseService.removeLessonItem(course.id, lectureId, itemId);
   }
 
-  private updateItemTypeValidators(): void {
-    const type = this.itemForm.controls.type.value;
-    const fileUrl = this.itemForm.controls.fileUrl;
-    const articleContent = this.itemForm.controls.articleContent;
+  typeLabel(type: LessonItem['type']): string {
+    switch (type) {
+      case 'quiz':
+        return 'Quiz';
+      case 'video':
+        return 'Video';
+      case 'article':
+        return 'Article';
+      case 'pdf':
+        return 'PDF';
+      case 'homework':
+        return 'Homework';
+    }
+  }
 
-    fileUrl.setValidators(
-      type === 'pdf' ? [Validators.required, Validators.pattern(/^https?:\/\/\S+$/i)] : [],
+  lectureItemBlocks(lecture: Lecture): LectureBlock[] {
+    const sections = lecture.sections ?? [];
+    const sectionIds = new Set(sections.map((section) => section.id));
+    const entries = (items: LessonItem[]): LessonItemEntry[] =>
+      items.map((item, position) => ({
+        item,
+        index: lecture.items.findIndex((entry) => entry.id === item.id),
+        first: position === 0,
+        last: position === items.length - 1,
+      }));
+
+    const blocks: LectureBlock[] = [];
+    const ungrouped = lecture.items.filter(
+      (item) => !item.sectionId || !sectionIds.has(item.sectionId),
     );
-    articleContent.setValidators(type === 'article' ? [Validators.required] : []);
-    fileUrl.updateValueAndValidity({ emitEvent: false });
-    articleContent.updateValueAndValidity({ emitEvent: false });
+    if (ungrouped.length) {
+      blocks.push({ id: null, title: 'Not in a section', items: entries(ungrouped) });
+    }
+
+    for (const section of sections) {
+      blocks.push({
+        id: section.id,
+        title: section.title,
+        section,
+        items: entries(lecture.items.filter((item) => item.sectionId === section.id)),
+      });
+    }
+
+    return blocks;
+  }
+
+  hasLectureSections(lecture: Lecture): boolean {
+    return !!lecture.sections?.length;
+  }
+
+  openAddLectureSection(lectureId: string): void {
+    this.lectureSectionFormLectureId.set(lectureId);
+    this.editingLectureSectionId.set(null);
+    this.lectureSectionTitleControl.reset('');
+  }
+
+  openEditLectureSection(lectureId: string, section: LectureSection): void {
+    this.lectureSectionFormLectureId.set(lectureId);
+    this.editingLectureSectionId.set(section.id);
+    this.lectureSectionTitleControl.setValue(section.title);
+  }
+
+  cancelLectureSectionEdit(): void {
+    this.lectureSectionFormLectureId.set(null);
+    this.editingLectureSectionId.set(null);
+    this.lectureSectionTitleControl.reset('');
+  }
+
+  saveLectureSection(lectureId: string): void {
+    const course = this.course();
+    const title = this.lectureSectionTitleControl.value.trim();
+    if (!course || !title) {
+      this.lectureSectionTitleControl.setErrors({ required: true });
+      this.lectureSectionTitleControl.markAsTouched();
+      return;
+    }
+
+    const editingId = this.editingLectureSectionId();
+    if (editingId) {
+      if (!this.courseService.updateLectureSection(course.id, lectureId, editingId, title)) return;
+      this.notify(`Renamed section to "${title}".`);
+    } else {
+      const section = this.courseService.addLectureSection(course.id, lectureId, title);
+      if (!section) return;
+      this.notify(`Added section "${section.title}".`);
+    }
+    this.cancelLectureSectionEdit();
+  }
+
+  deleteLectureSection(lectureId: string, section: LectureSection): void {
+    const course = this.course();
+    if (!course) return;
+    if (
+      !window.confirm(`Delete the section "${section.title}"? Its lessons stay in the lecture.`)
+    ) {
+      return;
+    }
+    if (this.courseService.deleteLectureSection(course.id, lectureId, section.id)) {
+      this.notify(`Deleted section "${section.title}".`);
+      if (this.editingLectureSectionId() === section.id) this.cancelLectureSectionEdit();
+    }
+  }
+
+  private findLecture(lectureId: string): Lecture | undefined {
+    return this.course()
+      ?.sections.flatMap((section) => section.lectures)
+      .find((entry) => entry.id === lectureId);
   }
 
   private notify(message: string): void {

@@ -4,6 +4,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   heroBookOpenMicro,
   heroDocumentTextMicro,
+  heroInboxArrowDownMicro,
   heroPlayCircleMicro,
   heroQuestionMarkCircleMicro,
   heroShoppingBagMicro,
@@ -20,6 +21,7 @@ import { AccessCodeDialog } from '../access-code-dialog/access-code-dialog';
     provideIcons({
       heroBookOpenMicro,
       heroDocumentTextMicro,
+      heroInboxArrowDownMicro,
       heroPlayCircleMicro,
       heroQuestionMarkCircleMicro,
       heroShoppingBagMicro,
@@ -50,6 +52,8 @@ export class LectureRow {
         return 'heroBookOpenMicro';
       case 'quiz':
         return 'heroQuestionMarkCircleMicro';
+      case 'homework':
+        return 'heroInboxArrowDownMicro';
     }
   }
 
@@ -63,6 +67,8 @@ export class LectureRow {
         return 'Written notes';
       case 'quiz':
         return 'Quiz';
+      case 'homework':
+        return 'Homework upload';
     }
   }
 

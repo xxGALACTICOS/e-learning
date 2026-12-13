@@ -1,0 +1,388 @@
+<section
+  class="overflow-hidden rounded-[30px] border border-[#e3eaf4] bg-white shadow-[0_30px_80px_-52px_rgba(38,54,80,0.5)]"
+>
+  @if (mode() === 'student' && !started()) {
+    <div class="flex min-h-[520px] flex-col items-center justify-center px-6 py-16 text-center">
+      <span
+        class="flex size-16 items-center justify-center rounded-3xl bg-[#f0f5ff] text-[#4378ea] shadow-[0_18px_40px_-24px_rgba(67,120,234,0.8)]"
+      >
+        <ng-icon name="heroPlayMicro" class="size-8" />
+      </span>
+      <h2 class="mt-5 text-2xl font-extrabold tracking-tight text-[#263650]">
+        {{ quiz().title }}
+      </h2>
+      <p class="mt-2 max-w-lg text-sm leading-6 text-[#7b8799]">
+        {{ questions().length }} {{ questions().length === 1 ? 'question' : 'questions' }} ·
+        {{ totalPoints() }} {{ totalPoints() === 1 ? 'point' : 'points' }} · {{ durationMinutes() }}
+        {{ durationMinutes() === 1 ? 'minute' : 'minutes' }}. Auto-submits when time runs out.
+      </p>
+      <button
+        type="button"
+        class="mt-6 inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#4378ea] px-7 py-3 text-sm font-bold text-white shadow-[0_14px_30px_-14px_rgba(67,120,234,0.9)] transition-colors hover:bg-[#2f60ca]"
+        (click)="startQuiz()"
+      >
+        <ng-icon name="heroPlayMicro" class="size-4" />
+        Start quiz
+      </button>
+    </div>
+  } @else if (selectedQuestion(); as question) {
+    <div
+      class="grid grid-cols-1 gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1.06fr)_minmax(0,0.94fr)] lg:gap-5"
+    >
+      <!-- ============================ QUESTION PANEL ============================ -->
+      <div
+        class="flex min-w-0 flex-col gap-3.5 rounded-[24px] border-2 border-[#dbe6f7] bg-[#f8faff] p-4 sm:p-5"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span
+              class="inline-flex size-7 items-center justify-center rounded-lg bg-[#4378ea] text-[11px] font-extrabold text-white"
+            >
+              {{ selectedIndex() + 1 }}
+            </span>
+            <p class="text-xs font-bold text-[#263650]">
+              Question {{ selectedIndex() + 1 }}
+              <span class="font-medium text-gray-400">of {{ questions().length }}</span>
+            </p>
+            @if (mode() === 'instructor') {
+              <label
+                class="flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#7b8799] ring-1 ring-[#e3eaf4] transition-colors focus-within:ring-[#4378ea] hover:ring-[#b9cdf0]"
+              >
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  step="1"
+                  [value]="question.points"
+                  [attr.aria-label]="'Points for question ' + (selectedIndex() + 1)"
+                  class="w-8 bg-transparent text-center font-bold text-[#263650] outline-none"
+                  (change)="updatePoints($any($event.target).value)"
+                />
+                {{ question.points === 1 ? 'pt' : 'pts' }}
+              </label>
+            } @else {
+              <span
+                class="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#7b8799] ring-1 ring-[#e3eaf4]"
+              >
+                {{ question.points }} {{ question.points === 1 ? 'pt' : 'pts' }}
+              </span>
+            }
+          </div>
+
+          @if (mode() === 'instructor') {
+            <button
+              type="button"
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-bold text-gray-500 transition-colors hover:bg-rose-50 hover:text-rose-500 disabled:cursor-default disabled:opacity-40"
+              [disabled]="questions().length <= 1"
+              (click)="deleteQuestion()"
+            >
+              <ng-icon name="heroTrashMicro" class="size-4" />
+              Delete
+            </button>
+          } @else {
+            <p class="text-[11px] font-semibold text-[#7b8799]">
+              <span class="font-extrabold text-[#263650]">{{ answeredCount() }}</span> /
+              {{ questions().length }} answered
+            </p>
+          }
+        </div>
+
+        <!-- Question navigator -->
+        <div class="rounded-2xl border border-[#e3eaf4] bg-white p-3">
+          <div class="mb-2 flex items-center justify-between gap-2">
+            <p class="text-[10px] font-semibold text-[#9aa7ba]">Questions</p>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            @for (dot of questions(); track dot.id; let i = $index) {
+              <button
+                type="button"
+                [class]="dotClass(dot)"
+                [attr.aria-label]="'Go to question ' + (i + 1)"
+                [attr.aria-current]="dot.id === question.id ? 'step' : null"
+                (click)="selectQuestion(dot.id)"
+              >
+                {{ i + 1 }}
+              </button>
+            }
+            @if (mode() === 'instructor') {
+              <button
+                type="button"
+                class="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-dashed border-[#cfdbee] bg-white text-[#7b8799] transition-colors hover:border-[#4378ea] hover:bg-[#f5f7ff] hover:text-[#4378ea]"
+                aria-label="Add question"
+                (click)="addQuestion()"
+              >
+                <ng-icon name="heroPlusMicro" class="size-4" />
+              </button>
+            }
+          </div>
+
+          @if (mode() === 'student') {
+            <div class="mt-2.5 h-1.5 overflow-hidden rounded-full bg-[#e8eef8]">
+              <div
+                class="h-full rounded-full bg-gradient-to-r from-[#7da4f5] to-[#4378ea] transition-[width] duration-300"
+                [style.width.%]="progressPercent()"
+              ></div>
+            </div>
+          }
+        </div>
+
+        <!-- Image above the question text -->
+        @if (mode() === 'instructor' || hasImage()) {
+          <div>
+            @if (mode() === 'instructor') {
+              @if (question.imageUrl && !imageFailed()) {
+                <div
+                  class="group relative overflow-hidden rounded-2xl border border-[#e3eaf4] bg-[#f3f6fc]"
+                >
+                  <img
+                    [src]="question.imageUrl"
+                    [alt]="'Illustration for question ' + (selectedIndex() + 1)"
+                    class="h-44 w-full object-contain sm:h-56"
+                    (error)="imageFailed.set(true)"
+                  />
+                  <div
+                    class="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#101a2b]/70 to-transparent"
+                  ></div>
+                  <div class="absolute inset-x-0 bottom-0 flex items-center justify-end gap-2 p-3">
+                    <div class="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        class="cursor-pointer rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-bold text-[#263650] transition-colors hover:bg-white"
+                        (click)="fileInput.click()"
+                      >
+                        Replace
+                      </button>
+                      <button
+                        type="button"
+                        class="flex size-7 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-rose-500/80"
+                        aria-label="Remove question image"
+                        (click)="removeImage()"
+                      >
+                        <ng-icon name="heroXMarkMicro" class="size-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              } @else {
+                <button
+                  type="button"
+                  class="group flex h-44 w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#cfdbee] bg-white px-4 text-center transition-colors hover:border-[#4378ea] hover:bg-[#f5f7ff] sm:h-52"
+                  (click)="fileInput.click()"
+                  (dragover)="$event.preventDefault()"
+                  (drop)="onImageDrop($event)"
+                >
+                  <span
+                    class="flex size-12 items-center justify-center rounded-2xl bg-[#f0f5ff] text-[#4378ea] transition-transform duration-200 group-hover:scale-105"
+                  >
+                    <ng-icon name="heroCloudArrowUpMicro" class="size-6" />
+                  </span>
+                  <span class="text-sm font-extrabold text-[#263650]">Upload an image</span>
+                  <span class="text-[11px] font-medium text-gray-400">
+                    Drag &amp; drop or click to browse · PNG, JPG up to 5MB
+                  </span>
+                </button>
+              }
+            } @else {
+              @if (hasImage()) {
+                <div class="overflow-hidden rounded-2xl border border-[#e3eaf4] bg-white">
+                  <img
+                    [src]="question.imageUrl"
+                    [alt]="'Illustration for question ' + (selectedIndex() + 1)"
+                    class="h-44 w-full object-contain sm:h-56"
+                    (error)="imageFailed.set(true)"
+                  />
+                </div>
+              }
+            }
+            <input
+              #fileInput
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              class="hidden"
+              aria-hidden="true"
+              tabindex="-1"
+              (change)="onFileSelected($event)"
+            />
+          </div>
+        }
+
+        <!-- Question text -->
+        <div class="flex min-w-0 flex-col rounded-2xl border border-[#e3eaf4] bg-white p-3.5">
+          @if (mode() === 'instructor') {
+            <textarea
+              rows="4"
+              [value]="question.prompt"
+              placeholder="Type the question, or upload an image above and add any extra context..."
+              class="min-h-[104px] w-full resize-none bg-transparent text-sm font-semibold leading-6 text-[#263650] outline-none placeholder:font-medium placeholder:text-gray-300"
+              (input)="updatePrompt($any($event.target).value)"
+            ></textarea>
+          } @else {
+            @if (question.prompt) {
+              <p class="text-sm font-semibold leading-6 text-[#263650] sm:text-[15px]">
+                {{ question.prompt }}
+              </p>
+            } @else {
+              <p class="text-sm font-medium italic text-gray-400">
+                Look at the image and choose the best answer.
+              </p>
+            }
+          }
+        </div>
+
+        @if (uploadError(); as error) {
+          <p
+            class="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-semibold text-rose-600"
+            role="alert"
+          >
+            <ng-icon name="heroXMarkMicro" class="size-3.5" />
+            {{ error }}
+          </p>
+        }
+      </div>
+
+      <!-- ============================ ANSWERS PANEL ============================ -->
+      <div class="flex min-w-0 flex-col rounded-[24px] border border-[#e3eaf4] bg-white p-4 sm:p-5">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <p class="text-[10px] font-semibold text-[#9aa7ba]">Answers</p>
+        </div>
+
+        <div class="flex flex-col gap-2.5">
+          @for (choice of question.choices; track choice.id) {
+            <div
+              [class]="choiceRowClass(choice)"
+              [attr.role]="mode() === 'student' ? 'button' : null"
+              [attr.tabindex]="mode() === 'student' ? 0 : null"
+              [attr.aria-pressed]="
+                mode() === 'instructor' ? isChoiceCorrect(choice) : isChoiceSelected(choice)
+              "
+              [attr.aria-label]="'Option ' + choice.label + ': ' + (choice.text || 'no text yet')"
+              (click)="onChoiceClick(choice.id)"
+              (keydown.enter)="onRowActivate($event, choice.id)"
+              (keydown.space)="onRowActivate($event, choice.id)"
+            >
+              @if (mode() === 'instructor') {
+                <button
+                  type="button"
+                  [class]="radioClass(choice)"
+                  [attr.aria-label]="'Mark option ' + choice.label + ' as the correct answer'"
+                  [attr.aria-pressed]="isChoiceCorrect(choice)"
+                  (click)="$event.stopPropagation(); onChoiceClick(choice.id)"
+                >
+                  <ng-icon name="heroCheckMicro" class="size-3.5" />
+                </button>
+              } @else {
+                <span [class]="radioClass(choice)" aria-hidden="true">
+                  <ng-icon name="heroCheckMicro" class="size-3.5" />
+                </span>
+              }
+
+              <span [class]="letterClass(choice)">
+                {{ choice.label }}
+              </span>
+
+              @if (mode() === 'instructor') {
+                <input
+                  type="text"
+                  [value]="choice.text"
+                  [placeholder]="'Type choice ' + choice.label"
+                  [attr.aria-label]="'Choice ' + choice.label + ' text'"
+                  class="min-w-0 flex-1 bg-transparent text-sm font-semibold text-[#263650] outline-none placeholder:font-medium placeholder:text-gray-300"
+                  (click)="$event.stopPropagation()"
+                  (keydown)="$event.stopPropagation()"
+                  (input)="updateChoiceText(choice.id, $any($event.target).value)"
+                />
+                <button
+                  type="button"
+                  class="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-gray-300 transition-colors hover:bg-rose-50 hover:text-rose-500 disabled:cursor-default disabled:opacity-30"
+                  [disabled]="question.choices.length <= 2"
+                  [attr.aria-label]="'Remove choice ' + choice.label"
+                  (click)="$event.stopPropagation(); removeChoice(choice.id)"
+                >
+                  <ng-icon name="heroXMarkMicro" class="size-3.5" />
+                </button>
+              } @else {
+                <span class="min-w-0 flex-1 text-sm font-semibold text-[#263650]">
+                  {{ choice.text || 'Untitled choice' }}
+                </span>
+                @if (submitted() && isChoiceCorrect(choice)) {
+                  <ng-icon name="heroCheckCircleMicro" class="size-4 shrink-0 text-emerald-500" />
+                } @else if (submitted() && isChoiceSelected(choice)) {
+                  <ng-icon name="heroXMarkMicro" class="size-4 shrink-0 text-rose-500" />
+                }
+              }
+            </div>
+          }
+        </div>
+
+        <div class="mt-auto pt-4">
+          @if (mode() === 'instructor') {
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                class="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold text-[#4378ea] transition-colors hover:bg-[#f0f5ff] disabled:cursor-default disabled:opacity-40"
+                [disabled]="question.choices.length >= 6"
+                (click)="addChoice()"
+              >
+                <ng-icon name="heroPlusMicro" class="size-3.5" />
+                Add choice
+              </button>
+              <span
+                [class]="
+                  'text-[10px] font-semibold ' +
+                  (correctChoiceLabel() ? 'text-emerald-600' : 'text-amber-600')
+                "
+              >
+                {{
+                  correctChoiceLabel()
+                    ? 'Correct answer: ' + correctChoiceLabel()
+                    : 'No correct answer selected'
+                }}
+              </span>
+            </div>
+          } @else if (submitted()) {
+            <div
+              class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3"
+            >
+              <div>
+                <p class="text-[11px] font-semibold text-emerald-700">Quiz complete</p>
+                <p class="mt-0.5 text-lg font-extrabold text-[#263650]">
+                  {{ correctCount() }} / {{ questions().length }} correct
+                  <span class="text-xs font-bold text-[#7b8799]">· {{ scorePercent() }}%</span>
+                </p>
+              </div>
+              @if (backLink(); as link) {
+                <a
+                  [routerLink]="link"
+                  class="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#263650] ring-1 ring-[#d5e2f5] transition-colors hover:bg-[#f5f7ff]"
+                >
+                  <ng-icon name="heroArrowLeftMicro" class="size-4" />
+                  Back to lecture
+                </a>
+              }
+            </div>
+          } @else {
+            <div
+              class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e3eaf4] bg-[#fbfcff] px-4 py-3"
+            >
+              <p class="text-[11px] font-semibold text-[#7b8799]">
+                @if (!allAnswered()) {
+                  {{ questions().length - answeredCount() }} left
+                }
+              </p>
+              <button
+                type="button"
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#4378ea] px-5 py-2.5 text-xs font-bold text-white shadow-[0_10px_24px_-12px_rgba(67,120,234,0.9)] transition-colors hover:bg-[#2f60ca] disabled:cursor-not-allowed disabled:opacity-40"
+                [disabled]="!allAnswered()"
+                [attr.title]="allAnswered() ? null : 'Answer every question before submitting'"
+                (click)="submitQuiz()"
+              >
+                Submit quiz
+              </button>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  }
+</section>

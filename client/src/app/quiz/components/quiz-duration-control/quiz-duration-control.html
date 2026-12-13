@@ -1,0 +1,40 @@
+<div
+  class="flex shrink-0 items-center gap-2 rounded-full border border-[#e3eaf4] bg-[#f8faff] py-1 pl-1.5 pr-2.5"
+  aria-label="Quiz duration"
+>
+  <span class="relative flex size-7 shrink-0 items-center justify-center text-[#4378ea]">
+    <svg class="absolute inset-0 size-full -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="44" fill="#eef4ff" stroke="#dde6f4" stroke-width="9" />
+      <circle
+        cx="50"
+        cy="50"
+        r="44"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="9"
+        stroke-linecap="round"
+        [attr.stroke-dasharray]="circumference"
+        stroke-dashoffset="0"
+      />
+    </svg>
+    <ng-icon name="heroClockMicro" class="relative size-3.5" />
+  </span>
+
+  <div class="leading-none">
+    <p class="text-[9px] font-semibold text-[#9aa7ba]">Duration</p>
+    <p class="mt-1 text-sm font-extrabold tabular-nums text-[#4378ea]">{{ timeLabel() }}</p>
+  </div>
+
+  <label class="flex items-center gap-1 border-l border-[#e3eaf4] pl-2">
+    <input
+      type="number"
+      [min]="min()"
+      [max]="max()"
+      [value]="minutes()"
+      aria-label="Quiz duration in minutes"
+      class="w-9 bg-transparent text-center text-xs font-bold text-[#263650] outline-none"
+      (change)="update($any($event.target).value)"
+    />
+    <span class="text-[9px] font-bold text-[#9aa7ba]">min</span>
+  </label>
+</div>

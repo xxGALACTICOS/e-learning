@@ -5,6 +5,7 @@ import {
   heroBookOpenMicro,
   heroBookmarkMicro,
   heroDocumentTextMicro,
+  heroInboxArrowDownMicro,
   heroPlayCircleMicro,
   heroQuestionMarkCircleMicro,
 } from '@ng-icons/heroicons/micro';
@@ -12,6 +13,7 @@ import { TagModule } from 'primeng/tag';
 import { map } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CourseService } from '../../../courses/services/course.service';
+import type { LessonItem } from '../../../lessons/models/lesson.model';
 
 @Component({
   selector: 'app-lecture-page',
@@ -21,6 +23,7 @@ import { CourseService } from '../../../courses/services/course.service';
       heroBookOpenMicro,
       heroBookmarkMicro,
       heroDocumentTextMicro,
+      heroInboxArrowDownMicro,
       heroPlayCircleMicro,
       heroQuestionMarkCircleMicro,
     }),
@@ -32,7 +35,7 @@ export class LecturePage {
   private readonly route = inject(ActivatedRoute);
   private readonly courseService = inject(CourseService);
 
-  iconForType(type: 'video' | 'pdf' | 'article' | 'quiz'): string {
+  iconForType(type: LessonItem['type']): string {
     switch (type) {
       case 'video':
         return 'heroPlayCircleMicro';
@@ -42,6 +45,8 @@ export class LecturePage {
         return 'heroBookOpenMicro';
       case 'quiz':
         return 'heroQuestionMarkCircleMicro';
+      case 'homework':
+        return 'heroInboxArrowDownMicro';
     }
   }
 

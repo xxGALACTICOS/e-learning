@@ -1,45 +1,133 @@
 import { Routes } from '@angular/router';
-import { Home } from './home/pages/home';
-import { Login } from './auth/pages/login/login';
-import { Signup } from './auth/pages/signup/signup';
-import { Otp } from './auth/pages/otp/otp';
-import { ResetPassword } from './auth/pages/reset-password/reset-password';
-import { InstructorPage } from './instructors/pages/instructor-page/instructor-page';
-import { CoursePage } from './courses/pages/course-page/course-page';
-import { LecturePage } from './lectures/pages/lecture-page/lecture-page';
-import { LessonPage } from './lessons/pages/lesson-page/lesson-page';
-import { ProfilePage } from './profile/pages/profile-page/profile-page';
-import { UploadFlowTestPage } from './tests/pages/upload-flow-test-page/upload-flow-test-page';
 import { lectureAccessGuard } from './lectures/guards/lecture-access.guard';
-import { AssessmentsPanel } from './instructor-portal/components/assessments-panel/assessments-panel';
-import { PortalProgressPanel } from './instructor-portal/components/progress-panel/progress-panel';
-import { InstructorCoursesPage } from './instructor-portal/pages/instructor-courses-page/instructor-courses-page';
-import { InstructorCourseEditorPage } from './instructor-portal/pages/instructor-course-editor-page/instructor-course-editor-page';
-import { InstructorOverviewPage } from './instructor-portal/pages/instructor-overview-page/instructor-overview-page';
-import { InstructorPortalPage } from './instructor-portal/pages/instructor-portal-page/instructor-portal-page';
-import { InstructorSettingsPage } from './instructor-portal/pages/instructor-settings-page/instructor-settings-page';
+import {
+  coursePageTitle,
+  instructorPageTitle,
+  lecturePageTitle,
+  lessonEditorTitle,
+  lessonPageTitle,
+  portalCourseTitle,
+  portalGradeTitle,
+  quizPageTitle,
+} from './shared/page-title/page-title';
 
 export const routes: Routes = [
   { path: 'admin', loadChildren: () => import('./admin/admin.routes').then((m) => m.adminRoutes) },
-  { path: '', component: Home },
-  { path: 'login', component: Login },
-  { path: 'signup', component: Signup },
-  { path: 'otp', component: Otp },
-  { path: 'reset-password', component: ResetPassword },
-  { path: 'profile', component: ProfilePage },
+  { path: '', loadComponent: () => import('./home/pages/home').then((m) => m.Home), title: 'Home' },
+  {
+    path: 'login',
+    loadComponent: () => import('./auth/pages/login/login').then((m) => m.Login),
+    title: 'Log in',
+  },
+  {
+    path: 'signup',
+    loadComponent: () => import('./auth/pages/signup/signup').then((m) => m.Signup),
+    title: 'Create account',
+  },
+  {
+    path: 'otp',
+    loadComponent: () => import('./auth/pages/otp/otp').then((m) => m.Otp),
+  },
+  {
+    path: 'reset-password',
+    loadComponent: () =>
+      import('./auth/pages/reset-password/reset-password').then((m) => m.ResetPassword),
+  },
+  {
+    path: 'profile',
+    loadComponent: () =>
+      import('./profile/pages/profile-page/profile-page').then((m) => m.ProfilePage),
+    title: 'My profile',
+  },
   {
     path: 'instructor-portal',
-    component: InstructorPortalPage,
+    loadComponent: () =>
+      import('./instructor-portal/pages/instructor-portal-page/instructor-portal-page').then(
+        (m) => m.InstructorPortalPage,
+      ),
     children: [
-      { path: '', pathMatch: 'full', component: InstructorOverviewPage },
-      { path: 'courses/new', component: InstructorCourseEditorPage },
-      { path: 'courses/grade/:gradeId', component: InstructorCoursesPage },
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () =>
+          import('./instructor-portal/pages/instructor-overview-page/instructor-overview-page').then(
+            (m) => m.InstructorOverviewPage,
+          ),
+        title: 'Overview',
+      },
+      {
+        path: 'courses/new',
+        loadComponent: () =>
+          import('./instructor-portal/pages/instructor-course-editor-page/instructor-course-editor-page').then(
+            (m) => m.InstructorCourseEditorPage,
+          ),
+        title: 'New course',
+      },
+      {
+        path: 'courses/grade/:gradeId',
+        loadComponent: () =>
+          import('./instructor-portal/pages/instructor-courses-page/instructor-courses-page').then(
+            (m) => m.InstructorCoursesPage,
+          ),
+        title: portalGradeTitle,
+      },
+      {
+        path: 'courses/:courseId/lectures/:lectureId/lessons/new/:type',
+        loadComponent: () =>
+          import('./instructor-portal/pages/lesson-item-editor-page/lesson-item-editor-page').then(
+            (m) => m.LessonItemEditorPage,
+          ),
+        title: lessonEditorTitle,
+      },
+      {
+        path: 'courses/:courseId/lectures/:lectureId/lessons/:lessonId/edit',
+        loadComponent: () =>
+          import('./instructor-portal/pages/lesson-item-editor-page/lesson-item-editor-page').then(
+            (m) => m.LessonItemEditorPage,
+          ),
+        title: lessonEditorTitle,
+      },
       { path: 'courses/:gradeId/:courseId', redirectTo: 'courses/:courseId' },
-      { path: 'courses/:courseId', component: InstructorCourseEditorPage },
-      { path: 'courses', component: InstructorCoursesPage },
-      { path: 'assessments', component: AssessmentsPanel },
-      { path: 'progress', component: PortalProgressPanel },
-      { path: 'settings', component: InstructorSettingsPage },
+      {
+        path: 'courses/:courseId',
+        loadComponent: () =>
+          import('./instructor-portal/pages/instructor-course-editor-page/instructor-course-editor-page').then(
+            (m) => m.InstructorCourseEditorPage,
+          ),
+        title: portalCourseTitle,
+      },
+      {
+        path: 'courses',
+        loadComponent: () =>
+          import('./instructor-portal/pages/instructor-courses-page/instructor-courses-page').then(
+            (m) => m.InstructorCoursesPage,
+          ),
+        title: 'Courses',
+      },
+      {
+        path: 'assessments',
+        loadComponent: () =>
+          import('./instructor-portal/components/assessments-panel/assessments-panel').then(
+            (m) => m.AssessmentsPanel,
+          ),
+        title: 'Assessments',
+      },
+      {
+        path: 'progress',
+        loadComponent: () =>
+          import('./instructor-portal/components/progress-panel/progress-panel').then(
+            (m) => m.PortalProgressPanel,
+          ),
+        title: 'Progress',
+      },
+      {
+        path: 'settings',
+        loadComponent: () =>
+          import('./instructor-portal/pages/instructor-settings-page/instructor-settings-page').then(
+            (m) => m.InstructorSettingsPage,
+          ),
+        title: 'Settings',
+      },
       {
         path: 'grade/:gradeId/course/:courseId',
         redirectTo: 'courses/:courseId',
@@ -48,17 +136,53 @@ export const routes: Routes = [
       { path: 'grade/:gradeId', redirectTo: 'courses/grade/:gradeId', pathMatch: 'full' },
     ],
   },
-  { path: 'instructor/:username', component: InstructorPage },
+  {
+    path: 'instructor/:username',
+    loadComponent: () =>
+      import('./instructors/pages/instructor-page/instructor-page').then((m) => m.InstructorPage),
+    title: instructorPageTitle,
+  },
+  { path: 'quiz', redirectTo: 'quiz/instructor', pathMatch: 'full' },
+  {
+    path: 'quiz/instructor',
+    loadComponent: () =>
+      import('./quiz/pages/quiz-portal-page/quiz-portal-page').then((m) => m.QuizPortalPage),
+    data: { mode: 'instructor' },
+    title: quizPageTitle,
+  },
+  {
+    path: 'quiz/student',
+    loadComponent: () =>
+      import('./quiz/pages/quiz-portal-page/quiz-portal-page').then((m) => m.QuizPortalPage),
+    data: { mode: 'student' },
+    title: quizPageTitle,
+  },
   {
     path: 'course/:courseID/lecture/:lec_id/lesson/:lesson_id',
-    component: LessonPage,
+    loadComponent: () =>
+      import('./lessons/pages/lesson-page/lesson-page').then((m) => m.LessonPage),
     canActivate: [lectureAccessGuard],
+    title: lessonPageTitle,
   },
   {
     path: 'course/:courseID/lecture/:lec_id',
-    component: LecturePage,
+    loadComponent: () =>
+      import('./lectures/pages/lecture-page/lecture-page').then((m) => m.LecturePage),
     canActivate: [lectureAccessGuard],
+    title: lecturePageTitle,
   },
-  { path: 'course/:courseID', component: CoursePage },
-  { path: 'tests/upload-flow', component: UploadFlowTestPage },
+  {
+    path: 'course/:courseID',
+    loadComponent: () =>
+      import('./courses/pages/course-page/course-page').then((m) => m.CoursePage),
+    title: coursePageTitle,
+  },
+  {
+    path: 'tests/upload-flow',
+    loadComponent: () =>
+      import('./tests/pages/upload-flow-test-page/upload-flow-test-page').then(
+        (m) => m.UploadFlowTestPage,
+      ),
+    title: 'Upload flow test',
+  },
 ];

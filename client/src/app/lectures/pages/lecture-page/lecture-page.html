@@ -90,7 +90,14 @@
                 <div class="min-w-0">
                   <p class="truncate text-sm font-semibold text-gray-900">{{ lesson.title }}</p>
                   <p class="mt-1 text-xs capitalize text-gray-500">
-                    {{ lesson.type }} · {{ lesson.duration }} minutes
+                    {{ lesson.type }}
+                    @if (lesson.type === 'homework') {
+                      @if (lesson.dueDate) {
+                        · Due {{ lesson.dueDate }}
+                      }
+                    } @else {
+                      · {{ lesson.duration }} minutes
+                    }
                   </p>
                 </div>
               </div>
