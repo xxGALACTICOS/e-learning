@@ -1,8 +1,10 @@
 package e_learning.demo.auth.dto;
 
 import e_learning.demo.constants.GradeEnum;
-
-import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -29,4 +31,7 @@ public class RegisterRequest {
     @NotBlank(message = "Password is required.")
     @Size(min = 8, message = "Password must be at least 8 characters long.")
     private String password;
+
+    @NotBlank(message = "Phone verification is required.")
+    private String verificationToken;
 }

@@ -1,0 +1,67 @@
+<app-auth-layout
+  heading="Verify Your Phone Number"
+  submitLabel="Verify"
+  [submitDisabled]="busy()"
+  footerText="Remember your password?"
+  footerLinkText="Back to login"
+  footerLink="/login"
+  (submitted)="onSubmit()"
+>
+  <div [formGroup]="form" class="space-y-5">
+    <p class="text-sm leading-6 text-gray-600">
+      Enter the 6-digit verification code.
+      @if (phone) {
+        <span class="font-semibold text-[#263650]">Phone: {{ phone }}</span>
+      }
+    </p>
+
+    <div>
+      <label class="mb-3 block text-sm font-semibold text-[#263650]">
+        Verification code <span class="text-red-500">*</span>
+      </label>
+      <div class="flex justify-center gap-2 sm:gap-3">
+        @for (
+          name of ['digit1', 'digit2', 'digit3', 'digit4', 'digit5', 'digit6'];
+          track name;
+          let i = $index
+        ) {
+          <input
+            [formControlName]="name"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="6"
+            pattern="[0-9]*"
+            required
+            aria-label="Verification digit {{ i + 1 }}"
+            class="otp-digit h-12 w-10 rounded-lg border px-2 text-center text-xl font-semibold text-[#263650] outline-none transition focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20 sm:h-14 sm:w-12"
+            [class.border-gray-300]="!error()"
+            [class.border-red-500]="!!error()"
+            [disabled]="busy()"
+            (input)="onDigitInput($event, i)"
+            (keydown.backspace)="onBackspace($event, i)"
+            (paste)="onPaste($event, i)"
+          />
+        }
+      </div>
+      @if (error()) {
+        <p class="mt-2 text-center text-xs text-red-500">{{ error() }}</p>
+      }
+    </div>
+
+    <div class="text-center text-sm text-gray-600">
+      Didn't receive a code?
+      <button
+        type="button"
+        class="font-semibold text-[#4378ea] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+        [disabled]="busy()"
+        (click)="resendCode()"
+      >
+        Resend Code
+      </button>
+    </div>
+    @if (successMessage()) {
+      <p class="text-center text-sm text-green-700">{{ successMessage() }}</p>
+    }
+  </div>
+</app-auth-layout>

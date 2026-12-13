@@ -10,6 +10,7 @@
 
         <button
           type="submit"
+          [disabled]="submitDisabled"
           class="w-full rounded-lg bg-[#4378ea] px-4 py-3 font-bold text-white transition hover:bg-[#3568d8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4378ea] cursor-pointer"
         >
           {{ submitLabel }}

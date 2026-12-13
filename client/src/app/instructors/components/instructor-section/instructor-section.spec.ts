@@ -1,4 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { vi } from 'vitest';
+
+// Swiper's browser custom element relies on DOM APIs that jsdom does not implement.
+vi.mock('swiper/element/bundle', () => ({ register: vi.fn() }));
+
 import { InstructorSection } from './instructor-section';
 
 describe('InstructorSection', () => {
@@ -8,6 +14,7 @@ describe('InstructorSection', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [InstructorSection],
+      providers: [provideRouter([])],
     }).compileComponents();
 
     fixture = TestBed.createComponent(InstructorSection);
