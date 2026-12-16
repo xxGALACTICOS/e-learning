@@ -1,9 +1,12 @@
 package e_learning.demo.admin;
 
+import e_learning.demo.admin.dto.AdminDashboardStatsResponse;
+import e_learning.demo.admin.dto.AdminStudentResponse;
 import e_learning.demo.admin.dto.CreateTeacherRequest;
 import e_learning.demo.admin.dto.CreateTeacherResponse;
 import e_learning.demo.admin.dto.PendingTeacherResponse;
 import e_learning.demo.admin.dto.TeacherReviewResponse;
+import e_learning.demo.admin.dto.UpdateTeacherRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -44,5 +47,48 @@ public class AdminController {
             @AuthenticationPrincipal String principal) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(adminService.createTeacher(request, Long.valueOf(principal)));
+    }
+
+    @GetMapping("/teachers")
+    @Operation(summary = "List teachers", description = "Protected: ADMIN (cookieAuth). Lists all teachers.", security = @SecurityRequirement(name = "cookieAuth"))
+    @ApiResponses({@ApiResponse(responseCode = "200", description = "Teachers list"), @ApiResponse(responseCode = "401", description = "Not authenticated", content = @Content), @ApiResponse(responseCode = "403", description = "Not ADMIN", content = @Content)})
+    public ResponseEntity<List<PendingTeacherResponse>> getTeachers() {
+        return ResponseEntity.ok(adminService.getAllTeachers());
+    }
+
+    @GetMapping("/teachers/pending")
+    @Operation(summary = "List pending teachers", description = "Protected: ADMIN (cookieAuth). Lists teachers awaiting approval.", security = @SecurityRequirement(name = "cookieAuth"))
+    @ApiResponses({@ApiResponse(responseCode = "200", description = "Pending teachers"), @ApiResponse(responseCode = "401", description = "Not authenticated", content = @Content), @ApiResponse(responseCode = "403", description = "Not ADMIN", content = @Content)})
+    public ResponseEntity<List<PendingTeacherResponse>> getPendingTeachers() {
+        return ResponseEntity.ok(adminService.getPendingTeachers());
+    }
+
+    @PatchMapping("/teachers/{teacherId}")
+    @Operation(summary = "Update teacher", description = "Protected: ADMIN (cookieAuth). Updates teacher profile fields.", security = @SecurityRequirement(name = "cookieAuth"))
+    @ApiResponses({@ApiResponse(responseCode = "200", description = "Teacher updated", content = @Content(schema = @Schema(implementation = PendingTeacherResponse.class))), @ApiResponse(responseCode = "400", description = "Invalid request", content = @Content), @ApiResponse(responseCode = "401", description = "Not authenticated", content = @Content), @ApiResponse(responseCode = "403", description = "Not ADMIN", content = @Content), @ApiResponse(responseCode = "404", description = "Teacher not found", content = @Content), @ApiResponse(responseCode = "409", description = "Conflict", content = @Content)})
+    public ResponseEntity<PendingTeacherResponse> updateTeacher(@PathVariable Long teacherId, @Valid @RequestBody UpdateTeacherRequest request) {
+        return ResponseEntity.ok(adminService.updateTeacher(teacherId, request));
+    }
+
+    @DeleteMapping("/teachers/{teacherId}")
+    @Operation(summary = "Delete teacher", description = "Protected: ADMIN (cookieAuth). Deletes a teacher and its user account.", security = @SecurityRequirement(name = "cookieAuth"))
+    @ApiResponses({@ApiResponse(responseCode = "204", description = "Deleted"), @ApiResponse(responseCode = "401", description = "Not authenticated", content = @Content), @ApiResponse(responseCode = "403", description = "Not ADMIN", content = @Content), @ApiResponse(responseCode = "404", description = "Teacher not found", content = @Content)})
+    public ResponseEntity<Void> deleteTeacher(@PathVariable Long teacherId) {
+        adminService.deleteTeacher(teacherId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/students")
+    @Operation(summary = "List students", description = "Protected: ADMIN (cookieAuth). Lists all students.", security = @SecurityRequirement(name = "cookieAuth"))
+    @ApiResponses({@ApiResponse(responseCode = "200", description = "Students list"), @ApiResponse(responseCode = "401", description = "Not authenticated", content = @Content), @ApiResponse(responseCode = "403", description = "Not ADMIN", content = @Content)})
+    public ResponseEntity<List<AdminStudentResponse>> getStudents() {
+        return ResponseEntity.ok(adminService.getAllStudents());
+    }
+
+    @GetMapping("/stats")
+    @Operation(summary = "Get admin dashboard stats", description = "Protected: ADMIN (cookieAuth). Returns basic counts for dashboard.", security = @SecurityRequirement(name = "cookieAuth"))
+    @ApiResponses({@ApiResponse(responseCode = "200", description = "Stats", content = @Content(schema = @Schema(implementation = AdminDashboardStatsResponse.class))), @ApiResponse(responseCode = "401", description = "Not authenticated", content = @Content), @ApiResponse(responseCode = "403", description = "Not ADMIN", content = @Content)})
+    public ResponseEntity<AdminDashboardStatsResponse> getStats() {
+        return ResponseEntity.ok(adminService.getDashboardStats());
     }
 }

@@ -52,7 +52,9 @@ public class SecurityConfig {
                     "/api/auth/otp/**"
                 ).permitAll()
                 .requestMatchers("/api/v1/webhooks/**").permitAll()
-                .requestMatchers("/api/v1/teachers/register").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/teachers/register").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/teachers/invites/*").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/teachers/invites/*/complete").permitAll()
                 // E2E test endpoints and API documentation from the original repository.
                 .requestMatchers("/api/v1/e2e/**").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
@@ -72,7 +74,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.DELETE,
                     "/api/v1/courses/*",
                     "/api/v1/courses/*/lessons/*").hasAnyRole("ADMIN", "TEACHER")
-                .requestMatchers(HttpMethod.POST, "/api/v1/access-codes").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/v1/access-codes/generate").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/v1/access-codes").hasRole("ADMIN")
                 // Student-only operations.
                 .requestMatchers(
                     "/api/v1/students/**",

@@ -26,6 +26,10 @@ public class AccessCode {
     @JoinColumn(name = "course_id", nullable = false)
     private Course course;
 
+    /** Identifies the batch a code was generated in. Nullable for legacy rows. */
+    @Column(name = "batch_id", length = 36)
+    private String batchId;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "used_by")
     private Student usedBy;
