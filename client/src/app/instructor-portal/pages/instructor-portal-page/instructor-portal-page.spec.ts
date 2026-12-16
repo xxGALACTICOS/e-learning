@@ -1,13 +1,39 @@
+import { signal } from '@angular/core';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../../app.routes';
+import { AuthService } from '../../../auth/services/auth.service';
 import { InstructorPortalService } from '../../services/instructor-portal.service';
+
+const teacherSession = {
+  id: 1,
+  firstName: 'Maya',
+  lastName: 'Hassan',
+  phone: '01000000000',
+  year: '',
+  role: 'TEACHER' as const,
+};
+
+const authStub = {
+  user: signal(teacherSession),
+  role: signal('TEACHER' as const),
+  isLoggedIn: signal(true),
+  verifySession: async () => teacherSession,
+  homeFor: () => '/instructor-portal',
+};
 
 describe('Instructor portal routes', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      providers: [provideRouter(routes)],
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: authStub },
+      ],
     }).compileComponents();
   });
 
@@ -22,7 +48,7 @@ describe('Instructor portal routes', () => {
     );
 
     await harness.navigateByUrl('/instructor-portal/assessments');
-    expect(harness.routeNativeElement?.textContent).toContain('Assessments & grading');
+    expect(harness.routeNativeElement?.textContent).toContain('Homework grading');
 
     await harness.navigateByUrl('/instructor-portal/progress');
     expect(harness.routeNativeElement?.textContent).toContain('Student progress & engagement');
@@ -105,6 +131,38 @@ describe('Instructor portal routes', () => {
         ?.classList.contains('md:w-1/4'),
     ).toBe(true);
     expect(harness.routeNativeElement?.querySelector('#course-image-field button')).toBeNull();
+  });
+
+  it('opens course folders to view content and exposes add/import actions', async () => {
+    const harness = await RouterTestingHarness.create();
+    const portal = TestBed.inject(InstructorPortalService);
+    const course = portal
+      .courses()
+      .find((item) => item.sections.some((section) => section.lectures.some((lecture) => lecture.items.length)));
+    if (!course) throw new Error('Expected a course with lessons in the test data.');
+    const folder = course.sections.find((section) => section.lectures.some((lecture) => lecture.items.length))!;
+
+    await harness.navigateByUrl(`/instructor-portal/courses/${course.id}`);
+    const page = harness.routeNativeElement;
+    const folderButton = page?.querySelector<HTMLButtonElement>(
+      `button[aria-label="Open folder ${folder.title}"]`,
+    );
+    expect(folderButton).not.toBeNull();
+    folderButton?.click();
+    harness.detectChanges();
+
+    expect(page?.textContent).toContain('All folders');
+    expect(page?.textContent).toContain('Add lesson');
+    expect(page?.textContent).toContain('Import');
+    expect(page?.textContent).toContain(folder.lectures[0].items[0].title);
+
+    const importButton = Array.from(page?.querySelectorAll<HTMLButtonElement>('button') ?? []).find(
+      (button) => button.textContent?.trim() === 'Import',
+    );
+    expect(importButton).not.toBeUndefined();
+    importButton?.click();
+    harness.detectChanges();
+    expect(page?.querySelector('#import-lessons-title')?.textContent).toContain('Import lessons');
   });
 
   it('allows archiving a course from its management page', async () => {

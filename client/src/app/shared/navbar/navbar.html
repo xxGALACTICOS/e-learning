@@ -1,14 +1,26 @@
 <nav class="flex justify-between items-center h-20 bg-white sticky top-0 z-5 shadow-md select-none">
   <img src="/images/Logo.svg" alt="Edumate Logo" class="w-42 cursor-pointer" routerLink="/" />
   <div class="flex items-center gap-6 sm:gap-10">
-    <a routerLink="/instructor-portal" class="hover:text-[#4378ea] transform-all duration-200 text-xs">
-      Instructor Portal
-    </a>
+    @if (role() === 'TEACHER') {
+      <a routerLink="/instructor-portal" class="hover:text-[#4378ea] transform-all duration-200 text-xs">
+        Instructor Portal
+      </a>
+    }
+    @if (role() === 'ADMIN') {
+      <a routerLink="/admin" class="hover:text-[#4378ea] transform-all duration-200 text-xs">
+        Admin
+      </a>
+    }
+    @if (role() === 'STUDENT') {
+      <a routerLink="/profile" class="hover:text-[#4378ea] transform-all duration-200 text-xs">
+        Profile
+      </a>
+    }
     @if (user()) {
       <a
-        routerLink="/profile"
+        [routerLink]="role() === 'STUDENT' ? '/profile' : homeLink()"
         class="flex size-10 items-center justify-center rounded-full bg-[#f5f7ff] text-sm font-extrabold text-[#4378ea] ring-2 ring-[#dce3ed] transition-shadow duration-200 hover:ring-[#4378ea]"
-        [attr.aria-label]="'Open profile for ' + user()!.firstName + ' ' + user()!.lastName"
+        [attr.aria-label]="'Open home for ' + user()!.firstName + ' ' + user()!.lastName"
         [attr.title]="user()!.firstName + ' ' + user()!.lastName"
       >
         {{ initials() }}

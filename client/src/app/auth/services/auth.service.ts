@@ -2,13 +2,17 @@ import { Injectable, computed, signal, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
+export type UserRole = 'ADMIN' | 'TEACHER' | 'STUDENT';
+
 export interface AuthUser {
+  id: number;
   firstName: string;
   lastName: string;
   phone: string;
   year: string;
+  role: UserRole;
 }
-export interface SignupData extends AuthUser {
+export interface SignupData extends Omit<AuthUser, 'id' | 'role'> {
   password: string;
 }
 export interface AuthResponse {
@@ -18,7 +22,15 @@ export interface AuthResponse {
   lastName: string;
   phone: string;
   year: string | null;
-  role: string;
+  role: UserRole;
+}
+export interface SessionUserResponse {
+  id: number;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  year: string | null;
+  role: UserRole;
 }
 export interface OtpSendResponse {
   message: string;
@@ -32,13 +44,39 @@ export interface OtpVerifyResponse {
 const API = '/api/auth';
 const SESSION_KEY = 'e-learning.session';
 const TOKEN_KEY = 'e-learning.token';
+const VERIFY_TTL_MS = 5 * 60 * 1000;
+const VALID_ROLES: UserRole[] = ['ADMIN', 'TEACHER', 'STUDENT'];
+
+const GRADE_VALUES: Record<string, string> = {
+  '1st Prep': 'PREP_1',
+  '2nd Prep': 'PREP_2',
+  '3rd Prep': 'PREP_3',
+  '1st Secondary': 'SEC_1',
+  '2nd Secondary': 'SEC_2',
+  '3rd Secondary': 'SEC_3',
+};
+
+const DISPLAY_YEARS: Record<string, string> = {
+  PREP_1: '1st Prep',
+  PREP_2: '2nd Prep',
+  PREP_3: '3rd Prep',
+  SEC_1: '1st Secondary',
+  SEC_2: '2nd Secondary',
+  SEC_3: '3rd Secondary',
+};
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly session = signal<AuthUser | null>(this.readSession());
+  private verifiedAt = 0;
+
   readonly user = this.session.asReadonly();
   readonly isLoggedIn = computed(() => this.session() !== null);
+  readonly role = computed<UserRole | null>(() => this.session()?.role ?? null);
+  readonly isAdmin = computed(() => this.role() === 'ADMIN');
+  readonly isInstructor = computed(() => this.role() === 'TEACHER');
+  readonly isStudent = computed(() => this.role() === 'STUDENT');
 
   async sendOtp(phone: string, purpose: 'SIGNUP' | 'PASSWORD_RESET'): Promise<OtpSendResponse> {
     return firstValueFrom(this.http.post<OtpSendResponse>(`${API}/otp/send`, { phone, purpose }));
@@ -55,18 +93,10 @@ export class AuthService {
   }
 
   async signup(data: SignupData, verificationToken: string): Promise<void> {
-    const gradeValues: Record<string, string> = {
-      '1st Prep': 'PREP_1',
-      '2nd Prep': 'PREP_2',
-      '3rd Prep': 'PREP_3',
-      '1st Secondary': 'SEC_1',
-      '2nd Secondary': 'SEC_2',
-      '3rd Secondary': 'SEC_3',
-    };
     const response = await firstValueFrom(
       this.http.post<AuthResponse>(`${API}/register`, {
         ...data,
-        year: gradeValues[data.year] ?? data.year,
+        year: GRADE_VALUES[data.year] ?? data.year,
         verificationToken,
       }),
     );
@@ -81,6 +111,7 @@ export class AuthService {
       }),
     );
     this.setSession(response);
+    this.verifiedAt = Date.now();
   }
 
   async resetPassword(
@@ -99,34 +130,71 @@ export class AuthService {
 
   logout(): void {
     this.session.set(null);
+    this.verifiedAt = 0;
     localStorage.removeItem(SESSION_KEY);
     localStorage.removeItem(TOKEN_KEY);
   }
 
+  homeFor(role: UserRole | null): string {
+    switch (role) {
+      case 'ADMIN':
+        return '/admin';
+      case 'TEACHER':
+        return '/instructor-portal';
+      default:
+        return '/';
+    }
+  }
+
+  /**
+   * Confirms the stored session against the server (`GET /api/auth/me`) and
+   * refreshes the cached user/role. Results are cached briefly to avoid a
+   * network round-trip for every guarded navigation.
+   */
+  async verifySession(): Promise<AuthUser | null> {
+    const current = this.session();
+    if (!current) return null;
+    if (Date.now() - this.verifiedAt < VERIFY_TTL_MS) return current;
+
+    try {
+      const response = await firstValueFrom(this.http.get<SessionUserResponse>(`${API}/me`));
+      const user = this.toUser(response);
+      this.session.set(user);
+      localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+      this.verifiedAt = Date.now();
+      return user;
+    } catch {
+      this.logout();
+      return null;
+    }
+  }
+
   private setSession(response: AuthResponse): void {
-    const displayYears: Record<string, string> = {
-      PREP_1: '1st Prep',
-      PREP_2: '2nd Prep',
-      PREP_3: '3rd Prep',
-      SEC_1: '1st Secondary',
-      SEC_2: '2nd Secondary',
-      SEC_3: '3rd Secondary',
-    };
-    const user: AuthUser = {
-      firstName: response.firstName,
-      lastName: response.lastName,
-      phone: response.phone,
-      year: displayYears[response.year ?? ''] ?? response.year ?? '',
-    };
+    const user = this.toUser(response);
     this.session.set(user);
     localStorage.setItem(SESSION_KEY, JSON.stringify(user));
     localStorage.setItem(TOKEN_KEY, response.token);
   }
 
+  private toUser(response: AuthResponse | SessionUserResponse): AuthUser {
+    return {
+      id: response.id,
+      firstName: response.firstName,
+      lastName: response.lastName,
+      phone: response.phone,
+      year: DISPLAY_YEARS[response.year ?? ''] ?? response.year ?? '',
+      role: response.role,
+    };
+  }
+
   private readSession(): AuthUser | null {
     try {
       const raw = localStorage.getItem(SESSION_KEY);
-      return raw && localStorage.getItem(TOKEN_KEY) ? (JSON.parse(raw) as AuthUser) : null;
+      if (!raw || !localStorage.getItem(TOKEN_KEY)) return null;
+      const parsed = JSON.parse(raw) as Partial<AuthUser>;
+      // Legacy sessions without a valid role are discarded; users must log in again.
+      if (!parsed || !VALID_ROLES.includes(parsed.role as UserRole)) return null;
+      return parsed as AuthUser;
     } catch {
       return null;
     }

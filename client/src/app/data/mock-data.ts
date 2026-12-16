@@ -470,6 +470,7 @@ export const GRADE_ROWS: Omit<GradeRow, 'percent'>[] = [
 
 export const PROFILE_TABS: ProfileTabItem[] = [
   { id: 'progress', label: 'Progress', icon: 'heroChartBarMicro' },
+  { id: 'courses', label: 'My Courses', icon: 'heroBookOpenMicro' },
   { id: 'grades', label: 'Gradings', icon: 'heroAcademicCapMicro' },
   { id: 'personal', label: 'Personal Information', icon: 'heroUserMicro' },
 ];

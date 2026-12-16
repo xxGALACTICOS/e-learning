@@ -1,55 +1,38 @@
 <div class="mx-auto flex max-w-5xl flex-col gap-6">
-  <header class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-    <div>
+  @if (isNew()) {
+    <header class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <div>
+        <app-portal-breadcrumbs [items]="breadcrumbs()" />
+        <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-[#263650]">Add course</h1>
+        <p class="mt-1 text-sm text-[#7b8799]">
+          Set up the course details, then build its folders and lessons.
+        </p>
+      </div>
+    </header>
+  } @else {
+    <header>
       <app-portal-breadcrumbs [items]="breadcrumbs()" />
-      <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-[#263650]">
-        {{ isNew() ? 'Add course' : (course()?.title ?? 'Course not found') }}
-      </h1>
-      <p class="mt-1 text-sm text-[#7b8799]">
-        {{
-          isNew()
-            ? 'Set up the course details, then build its curriculum.'
-            : 'Manage course details and curriculum.'
-        }}
-      </p>
-    </div>
-    @if (course(); as currentCourse) {
-      <span
-        class="w-fit rounded-full px-3 py-1.5 text-xs font-bold"
-        [class]="
-          currentCourse.status === 'Draft'
-            ? 'bg-amber-50 text-amber-700'
-            : currentCourse.status === 'Archived'
-              ? 'bg-gray-100 text-gray-600'
-              : 'bg-emerald-50 text-emerald-700'
-        "
-      >
-        {{ currentCourse.status ?? 'Published' }}
-      </span>
-    }
-  </header>
-
-  @if (statusMessage(); as message) {
-    <p
-      class="rounded-xl border border-[#dce3ed] bg-[#f5f7ff] px-4 py-3 text-sm font-semibold text-[#4378ea]"
-      role="status"
-    >
-      {{ message }}
-    </p>
+    </header>
   }
 
-  @if (courseId() && !course() && legacyGrade()) {
-    <p class="rounded-xl border border-[#dce3ed] bg-white p-4 text-sm text-[#64748b]">
-      Opening courses for {{ legacyGrade()?.label }}...
-    </p>
-  } @else if (courseId() && !course()) {
-    <p
-      class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800"
-      role="alert"
+  @if (statusMessage(); as message) {
+    <div
+      class="flex items-center justify-between gap-3 rounded-xl border border-[#dce3ed] bg-[#f5f7ff] px-4 py-3 text-sm font-semibold text-[#4378ea]"
+      role="status"
     >
-      This course could not be found.
-    </p>
-  } @else {
+      <span>{{ message }}</span>
+      <button
+        type="button"
+        aria-label="Dismiss message"
+        class="cursor-pointer rounded-full p-1 transition hover:bg-white/70"
+        (click)="statusMessage.set(null)"
+      >
+        <ng-icon name="heroXMarkMicro" class="size-4" />
+      </button>
+    </div>
+  }
+
+  @if (isNew()) {
     <section class="rounded-2xl border border-[#e7ecf4] bg-white p-5 sm:p-6">
       <div class="mb-5">
         <h2 class="text-base font-extrabold text-[#263650]">Course details</h2>
@@ -184,7 +167,7 @@
 
         <div class="mt-5 flex flex-wrap justify-end gap-2">
           <a
-            routerLink="/instructor-portal/courses"
+            [routerLink]="coursesListUrl()"
             class="rounded-full border border-gray-200 bg-white px-4 py-2.5 text-xs font-bold text-gray-600 hover:bg-gray-50"
           >
             Cancel
@@ -193,188 +176,605 @@
             type="submit"
             class="cursor-pointer rounded-full bg-[#4378ea] px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#2f60ca]"
           >
-            {{ isNew() ? 'Create course' : 'Save details' }}
+            Create course
           </button>
         </div>
       </form>
     </section>
-  }
-
-  @if (course(); as currentCourse) {
+  } @else if (courseId() && !course() && legacyGrade()) {
+    <p class="rounded-xl border border-[#dce3ed] bg-white p-4 text-sm text-[#64748b]">
+      Opening courses for {{ legacyGrade()?.label }}...
+    </p>
+  } @else if (courseId() && !course() && loadingCourse()) {
+    <p class="rounded-xl border border-[#dce3ed] bg-white p-4 text-sm text-[#64748b]">
+      Loading course...
+    </p>
+  } @else if (courseId() && !course()) {
+    <p
+      class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800"
+      role="alert"
+    >
+      This course could not be found.
+    </p>
+  } @else if (course(); as currentCourse) {
     <section class="rounded-2xl border border-[#e7ecf4] bg-white p-5 sm:p-6">
-      <div
-        class="flex flex-col gap-4 border-b border-[#edf0f5] pb-4 sm:flex-row sm:items-end sm:justify-between"
-      >
+      <div class="flex flex-col gap-5 md:flex-row md:items-center">
+        <div class="flex min-w-0 flex-1 items-center gap-4">
+          @if (currentCourse.image) {
+            <img
+              [src]="currentCourse.image"
+              [alt]="currentCourse.title"
+              class="h-24 w-36 shrink-0 rounded-xl border border-[#edf0f5] object-cover sm:h-28 sm:w-44"
+            />
+          } @else {
+            <span
+              class="flex h-24 w-36 shrink-0 items-center justify-center rounded-xl bg-[#edf3ff] text-[#4378ea] sm:h-28 sm:w-44"
+            >
+              <ng-icon name="heroFolder" size="36" />
+            </span>
+          }
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              @if (currentCourse.subject) {
+                <span
+                  class="rounded-full bg-[#f5f7ff] px-2.5 py-1 text-[10px] font-bold text-[#4378ea]"
+                >
+                  {{ currentCourse.subject }}
+                </span>
+              }
+              <span
+                class="rounded-full px-2.5 py-1 text-[10px] font-bold"
+                [class]="
+                  currentCourse.status === 'Draft'
+                    ? 'bg-amber-50 text-amber-700'
+                    : currentCourse.status === 'Archived'
+                      ? 'bg-gray-100 text-gray-600'
+                      : 'bg-emerald-50 text-emerald-700'
+                "
+              >
+                {{ currentCourse.status ?? 'Published' }}
+              </span>
+            </div>
+            <h1 class="mt-2 truncate text-xl font-extrabold tracking-tight text-[#263650] sm:text-2xl">
+              {{ currentCourse.title }}
+            </h1>
+            @if (currentCourse.description) {
+              <p class="mt-1 line-clamp-2 text-xs text-[#7b8799]">
+                {{ currentCourse.description }}
+              </p>
+            }
+          </div>
+        </div>
+
+        <div class="flex shrink-0 flex-col gap-1.5 md:items-end">
+          <span
+            class="inline-flex w-fit items-center rounded-full border border-[#dce3ed] bg-white px-3 py-1.5 text-xs font-bold text-[#34445d]"
+          >
+            {{ currentCourse.year }}
+          </span>
+          <span class="text-[11px] font-medium text-[#8a98ad]">
+            {{ currentCourse.sections.length }}
+            {{ currentCourse.sections.length === 1 ? 'folder' : 'folders' }} ·
+            {{ courseLessonCount(currentCourse) }} lessons
+          </span>
+        </div>
+      </div>
+
+      <div class="mt-5 border-t border-[#edf0f5] pt-4">
+        <button
+          type="button"
+          class="flex w-full cursor-pointer items-center justify-between gap-3 text-left text-xs font-bold text-[#4378ea]"
+          [attr.aria-expanded]="editDetailsExpanded()"
+          (click)="editDetailsExpanded.set(!editDetailsExpanded())"
+        >
+          <span class="inline-flex items-center gap-1.5">
+            <ng-icon name="heroPencilSquareMicro" class="size-4 shrink-0" />
+            Edit course details
+          </span>
+          <ng-icon
+            name="heroChevronDownMicro"
+            class="size-4 shrink-0 text-gray-500 transition-transform duration-300 ease-in-out"
+            [class.rotate-90]="!editDetailsExpanded()"
+          />
+        </button>
+
+        <div
+          class="grid transition-[grid-template-rows] duration-300 ease-in-out"
+          [class]="editDetailsExpanded() ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'"
+        >
+          <div class="overflow-hidden">
+            <form class="mt-4" [formGroup]="courseForm" novalidate (ngSubmit)="saveCourseDetails()">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label for="editor-course-title" class="mb-1.5 block text-xs font-semibold text-[#263650]"
+                >Course title</label
+              >
+              <input
+                id="editor-course-title"
+                type="text"
+                formControlName="title"
+                class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-[#263650] outline-none focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
+              />
+              @if (courseForm.controls.title.touched && courseForm.controls.title.invalid) {
+                <p class="mt-1 text-xs text-red-500">Course title is required.</p>
+              }
+            </div>
+
+            <div>
+              <label for="editor-course-subject" class="mb-1.5 block text-xs font-semibold text-[#263650]"
+                >Subject</label
+              >
+              <select
+                id="editor-course-subject"
+                formControlName="subject"
+                class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-[#263650] outline-none focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
+              >
+                <option value="" disabled>Select a subject</option>
+                @for (subject of subjects(); track subject) {
+                  <option [value]="subject">{{ subject }}</option>
+                }
+              </select>
+              @if (courseForm.controls.subject.touched && courseForm.controls.subject.invalid) {
+                <p class="mt-1 text-xs text-red-500">Subject is required.</p>
+              }
+            </div>
+
+            <div>
+              <label for="editor-course-year" class="mb-1.5 block text-xs font-semibold text-[#263650]"
+                >Academic year</label
+              >
+              <select
+                id="editor-course-year"
+                formControlName="year"
+                class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-[#263650] outline-none focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
+              >
+                @for (year of years(); track year) {
+                  <option [value]="year">{{ year }}</option>
+                }
+              </select>
+            </div>
+
+            <div>
+              <label for="editor-course-status" class="mb-1.5 block text-xs font-semibold text-[#263650]"
+                >Publication status</label
+              >
+              <select
+                id="editor-course-status"
+                formControlName="status"
+                class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-[#263650] outline-none focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
+              >
+                <option value="Published">Published</option>
+                <option value="Draft">Draft</option>
+                <option value="Archived">Archived</option>
+              </select>
+            </div>
+
+            <div class="sm:col-span-2">
+              <label for="editor-course-image" class="mb-1.5 block text-xs font-semibold text-[#263650]"
+                >Cover image URL</label
+              >
+              <div class="flex flex-col gap-3 md:flex-row md:items-start">
+                @if (courseForm.controls.image.value) {
+                  <div class="w-full overflow-hidden rounded-xl md:w-1/4">
+                    <img
+                      [src]="courseForm.controls.image.value"
+                      [alt]="courseForm.controls.title.value || 'Course cover preview'"
+                      class="aspect-video h-full w-full object-cover"
+                    />
+                  </div>
+                }
+                <div class="min-w-0 flex-1">
+                  <input
+                    id="editor-course-image"
+                    type="url"
+                    formControlName="image"
+                    class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-[#263650] outline-none focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div class="sm:col-span-2">
+              <label
+                for="editor-course-description"
+                class="mb-1.5 block text-xs font-semibold text-[#263650]"
+                >Course overview</label
+              >
+              <textarea
+                id="editor-course-description"
+                rows="3"
+                formControlName="description"
+                class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-[#263650] outline-none focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
+              ></textarea>
+              @if (
+                courseForm.controls.description.touched && courseForm.controls.description.invalid
+              ) {
+                <p class="mt-1 text-xs text-red-500">Course overview is required.</p>
+              }
+            </div>
+          </div>
+
+          <div class="mt-4 flex flex-wrap justify-end gap-2">
+            <button
+              type="submit"
+              class="cursor-pointer rounded-full bg-[#4378ea] px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#2f60ca]"
+            >
+              Save details
+            </button>
+          </div>
+        </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="rounded-2xl border border-[#e7ecf4] bg-white p-5 sm:p-6">
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 class="text-base font-extrabold text-[#263650]">Curriculum</h2>
           <p class="mt-1 text-xs text-[#8a98ad]">
-            Organize sections, lectures, and learning materials.
+            {{
+              activeSection()
+                ? 'Manage the lessons inside this folder.'
+                : 'Open a folder to view its content, or add a new folder for the next week.'
+            }}
           </p>
         </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          @if (activeSection()) {
+            <button
+              type="button"
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#dce3ed] bg-white px-3.5 py-2 text-xs font-bold text-[#52627a] transition hover:bg-[#f5f7ff] hover:text-[#4378ea]"
+              (click)="closeSection()"
+            >
+              <ng-icon name="heroArrowLeftMicro" class="size-4" />
+              All folders
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#4378ea] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#2f60ca]"
+              (click)="startAddSection()"
+            >
+              <ng-icon name="heroPlusMicro" class="size-4" />
+              New folder
+            </button>
+            <button
+              type="button"
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#dce3ed] bg-white px-4 py-2.5 text-xs font-bold text-[#4378ea] transition hover:bg-[#edf3ff]"
+              (click)="showReusableSections.set(true)"
+            >
+              <ng-icon name="heroFolderArrowDownMicro" class="size-4" />
+              Import
+            </button>
+          }
+        </div>
+      </div>
+
+      @if (!activeSection() && (showSectionForm() || editingSectionId())) {
         <form
-          class="flex flex-wrap items-end gap-2"
+          class="mt-4 flex flex-wrap items-end gap-2 rounded-xl border border-[#e7ecf4] bg-[#fbfcfe] p-3"
           novalidate
           (submit)="$event.preventDefault(); saveSection()"
         >
-          <div>
-            <label
-              for="new-section-title"
-              class="mb-1 block text-[11px] font-semibold text-[#64748b]"
-            >
-              {{ editingSectionId() ? 'Section name' : 'New section' }}
+          <div class="min-w-0 flex-1">
+            <label for="new-section-title" class="mb-1 block text-[11px] font-semibold text-[#64748b]">
+              {{ editingSectionId() ? 'Folder name' : 'New folder name' }}
             </label>
             <input
               id="new-section-title"
               type="text"
               [formControl]="sectionTitleControl"
-              [placeholder]="editingSectionId() ? 'Section title' : 'e.g. Revision unit'"
-              class="h-9 w-56 rounded-lg border border-gray-300 px-3 text-xs text-[#263650] outline-none focus:border-[#4378ea]"
+              [placeholder]="editingSectionId() ? 'Folder title' : 'e.g. Week 1'"
+              class="h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-xs text-[#263650] outline-none focus:border-[#4378ea]"
             />
           </div>
           <button
             type="submit"
             class="h-9 cursor-pointer rounded-lg bg-[#4378ea] px-3.5 text-xs font-bold text-white hover:bg-[#2f60ca]"
           >
-            {{ editingSectionId() ? 'Save section' : 'Add section' }}
+            {{ editingSectionId() ? 'Save folder' : 'Add folder' }}
           </button>
-          @if (editingSectionId()) {
-            <button
-              type="button"
-              class="h-9 cursor-pointer rounded-lg px-3 text-xs font-semibold text-gray-500 hover:bg-gray-100"
-              (click)="cancelSectionEdit()"
-            >
-              Cancel
-            </button>
-          }
+          <button
+            type="button"
+            class="h-9 cursor-pointer rounded-lg px-3 text-xs font-semibold text-gray-500 hover:bg-gray-100"
+            (click)="cancelSectionEdit()"
+          >
+            Cancel
+          </button>
         </form>
-      </div>
+      }
 
-      <div class="mt-4 flex flex-col gap-4">
-        @for (section of currentCourse.sections; track section.id) {
-          <article class="rounded-xl border border-[#e7ecf4] bg-[#f9fafc] p-4">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 class="text-sm font-bold text-[#34445d]">{{ section.title }}</h3>
+      @if (!activeSection()) {
+        @if (currentCourse.sections.length) {
+          <div class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            @for (section of currentCourse.sections; track section.id) {
+              <article
+                class="group flex flex-col rounded-2xl border border-[#e7ecf4] bg-[#fbfcfe] p-4 transition hover:border-[#b9cdf0] hover:bg-white hover:shadow-[0_16px_30px_-24px_rgba(38,54,80,0.45)]"
+              >
+                <button
+                  type="button"
+                  class="flex w-full cursor-pointer flex-col items-start gap-3 text-left"
+                  [attr.aria-label]="'Open folder ' + section.title"
+                  (click)="openSection(section.id)"
+                >
+                  <span
+                    class="flex size-12 items-center justify-center rounded-xl bg-[#edf3ff] text-[#4378ea] transition group-hover:bg-[#dfeaff]"
+                  >
+                    <ng-icon name="heroFolder" size="28" />
+                  </span>
+                  <span class="w-full min-w-0">
+                    <span class="block truncate text-sm font-bold text-[#34445d]">
+                      {{ section.title }}
+                    </span>
+                    <span class="mt-1 block text-[11px] text-[#98a4b5]">
+                      {{ sectionLessonCount(section) }}
+                      {{ sectionLessonCount(section) === 1 ? 'lesson' : 'lessons' }}
+                    </span>
+                  </span>
+                </button>
+                <div class="mt-3 flex items-center justify-end gap-1 border-t border-[#edf0f5] pt-2">
+                  <button
+                    type="button"
+                    class="cursor-pointer rounded-md px-2 py-1 text-[10px] font-semibold text-[#4378ea] hover:bg-[#edf3ff]"
+                    (click)="editSection(section.id, section.title)"
+                  >
+                    Rename
+                  </button>
+                  <button
+                    type="button"
+                    class="cursor-pointer rounded-md px-2 py-1 text-[10px] font-semibold text-red-500 hover:bg-red-50"
+                    (click)="deleteSection(section.id, section.title)"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </article>
+            }
+          </div>
+        } @else {
+          <div
+            class="mt-5 flex flex-col items-center rounded-xl border border-dashed border-[#dce3ed] bg-[#fbfcfe] px-4 py-10 text-center"
+          >
+            <span
+              class="flex size-12 items-center justify-center rounded-xl bg-[#edf3ff] text-[#4378ea]"
+            >
+              <ng-icon name="heroFolder" size="28" />
+            </span>
+            <p class="mt-3 text-sm font-bold text-[#34445d]">No folders yet</p>
+            <p class="mt-1 max-w-sm text-xs text-[#8a98ad]">
+              Create a folder for each week or unit, then add or import lessons inside.
+            </p>
+            <div class="mt-4 flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#4378ea] px-4 py-2 text-xs font-bold text-white hover:bg-[#2f60ca]"
+                (click)="startAddSection()"
+              >
+                <ng-icon name="heroPlusMicro" class="size-4" />
+                New folder
+              </button>
+              <button
+                type="button"
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#dce3ed] bg-white px-4 py-2 text-xs font-bold text-[#4378ea] hover:bg-[#edf3ff]"
+                (click)="showReusableSections.set(true)"
+              >
+                <ng-icon name="heroFolderArrowDownMicro" class="size-4" />
+                Import
+              </button>
+            </div>
+          </div>
+        }
+      } @else if (activeSection(); as folder) {
+        <div class="mt-5 flex flex-col gap-4">
+          <div
+            class="flex flex-col gap-3 rounded-xl border border-[#e7ecf4] bg-[#fbfcfe] p-4 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div class="flex min-w-0 items-center gap-3">
+              <span
+                class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-[#edf3ff] text-[#4378ea]"
+              >
+                <ng-icon name="heroFolderOpen" size="28" />
+              </span>
+              <div class="min-w-0">
+                <h3 class="truncate text-sm font-extrabold text-[#34445d]">{{ folder.title }}</h3>
                 <p class="mt-1 text-[11px] text-[#98a4b5]">
-                  {{ section.lectures.length }}
-                  {{ section.lectures.length === 1 ? 'lecture' : 'lectures' }}
+                  {{ sectionLessonCount(folder) }}
+                  {{ sectionLessonCount(folder) === 1 ? 'lesson' : 'lessons' }} ·
+                  {{ folder.lectures.length }}
+                  {{ folder.lectures.length === 1 ? 'lecture' : 'lectures' }}
                 </p>
-              </div>
-              <div class="flex items-center gap-2">
-                <button
-                  type="button"
-                  class="cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#4378ea] hover:bg-[#edf3ff]"
-                  (click)="editSection(section.id, section.title)"
-                >
-                  Rename
-                </button>
-                <button
-                  type="button"
-                  class="cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-500 hover:bg-red-50"
-                  (click)="deleteSection(section.id, section.title)"
-                >
-                  Delete
-                </button>
-                <button
-                  type="button"
-                  class="cursor-pointer rounded-lg border border-[#4378ea] bg-white px-3 py-1.5 text-xs font-bold text-[#4378ea] hover:bg-[#edf3ff]"
-                  (click)="openAddLecture(section.id)"
-                >
-                  Add lecture
-                </button>
               </div>
             </div>
 
-            @if (activeLectureSectionId() === section.id) {
-              <form
-                [formGroup]="lectureForm"
-                class="mt-4 grid grid-cols-1 gap-3 rounded-lg border border-[#e7ecf4] bg-white p-3 sm:grid-cols-2"
-                novalidate
-                (ngSubmit)="saveLecture(section.id)"
+            <div class="flex flex-wrap items-center gap-2">
+              @if (!isRemote()) {
+                <button
+                  type="button"
+                  class="cursor-pointer rounded-lg border border-[#dce3ed] bg-white px-3 py-2 text-[11px] font-bold text-[#52627a] transition hover:bg-[#f5f7ff]"
+                  (click)="openAddLecture(folder.id)"
+                >
+                  Add lecture
+                </button>
+              }
+              @if (folder.lectures.length <= 1) {
+                <button
+                  type="button"
+                  class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#4378ea] px-3 py-2 text-[11px] font-bold text-white transition hover:bg-[#2f60ca]"
+                  (click)="addLessonToFolder(folder)"
+                >
+                  <ng-icon name="heroPlusMicro" class="size-3.5" />
+                  Add lesson
+                </button>
+                <button
+                  type="button"
+                  class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#dce3ed] bg-white px-3 py-2 text-[11px] font-bold text-[#4378ea] transition hover:bg-[#edf3ff]"
+                  (click)="importLessonsToFolder(folder)"
+                >
+                  <ng-icon name="heroFolderArrowDownMicro" class="size-3.5" />
+                  Import lessons
+                </button>
+              }
+              <button
+                type="button"
+                class="cursor-pointer rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-[#4378ea] hover:bg-[#edf3ff]"
+                (click)="editSection(folder.id, folder.title)"
               >
-                <div>
-                  <label
-                    for="lecture-title"
-                    class="mb-1 block text-[11px] font-semibold text-[#64748b]"
-                    >Lecture title</label
-                  >
-                  <input
-                    id="lecture-title"
-                    type="text"
-                    formControlName="title"
-                    class="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs outline-none focus:border-[#4378ea]"
-                  />
-                </div>
-                <div>
-                  <label
-                    for="lecture-price"
-                    class="mb-1 block text-[11px] font-semibold text-[#64748b]"
-                    >Optional price</label
-                  >
-                  <input
-                    id="lecture-price"
-                    type="number"
-                    min="0"
-                    formControlName="price"
-                    class="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs outline-none focus:border-[#4378ea]"
-                  />
-                </div>
-                <div class="sm:col-span-2">
-                  <label
-                    for="lecture-description"
-                    class="mb-1 block text-[11px] font-semibold text-[#64748b]"
-                    >Description</label
-                  >
-                  <textarea
-                    id="lecture-description"
-                    rows="2"
-                    formControlName="description"
-                    class="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs outline-none focus:border-[#4378ea]"
-                  ></textarea>
-                </div>
-                <div class="flex justify-end gap-2 sm:col-span-2">
-                  <button
-                    type="button"
-                    class="cursor-pointer rounded-lg px-3 py-1.5 text-xs text-gray-500 hover:bg-gray-100"
-                    (click)="cancelLectureEdit()"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    class="cursor-pointer rounded-lg bg-[#4378ea] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#2f60ca]"
-                  >
-                    {{ editingLectureId() ? 'Save lecture' : 'Add lecture' }}
-                  </button>
-                </div>
-              </form>
-            }
+                Rename
+              </button>
+              <button
+                type="button"
+                class="cursor-pointer rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-red-500 hover:bg-red-50"
+                (click)="deleteSection(folder.id, folder.title)"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
 
-            <div class="mt-3 flex flex-col gap-3">
-              @for (lecture of section.lectures; track lecture.id) {
-                <div class="rounded-lg border border-[#e7ecf4] bg-white p-3">
-                  <div class="flex flex-wrap items-start justify-between gap-3">
-                    <div class="min-w-0">
-                      <h4 class="text-xs font-bold text-[#34445d]">{{ lecture.title }}</h4>
+          @if (editingSectionId() === folder.id) {
+            <form
+              class="flex flex-wrap items-end gap-2 rounded-xl border border-[#e7ecf4] bg-[#fbfcfe] p-3"
+              novalidate
+              (submit)="$event.preventDefault(); saveSection()"
+            >
+              <div class="min-w-0 flex-1">
+                <label
+                  for="folder-rename-title"
+                  class="mb-1 block text-[11px] font-semibold text-[#64748b]"
+                >
+                  Folder name
+                </label>
+                <input
+                  id="folder-rename-title"
+                  type="text"
+                  [formControl]="sectionTitleControl"
+                  class="h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-xs text-[#263650] outline-none focus:border-[#4378ea]"
+                />
+              </div>
+              <button
+                type="submit"
+                class="h-9 cursor-pointer rounded-lg bg-[#4378ea] px-3.5 text-xs font-bold text-white hover:bg-[#2f60ca]"
+              >
+                Save folder
+              </button>
+              <button
+                type="button"
+                class="h-9 cursor-pointer rounded-lg px-3 text-xs font-semibold text-gray-500 hover:bg-gray-100"
+                (click)="cancelSectionEdit()"
+              >
+                Cancel
+              </button>
+            </form>
+          }
+
+          @if (!isRemote() && activeLectureSectionId() === folder.id) {
+            <form
+              [formGroup]="lectureForm"
+              class="grid grid-cols-1 gap-3 rounded-xl border border-[#e7ecf4] bg-white p-3 sm:grid-cols-2"
+              novalidate
+              (ngSubmit)="saveLecture(folder.id)"
+            >
+              <div>
+                <label for="lecture-title" class="mb-1 block text-[11px] font-semibold text-[#64748b]"
+                  >Lecture title</label
+                >
+                <input
+                  id="lecture-title"
+                  type="text"
+                  formControlName="title"
+                  class="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs outline-none focus:border-[#4378ea]"
+                />
+              </div>
+              <div>
+                <label for="lecture-price" class="mb-1 block text-[11px] font-semibold text-[#64748b]"
+                  >Optional price</label
+                >
+                <input
+                  id="lecture-price"
+                  type="number"
+                  min="0"
+                  formControlName="price"
+                  class="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs outline-none focus:border-[#4378ea]"
+                />
+              </div>
+              <div class="sm:col-span-2">
+                <label
+                  for="lecture-description"
+                  class="mb-1 block text-[11px] font-semibold text-[#64748b]"
+                  >Description</label
+                >
+                <textarea
+                  id="lecture-description"
+                  rows="2"
+                  formControlName="description"
+                  class="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs outline-none focus:border-[#4378ea]"
+                ></textarea>
+              </div>
+              <div class="flex justify-end gap-2 sm:col-span-2">
+                <button
+                  type="button"
+                  class="cursor-pointer rounded-lg px-3 py-1.5 text-xs text-gray-500 hover:bg-gray-100"
+                  (click)="cancelLectureEdit()"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  class="cursor-pointer rounded-lg bg-[#4378ea] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#2f60ca]"
+                >
+                  {{ editingLectureId() ? 'Save lecture' : 'Add lecture' }}
+                </button>
+              </div>
+            </form>
+          }
+
+          @for (lecture of folder.lectures; track lecture.id) {
+            <article class="rounded-xl border border-[#e7ecf4] bg-white p-4">
+              @if (folder.lectures.length > 1 || lecture.title !== folder.title) {
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <h4 class="text-sm font-bold text-[#34445d]">{{ lecture.title }}</h4>
+                    @if (lecture.description) {
                       <p class="mt-1 text-[11px] text-[#8794a8]">{{ lecture.description }}</p>
-                      <p class="mt-1 text-[10px] text-[#a3adba]">
-                        {{ lecture.items.length }}
-                        {{ lecture.items.length === 1 ? 'learning item' : 'learning items' }} ·
-                        {{ lecture.duration }}
-                      </p>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-1">
+                    }
+                    <p class="mt-1 text-[10px] text-[#a3adba]">
+                      {{ lecture.items.length }}
+                      {{ lecture.items.length === 1 ? 'lesson' : 'lessons' }} · {{ lecture.duration }}
+                    </p>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1">
+                    @if (folder.lectures.length > 1) {
+                      <button
+                        type="button"
+                        class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#edf3ff] px-2.5 py-1.5 text-[11px] font-bold text-[#4378ea] hover:bg-[#dfeaff]"
+                        (click)="openLessonPicker(lecture.id)"
+                      >
+                        <ng-icon name="heroPlusMicro" class="size-3.5" />
+                        Add lesson
+                      </button>
+                      <button
+                        type="button"
+                        class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#dce3ed] px-2.5 py-1.5 text-[11px] font-bold text-[#4378ea] hover:bg-[#edf3ff]"
+                        (click)="openImportLessons(lecture.id)"
+                      >
+                        <ng-icon name="heroFolderArrowDownMicro" class="size-3.5" />
+                        Import
+                      </button>
+                    }
+                    @if (!isRemote()) {
                       <button
                         type="button"
                         class="cursor-pointer rounded px-2 py-1 text-[11px] font-semibold text-[#4378ea] hover:bg-[#edf3ff]"
-                        (click)="openEditLecture(section.id, lecture)"
+                        (click)="openEditLecture(folder.id, lecture)"
                       >
                         Edit
                       </button>
                       <button
                         type="button"
                         class="cursor-pointer rounded px-2 py-1 text-[11px] font-semibold text-red-500 hover:bg-red-50"
-                        (click)="deleteLecture(section.id, lecture.id, lecture.title)"
+                        (click)="deleteLecture(folder.id, lecture.id, lecture.title)"
                       >
                         Delete
                       </button>
@@ -385,188 +785,238 @@
                       >
                         Add section
                       </button>
-                      <button
-                        type="button"
-                        class="cursor-pointer rounded border border-[#dce3ed] px-2 py-1 text-[11px] font-semibold text-[#64748b] hover:bg-gray-50"
-                        (click)="openLessonPicker(lecture.id)"
-                      >
-                        Add lesson
-                      </button>
-                    </div>
+                    }
                   </div>
+                </div>
+              }
 
-                  @if (lectureSectionFormLectureId() === lecture.id) {
-                    <form
-                      class="mt-3 flex flex-wrap items-end gap-2 rounded-lg border border-[#e7ecf4] bg-[#f8faff] p-3"
-                      novalidate
-                      (submit)="$event.preventDefault(); saveLectureSection(lecture.id)"
+              @if (lectureSectionFormLectureId() === lecture.id) {
+                <form
+                  class="mt-3 flex flex-wrap items-end gap-2 rounded-lg border border-[#e7ecf4] bg-[#f8faff] p-3"
+                  novalidate
+                  (submit)="$event.preventDefault(); saveLectureSection(lecture.id)"
+                >
+                  <div class="min-w-0 flex-1">
+                    <label
+                      for="lecture-section-title"
+                      class="mb-1 block text-[11px] font-semibold text-[#64748b]"
                     >
-                      <div class="min-w-0 flex-1">
-                        <label
-                          for="lecture-section-title"
-                          class="mb-1 block text-[11px] font-semibold text-[#64748b]"
-                        >
-                          {{ editingLectureSectionId() ? 'Section name' : 'New section' }}
-                        </label>
-                        <input
-                          id="lecture-section-title"
-                          type="text"
-                          [formControl]="lectureSectionTitleControl"
-                          placeholder="e.g. Homework"
-                          class="h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-xs text-[#263650] outline-none focus:border-[#4378ea]"
-                        />
-                      </div>
-                      <button
-                        type="submit"
-                        class="h-9 cursor-pointer rounded-lg bg-[#4378ea] px-3.5 text-xs font-bold text-white hover:bg-[#2f60ca]"
-                      >
-                        {{ editingLectureSectionId() ? 'Save section' : 'Add section' }}
-                      </button>
-                      <button
-                        type="button"
-                        class="h-9 cursor-pointer rounded-lg px-3 text-xs font-semibold text-gray-500 hover:bg-gray-100"
-                        (click)="cancelLectureSectionEdit()"
-                      >
-                        Cancel
-                      </button>
-                    </form>
-                  }
-
-                  <ng-template #lessonPicker let-lectureId>
-                    <div class="mt-3 border-t border-[#edf0f5] pt-3">
-                      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                        @for (option of lessonTypes; track option.type) {
-                          <button
-                            type="button"
-                            class="group flex cursor-pointer flex-col items-start gap-4 rounded-xl border border-[#e7ecf4] bg-white p-4 text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-[#b9cdf0] hover:shadow-[0_18px_36px_-26px_rgba(38,54,80,0.55)] md:aspect-square"
-                            (click)="startLesson(lectureId, option.type)"
-                          >
-                            <span
-                              class="flex size-11 items-center justify-center rounded-xl transition-transform duration-150 group-hover:scale-105"
-                              [class]="option.iconClass"
-                            >
-                              <ng-icon [name]="option.icon" class="size-5" />
-                            </span>
-                            <span class="mt-auto">
-                              <span class="block text-sm font-bold text-[#263650]">{{
-                                option.label
-                              }}</span>
-                              <span
-                                class="mt-1 block text-[11px] font-medium leading-5 text-[#8794a8]"
-                                >{{ option.description }}</span
-                              >
-                            </span>
-                            <span
-                              class="inline-flex items-center gap-1 text-[11px] font-bold text-[#4378ea]"
-                            >
-                              Add {{ option.label.toLowerCase() }}
-                              <ng-icon name="heroArrowRightMicro" class="size-3.5" />
-                            </span>
-                          </button>
-                        }
-                      </div>
-                      <button
-                        type="button"
-                        class="mt-3 cursor-pointer text-[11px] font-semibold text-gray-500 hover:text-[#263650]"
-                        (click)="cancelLessonPicker()"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </ng-template>
-
-                  <ng-template #itemRow let-entry>
-                    <li
-                      class="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div class="min-w-0">
-                        <span class="text-xs font-semibold text-[#52627a]">{{
-                          entry.item.title
-                        }}</span>
-                        <span class="ml-2 text-[10px] text-[#98a4b5]"
-                          >{{ typeLabel(entry.item.type) }} ·
-                          {{ entry.item.status ?? 'Published' }}</span
-                        >
-                      </div>
-                      <div class="flex flex-wrap items-center justify-end gap-1">
-                        @if (hasLectureSections(lecture)) {
-                          <select
-                            class="h-7 max-w-[9rem] cursor-pointer rounded-md border border-[#dce3ed] bg-white px-1.5 text-[10px] font-semibold text-[#52627a] outline-none focus:border-[#4378ea]"
-                            [attr.aria-label]="'Section for ' + entry.item.title"
-                            (change)="
-                              moveItemToSection(
-                                lecture.id,
-                                entry.item.id,
-                                $any($event.target).value
-                              )
-                            "
-                          >
-                            <option value="" [selected]="!entry.item.sectionId">No section</option>
-                            @for (option of lecture.sections; track option.id) {
-                              <option
-                                [value]="option.id"
-                                [selected]="entry.item.sectionId === option.id"
-                              >
-                                {{ option.title }}
-                              </option>
-                            }
-                          </select>
-                        }
-                        <button
-                          type="button"
-                          class="cursor-pointer rounded px-2 py-1 text-[10px] font-semibold text-[#4378ea] hover:bg-[#edf3ff]"
-                          (click)="openEditItem(lecture.id, entry.item)"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          class="cursor-pointer rounded px-2 py-1 text-[10px] font-semibold text-[#64748b] hover:bg-gray-100"
-                          (click)="toggleItemStatus(lecture.id, entry.item.id)"
-                        >
-                          {{ entry.item.status === 'Draft' ? 'Publish' : 'Unpublish' }}
-                        </button>
-                        <button
-                          type="button"
-                          class="cursor-pointer rounded px-1.5 py-1 text-[10px] text-gray-500 hover:bg-gray-100 disabled:opacity-40"
-                          aria-label="Move item up"
-                          [disabled]="entry.first"
-                          (click)="moveItem(lecture.id, entry.item.id, 'up')"
-                        >
-                          ↑
-                        </button>
-                        <button
-                          type="button"
-                          class="cursor-pointer rounded px-1.5 py-1 text-[10px] text-gray-500 hover:bg-gray-100 disabled:opacity-40"
-                          aria-label="Move item down"
-                          [disabled]="entry.last"
-                          (click)="moveItem(lecture.id, entry.item.id, 'down')"
-                        >
-                          ↓
-                        </button>
-                        <button
-                          type="button"
-                          class="cursor-pointer rounded px-2 py-1 text-[10px] font-semibold text-red-500 hover:bg-red-50"
-                          (click)="removeItem(lecture.id, entry.item.id)"
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    </li>
-                  </ng-template>
-
-                  @if (lessonPickerLectureId() === lecture.id && !lessonPickerSectionId()) {
-                    <ng-container
-                      [ngTemplateOutlet]="lessonPicker"
-                      [ngTemplateOutletContext]="{ $implicit: lecture.id }"
+                      {{ editingLectureSectionId() ? 'Section name' : 'New section' }}
+                    </label>
+                    <input
+                      id="lecture-section-title"
+                      type="text"
+                      [formControl]="lectureSectionTitleControl"
+                      placeholder="e.g. Homework"
+                      class="h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-xs text-[#263650] outline-none focus:border-[#4378ea]"
                     />
-                  }
+                  </div>
+                  <button
+                    type="submit"
+                    class="h-9 cursor-pointer rounded-lg bg-[#4378ea] px-3.5 text-xs font-bold text-white hover:bg-[#2f60ca]"
+                  >
+                    {{ editingLectureSectionId() ? 'Save section' : 'Add section' }}
+                  </button>
+                  <button
+                    type="button"
+                    class="h-9 cursor-pointer rounded-lg px-3 text-xs font-semibold text-gray-500 hover:bg-gray-100"
+                    (click)="cancelLectureSectionEdit()"
+                  >
+                    Cancel
+                  </button>
+                </form>
+              }
 
-                  @if (lecture.items.length || hasLectureSections(lecture)) {
-                    <div class="mt-3 flex flex-col gap-2 border-t border-[#edf0f5] pt-3">
-                      @for (block of lectureItemBlocks(lecture); track block.id) {
-                        @if (block.id === null && !hasLectureSections(lecture)) {
-                          <ul class="divide-y divide-[#edf0f5]">
+              <ng-template #lessonPicker let-lectureId>
+                <div class="mt-3 border-t border-[#edf0f5] pt-3">
+                  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    @for (option of lessonTypes; track option.type) {
+                      <button
+                        type="button"
+                        class="group flex cursor-pointer flex-col items-start gap-3 rounded-xl border border-[#e7ecf4] bg-white p-4 text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-[#b9cdf0] hover:shadow-[0_18px_36px_-26px_rgba(38,54,80,0.55)]"
+                        (click)="startLesson(lectureId, option.type)"
+                      >
+                        <span
+                          class="flex size-10 items-center justify-center rounded-xl transition-transform duration-150 group-hover:scale-105"
+                          [class]="option.iconClass"
+                        >
+                          <ng-icon [name]="option.icon" class="size-5" />
+                        </span>
+                        <span>
+                          <span class="block text-sm font-bold text-[#263650]">{{
+                            option.label
+                          }}</span>
+                          <span class="mt-1 block text-[11px] font-medium leading-5 text-[#8794a8]">{{
+                            option.description
+                          }}</span>
+                        </span>
+                        <span class="mt-auto inline-flex items-center gap-1 text-[11px] font-bold text-[#4378ea]">
+                          Add {{ option.label.toLowerCase() }}
+                          <ng-icon name="heroArrowRightMicro" class="size-3.5" />
+                        </span>
+                      </button>
+                    }
+                  </div>
+                  <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      class="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-bold text-[#4378ea] hover:underline"
+                      (click)="openImportLessons(lectureId)"
+                    >
+                      <ng-icon name="heroFolderArrowDownMicro" class="size-4" />
+                      Import a lesson from another course
+                    </button>
+                    <button
+                      type="button"
+                      class="cursor-pointer text-[11px] font-semibold text-gray-500 hover:text-[#263650]"
+                      (click)="cancelLessonPicker()"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              </ng-template>
+
+              <ng-template #itemRow let-entry>
+                <li class="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+                  <div class="min-w-0">
+                    <span class="text-xs font-semibold text-[#34445d]">{{ entry.item.title }}</span>
+                    <span class="ml-2 text-[10px] text-[#98a4b5]">
+                      {{ typeLabel(entry.item.type) }} · {{ entry.item.duration }}m ·
+                      {{ entry.item.status ?? 'Published' }}
+                    </span>
+                  </div>
+                  <div class="flex flex-wrap items-center justify-end gap-1">
+                    @if (!isRemote() && hasLectureSections(lecture)) {
+                      <select
+                        class="h-7 max-w-[9rem] cursor-pointer rounded-md border border-[#dce3ed] bg-white px-1.5 text-[10px] font-semibold text-[#52627a] outline-none focus:border-[#4378ea]"
+                        [attr.aria-label]="'Section for ' + entry.item.title"
+                        (change)="
+                          moveItemToSection(
+                            lecture.id,
+                            entry.item.id,
+                            $any($event.target).value
+                          )
+                        "
+                      >
+                        <option value="" [selected]="!entry.item.sectionId">No section</option>
+                        @for (option of lecture.sections; track option.id) {
+                          <option [value]="option.id" [selected]="entry.item.sectionId === option.id">
+                            {{ option.title }}
+                          </option>
+                        }
+                      </select>
+                    }
+                    <button
+                      type="button"
+                      class="cursor-pointer rounded px-2 py-1 text-[10px] font-semibold text-[#4378ea] hover:bg-[#edf3ff]"
+                      (click)="openEditItem(lecture.id, entry.item)"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      class="cursor-pointer rounded px-2 py-1 text-[10px] font-semibold text-[#64748b] hover:bg-gray-100"
+                      (click)="toggleItemStatus(lecture.id, entry.item.id)"
+                    >
+                      {{ entry.item.status === 'Draft' ? 'Publish' : 'Unpublish' }}
+                    </button>
+                    <button
+                      type="button"
+                      class="cursor-pointer rounded px-1.5 py-1 text-[10px] text-gray-500 hover:bg-gray-100 disabled:opacity-40"
+                      aria-label="Move item up"
+                      [disabled]="entry.first"
+                      (click)="moveItem(lecture.id, entry.item.id, 'up')"
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      class="cursor-pointer rounded px-1.5 py-1 text-[10px] text-gray-500 hover:bg-gray-100 disabled:opacity-40"
+                      aria-label="Move item down"
+                      [disabled]="entry.last"
+                      (click)="moveItem(lecture.id, entry.item.id, 'down')"
+                    >
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      class="cursor-pointer rounded px-2 py-1 text-[10px] font-semibold text-red-500 hover:bg-red-50"
+                      (click)="removeItem(lecture.id, entry.item.id)"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </li>
+              </ng-template>
+
+              @if (isLessonPickerOpen(lecture.id)) {
+                <ng-container
+                  [ngTemplateOutlet]="lessonPicker"
+                  [ngTemplateOutletContext]="{ $implicit: lecture.id }"
+                />
+              }
+
+              @if (lecture.items.length || hasLectureSections(lecture)) {
+                <div class="mt-3 flex flex-col gap-2 border-t border-[#edf0f5] pt-3">
+                  @for (block of lectureItemBlocks(lecture); track block.id) {
+                    @if (block.id === null && !hasLectureSections(lecture)) {
+                      <ul class="divide-y divide-[#edf0f5]">
+                        @for (entry of block.items; track entry.item.id) {
+                          <ng-container
+                            [ngTemplateOutlet]="itemRow"
+                            [ngTemplateOutletContext]="{ $implicit: entry }"
+                          />
+                        }
+                      </ul>
+                    } @else {
+                      <div
+                        class="rounded-lg border border-[#e7ecf4] px-3 py-2"
+                        [class]="block.id === null ? 'border-dashed bg-[#fbfcfe]' : ''"
+                      >
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <div class="flex items-center gap-2">
+                            <p class="text-[11px] font-bold text-[#34445d]">{{ block.title }}</p>
+                            <span class="text-[10px] font-medium text-[#a3adba]">{{
+                              block.items.length
+                            }}</span>
+                          </div>
+                          @if (block.section; as section) {
+                            <div class="flex items-center gap-1">
+                              <button
+                                type="button"
+                                class="cursor-pointer rounded px-2 py-1 text-[10px] font-semibold text-[#4378ea] hover:bg-[#edf3ff]"
+                                (click)="openLessonPicker(lecture.id, section.id)"
+                              >
+                                Add lesson
+                              </button>
+                              <button
+                                type="button"
+                                class="cursor-pointer rounded px-2 py-1 text-[10px] font-semibold text-[#64748b] hover:bg-gray-100"
+                                (click)="openEditLectureSection(lecture.id, section)"
+                              >
+                                Rename
+                              </button>
+                              <button
+                                type="button"
+                                class="cursor-pointer rounded px-2 py-1 text-[10px] font-semibold text-red-500 hover:bg-red-50"
+                                (click)="deleteLectureSection(lecture.id, section)"
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          }
+                        </div>
+
+                        @if (isLessonPickerOpen(lecture.id, block.id)) {
+                          <ng-container
+                            [ngTemplateOutlet]="lessonPicker"
+                            [ngTemplateOutletContext]="{ $implicit: lecture.id }"
+                          />
+                        }
+
+                        @if (block.items.length) {
+                          <ul class="mt-1 divide-y divide-[#edf0f5]">
                             @for (entry of block.items; track entry.item.id) {
                               <ng-container
                                 [ngTemplateOutlet]="itemRow"
@@ -575,97 +1025,279 @@
                             }
                           </ul>
                         } @else {
-                          <div
-                            class="rounded-lg border border-[#e7ecf4] px-3 py-2"
-                            [class]="block.id === null ? 'border-dashed bg-[#fbfcfe]' : ''"
-                          >
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                              <div class="flex items-center gap-2">
-                                <p class="text-[11px] font-bold text-[#34445d]">
-                                  {{ block.title }}
-                                </p>
-                                <span class="text-[10px] font-medium text-[#a3adba]">{{
-                                  block.items.length
-                                }}</span>
-                              </div>
-                              @if (block.section; as section) {
-                                <div class="flex items-center gap-1">
-                                  <button
-                                    type="button"
-                                    class="cursor-pointer rounded px-2 py-1 text-[10px] font-semibold text-[#4378ea] hover:bg-[#edf3ff]"
-                                    (click)="openLessonPicker(lecture.id, section.id)"
-                                  >
-                                    Add lesson
-                                  </button>
-                                  <button
-                                    type="button"
-                                    class="cursor-pointer rounded px-2 py-1 text-[10px] font-semibold text-[#64748b] hover:bg-gray-100"
-                                    (click)="openEditLectureSection(lecture.id, section)"
-                                  >
-                                    Rename
-                                  </button>
-                                  <button
-                                    type="button"
-                                    class="cursor-pointer rounded px-2 py-1 text-[10px] font-semibold text-red-500 hover:bg-red-50"
-                                    (click)="deleteLectureSection(lecture.id, section)"
-                                  >
-                                    Delete
-                                  </button>
-                                </div>
-                              }
-                            </div>
-
-                            @if (
-                              lessonPickerLectureId() === lecture.id &&
-                              lessonPickerSectionId() === block.id
-                            ) {
-                              <ng-container
-                                [ngTemplateOutlet]="lessonPicker"
-                                [ngTemplateOutletContext]="{ $implicit: lecture.id }"
-                              />
-                            }
-
-                            @if (block.items.length) {
-                              <ul class="mt-1 divide-y divide-[#edf0f5]">
-                                @for (entry of block.items; track entry.item.id) {
-                                  <ng-container
-                                    [ngTemplateOutlet]="itemRow"
-                                    [ngTemplateOutletContext]="{ $implicit: entry }"
-                                  />
-                                }
-                              </ul>
-                            } @else {
-                              <p class="py-1.5 text-[11px] text-[#a3adba]">
-                                Empty. Add a lesson or move one here.
-                              </p>
-                            }
-                          </div>
+                          <p class="py-1.5 text-[11px] text-[#a3adba]">
+                            Empty. Add a lesson or move one here.
+                          </p>
                         }
-                      }
-                    </div>
-                  } @else {
-                    <p class="mt-3 border-t border-[#edf0f5] pt-3 text-[11px] text-[#98a4b5]">
-                      No lessons added yet. Add a quiz, video, article or homework.
-                    </p>
+                      </div>
+                    }
                   }
                 </div>
-              } @empty {
-                <p
-                  class="rounded-lg border border-dashed border-gray-200 p-4 text-center text-xs text-gray-400"
+              } @else {
+                <div
+                  class="mt-3 flex flex-col items-center rounded-lg border border-dashed border-[#dce3ed] bg-[#fbfcfe] px-3 py-6 text-center"
                 >
-                  No lectures in this section yet.
+                  <p class="text-xs font-semibold text-[#64748b]">No lessons in this lecture yet.</p>
+                  <p class="mt-1 text-[11px] text-[#98a4b5]">
+                    Add a lesson or import one from another course.
+                  </p>
+                  <div class="mt-3 flex flex-wrap justify-center gap-2">
+                    <button
+                      type="button"
+                      class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#4378ea] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#2f60ca]"
+                      (click)="openLessonPicker(lecture.id)"
+                    >
+                      <ng-icon name="heroPlusMicro" class="size-3.5" />
+                      Add lesson
+                    </button>
+                    <button
+                      type="button"
+                      class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#dce3ed] bg-white px-3 py-1.5 text-[11px] font-bold text-[#4378ea] hover:bg-[#edf3ff]"
+                      (click)="openImportLessons(lecture.id)"
+                    >
+                      <ng-icon name="heroFolderArrowDownMicro" class="size-3.5" />
+                      Import lessons
+                    </button>
+                  </div>
+                </div>
+              }
+            </article>
+          } @empty {
+            <div
+              class="flex flex-col items-center rounded-xl border border-dashed border-[#dce3ed] bg-[#fbfcfe] px-4 py-10 text-center"
+            >
+              <span
+                class="flex size-12 items-center justify-center rounded-xl bg-[#edf3ff] text-[#4378ea]"
+              >
+                <ng-icon name="heroFolder" size="28" />
+              </span>
+              <p class="mt-3 text-sm font-bold text-[#34445d]">This folder is empty</p>
+              <p class="mt-1 max-w-sm text-xs text-[#8a98ad]">
+                Add a lesson from scratch or import lessons from your other courses.
+              </p>
+              <div class="mt-4 flex flex-wrap justify-center gap-2">
+                <button
+                  type="button"
+                  class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#4378ea] px-4 py-2 text-xs font-bold text-white hover:bg-[#2f60ca]"
+                  (click)="addLessonToFolder(folder)"
+                >
+                  <ng-icon name="heroPlusMicro" class="size-4" />
+                  Add lesson
+                </button>
+                <button
+                  type="button"
+                  class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#dce3ed] bg-white px-4 py-2 text-xs font-bold text-[#4378ea] hover:bg-[#edf3ff]"
+                  (click)="importLessonsToFolder(folder)"
+                >
+                  <ng-icon name="heroFolderArrowDownMicro" class="size-4" />
+                  Import lessons
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  }
+
+  @if (showReusableSections()) {
+    <div
+      class="fixed inset-0 z-[100] flex items-center justify-center bg-[#17243a]/45 p-4 backdrop-blur-[2px]"
+      (click)="showReusableSections.set(false)"
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="reuse-sections-title"
+        class="flex max-h-[min(85vh,760px)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#e7ecf4] bg-white shadow-2xl"
+        (click)="$event.stopPropagation()"
+      >
+        <header class="flex items-start justify-between gap-4 border-b border-[#edf0f5] px-5 py-4 sm:px-6">
+          <div>
+            <h2 id="reuse-sections-title" class="text-base font-extrabold text-[#263650]">
+              Import a folder
+            </h2>
+            <p class="mt-1 text-xs text-[#8794a8]">
+              Choose a folder from another course. Its lessons are copied here; the original stays
+              unchanged.
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label="Close import dialog"
+            class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-lg text-[#8794a8] transition hover:bg-[#f3f6fb] hover:text-[#263650]"
+            (click)="showReusableSections.set(false)"
+          >
+            <ng-icon name="heroXMarkMicro" class="size-4" />
+          </button>
+        </header>
+        <div class="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
+          @for (source of reusableCourses(); track source.id) {
+            <section>
+              <div class="mb-2 flex items-center justify-between gap-3">
+                <h3 class="truncate text-sm font-bold text-[#34445d]">{{ source.title }}</h3>
+                <span class="shrink-0 text-[10px] font-medium text-[#98a4b5]">
+                  {{ source.year }} · {{ courseFolderCount(source) }} folders
+                </span>
+              </div>
+              <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                @for (section of source.sections; track section.id) {
+                  <article
+                    class="flex min-w-0 items-center gap-3 rounded-xl border border-[#e7ecf4] bg-[#fbfcfe] p-3 transition hover:border-[#c8d7f2]"
+                  >
+                    <span
+                      class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[#edf3ff] text-[#4378ea]"
+                    >
+                      <ng-icon name="heroFolder" size="21" />
+                    </span>
+                    <div class="min-w-0 flex-1">
+                      <p class="truncate text-xs font-bold text-[#34445d]">{{ section.title }}</p>
+                      <p class="mt-1 text-[10px] text-[#8a98ad]">
+                        {{ sectionLessonCount(section) }} lessons
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      class="shrink-0 cursor-pointer rounded-lg bg-[#edf3ff] px-3 py-2 text-[10px] font-bold text-[#4378ea] transition hover:bg-[#dfeaff] disabled:cursor-not-allowed disabled:opacity-50"
+                      [disabled]="reusingContent()"
+                      (click)="reuseSection(source.id, section.id)"
+                    >
+                      {{ reusingContent() ? 'Importing…' : 'Import' }}
+                    </button>
+                  </article>
+                } @empty {
+                  <p
+                    class="col-span-full rounded-lg border border-dashed border-[#dce3ed] px-3 py-4 text-center text-xs text-[#98a4b5]"
+                  >
+                    This course has no folders yet.
+                  </p>
+                }
+              </div>
+            </section>
+          } @empty {
+            <div class="flex flex-col items-center justify-center py-12 text-center">
+              <span
+                class="flex size-12 items-center justify-center rounded-xl bg-[#edf3ff] text-[#4378ea]"
+              >
+                <ng-icon name="heroFolder" size="25" />
+              </span>
+              <p class="mt-3 text-sm font-bold text-[#34445d]">No other courses available</p>
+              <p class="mt-1 max-w-sm text-xs text-[#8a98ad]">
+                Create another course with folders to import content from it here.
+              </p>
+            </div>
+          }
+        </div>
+        <footer class="flex justify-end border-t border-[#edf0f5] px-5 py-3 sm:px-6">
+          <button
+            type="button"
+            class="cursor-pointer rounded-lg px-4 py-2 text-xs font-bold text-[#64748b] transition hover:bg-[#f3f6fb]"
+            (click)="showReusableSections.set(false)"
+          >
+            Close
+          </button>
+        </footer>
+      </section>
+    </div>
+  }
+
+  @if (showImportLessons()) {
+    <div
+      class="fixed inset-0 z-[100] flex items-center justify-center bg-[#17243a]/45 p-4 backdrop-blur-[2px]"
+      (click)="closeImportLessons()"
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="import-lessons-title"
+        class="flex max-h-[min(85vh,760px)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#e7ecf4] bg-white shadow-2xl"
+        (click)="$event.stopPropagation()"
+      >
+        <header class="flex items-start justify-between gap-4 border-b border-[#edf0f5] px-5 py-4 sm:px-6">
+          <div>
+            <h2 id="import-lessons-title" class="text-base font-extrabold text-[#263650]">
+              Import lessons
+            </h2>
+            <p class="mt-1 text-xs text-[#8794a8]">
+              Add a copy of lessons from your other courses into
+              <span class="font-semibold text-[#52627a]">{{ importTargetFolderTitle() || 'this folder' }}</span>.
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label="Close import dialog"
+            class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-lg text-[#8794a8] transition hover:bg-[#f3f6fb] hover:text-[#263650]"
+            (click)="closeImportLessons()"
+          >
+            <ng-icon name="heroXMarkMicro" class="size-4" />
+          </button>
+        </header>
+        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 sm:p-6">
+          @for (source of reusableCourses(); track source.id) {
+            <section class="rounded-xl border border-[#e7ecf4] bg-[#fbfcfe] p-3">
+              <div class="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
+                <h3 class="truncate text-sm font-bold text-[#34445d]">{{ source.title }}</h3>
+                <span class="shrink-0 text-[10px] font-medium text-[#98a4b5]">
+                  {{ source.year }} · {{ courseLessonCount(source) }} lessons
+                </span>
+              </div>
+              @if (courseLessonCount(source)) {
+                <div class="divide-y divide-[#edf0f5] overflow-hidden rounded-lg border border-[#edf0f5] bg-white">
+                  @for (section of source.sections; track section.id) {
+                    @for (lecture of section.lectures; track lecture.id) {
+                      @for (item of lecture.items; track item.id) {
+                        <div class="flex items-center justify-between gap-3 px-3 py-2.5">
+                          <div class="min-w-0">
+                            <p class="truncate text-xs font-bold text-[#34445d]">{{ item.title }}</p>
+                            <p class="mt-1 truncate text-[10px] text-[#8a98ad]">
+                              {{ section.title }} · {{ typeLabel(item.type) }} · {{ item.duration }}m
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            class="shrink-0 cursor-pointer rounded-md bg-[#edf3ff] px-3 py-1.5 text-[10px] font-bold text-[#4378ea] transition hover:bg-[#dfeaff] disabled:cursor-not-allowed disabled:opacity-50"
+                            [disabled]="reusingContent()"
+                            (click)="reuseLesson(source.id, item.id, item.title)"
+                          >
+                            {{ reusingContent() ? 'Importing…' : 'Import' }}
+                          </button>
+                        </div>
+                      }
+                    }
+                  }
+                </div>
+              } @else {
+                <p
+                  class="rounded-lg border border-dashed border-[#dce3ed] bg-white px-3 py-4 text-center text-xs text-[#98a4b5]"
+                >
+                  This course has no lessons yet.
                 </p>
               }
+            </section>
+          } @empty {
+            <div class="flex flex-col items-center justify-center py-12 text-center">
+              <span
+                class="flex size-12 items-center justify-center rounded-xl bg-[#edf3ff] text-[#4378ea]"
+              >
+                <ng-icon name="heroFolder" size="25" />
+              </span>
+              <p class="mt-3 text-sm font-bold text-[#34445d]">No other courses available</p>
+              <p class="mt-1 max-w-sm text-xs text-[#8a98ad]">
+                Create another course with lessons to import them here.
+              </p>
             </div>
-          </article>
-        } @empty {
-          <p
-            class="rounded-xl border border-dashed border-gray-200 p-6 text-center text-sm text-gray-500"
+          }
+        </div>
+        <footer class="flex justify-end border-t border-[#edf0f5] px-5 py-3 sm:px-6">
+          <button
+            type="button"
+            class="cursor-pointer rounded-lg px-4 py-2 text-xs font-bold text-[#64748b] transition hover:bg-[#f3f6fb]"
+            (click)="closeImportLessons()"
           >
-            No curriculum sections yet. Add a section to get started.
-          </p>
-        }
-      </div>
-    </section>
+            Close
+          </button>
+        </footer>
+      </section>
+    </div>
   }
 </div>

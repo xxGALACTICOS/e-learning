@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthLayout } from '../../components/auth-layout/auth-layout';
 import { AuthService } from '../../services/auth.service';
 
@@ -15,6 +15,7 @@ const PHONE_PATTERN = /^01[0125]\d{8}$/;
 export class Login {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   readonly form = new FormGroup({
     phone: new FormControl('', {
       nonNullable: true,
@@ -62,7 +63,12 @@ export class Login {
     this.busy.set(true);
     try {
       await this.auth.login(phone, password);
-      await this.router.navigateByUrl('/');
+      const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+      const target =
+        returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//')
+          ? returnUrl
+          : this.auth.homeFor(this.auth.role());
+      await this.router.navigateByUrl(target);
     } catch {
       this.error.set('Phone number or password is incorrect.');
     } finally {

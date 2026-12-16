@@ -28,7 +28,13 @@
       <h2 id="access-code-title" class="mt-4 text-lg font-bold text-[#263650]">
         Enter Access Code
       </h2>
-      <p class="mt-1.5 text-sm text-gray-500">Use the code you received to access this lecture.</p>
+      <p class="mt-1.5 text-sm text-gray-500">
+        @if (courseTitle) {
+          Use the code you received to unlock {{ courseTitle }}.
+        } @else {
+          Use the code you received to unlock this course.
+        }
+      </p>
     </div>
 
     <form class="mt-6" novalidate (submit)="$event.preventDefault(); submit()">
@@ -74,14 +80,14 @@
       <div class="mt-6 flex gap-3">
         <button
           type="button"
-          class="h-11 flex-1 rounded-full border border-gray-200 text-sm font-bold text-gray-600 transition-colors hover:bg-gray-50"
+          class="h-11 flex-1 cursor-pointer rounded-full border border-gray-200 text-sm font-bold text-gray-600 transition-colors hover:bg-gray-50"
           (click)="close()"
         >
           Cancel
         </button>
         <button
           type="submit"
-          class="h-11 flex-1 rounded-full bg-[#4378ea] text-sm font-bold text-white transition-opacity hover:opacity-90"
+          class="h-11 flex-1 cursor-pointer rounded-full bg-[#4378ea] text-sm font-bold text-white transition-opacity hover:opacity-90"
         >
           Check Code
         </button>

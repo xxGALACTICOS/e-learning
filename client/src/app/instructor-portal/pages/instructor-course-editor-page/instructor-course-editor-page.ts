@@ -1,18 +1,28 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
+  heroArrowLeftMicro,
   heroArrowRightMicro,
+  heroChevronDownMicro,
   heroClipboardDocumentCheckMicro,
   heroDocumentTextMicro,
+  heroFolderArrowDownMicro,
   heroInboxArrowDownMicro,
+  heroPencilSquareMicro,
+  heroPlusMicro,
   heroVideoCameraMicro,
+  heroXMarkMicro,
 } from '@ng-icons/heroicons/micro';
 import { map } from 'rxjs';
+import { heroFolder, heroFolderOpen } from '@ng-icons/heroicons/outline';
+import { Section } from '../../../courses/models/course-section.model';
 import { Course, CourseStatus } from '../../../courses/models/course.model';
+import { CourseApiService } from '../../../courses/services/course-api.service';
+import { SUBJECT_OPTIONS } from '../../../courses/services/course-api.adapter';
 import { CourseService, CreateCourseInput } from '../../../courses/services/course.service';
 import { ACADEMIC_YEARS, COURSE_COVER_PRESETS } from '../../../data/mock-data';
 import { Lecture, LectureSection } from '../../../lectures/models/lecture.model';
@@ -39,21 +49,36 @@ type LectureBlock = {
   imports: [CommonModule, ReactiveFormsModule, RouterLink, NgIcon, PortalBreadcrumbs],
   viewProviders: [
     provideIcons({
+      heroArrowLeftMicro,
       heroArrowRightMicro,
+      heroChevronDownMicro,
       heroClipboardDocumentCheckMicro,
       heroDocumentTextMicro,
+      heroFolderArrowDownMicro,
       heroInboxArrowDownMicro,
+      heroPencilSquareMicro,
+      heroPlusMicro,
       heroVideoCameraMicro,
+      heroXMarkMicro,
+      heroFolder,
+      heroFolderOpen,
     }),
   ],
   templateUrl: './instructor-course-editor-page.html',
 })
-export class InstructorCourseEditorPage {
+export class InstructorCourseEditorPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly courseService = inject(CourseService);
   private readonly portalService = inject(InstructorPortalService);
+  private readonly api = inject(CourseApiService);
   private initializedCourseId: string | null | undefined;
+
+  readonly loadingCourse = signal(false);
+
+  readonly isRemote = computed(() => this.course()?.source === 'api');
+  readonly isAdminStudio = computed(() => this.router.url.startsWith('/admin/'));
+  readonly coursesListUrl = computed(() => this.isAdminStudio() ? '/admin/courses' : '/instructor-portal/courses');
 
   readonly courseId = toSignal(this.route.paramMap.pipe(map((params) => params.get('courseId'))), {
     initialValue: this.route.snapshot.paramMap.get('courseId'),
@@ -64,7 +89,7 @@ export class InstructorCourseEditorPage {
   });
   readonly isNew = computed(() => this.courseId() === null);
   readonly breadcrumbs = computed<PortalBreadcrumb[]>(() => {
-    const items: PortalBreadcrumb[] = [{ label: 'Courses', link: '/instructor-portal/courses' }];
+    const items: PortalBreadcrumb[] = [{ label: 'Courses', link: this.coursesListUrl() }];
     if (this.isNew()) {
       items.push({ label: 'New course' });
     } else {
@@ -81,12 +106,13 @@ export class InstructorCourseEditorPage {
   ]);
   readonly subjects = computed(() =>
     [
-      ...new Set(
-        this.courseService
+      ...new Set([
+        ...SUBJECT_OPTIONS,
+        ...this.courseService
           .courses()
           .map((course) => course.subject.trim())
           .filter(Boolean),
-      ),
+      ]),
     ].sort(),
   );
   readonly statusMessage = signal<string | null>(null);
@@ -112,10 +138,36 @@ export class InstructorCourseEditorPage {
     validators: [Validators.required],
   });
   readonly editingSectionId = signal<string | null>(null);
+  readonly showSectionForm = signal(false);
+  readonly editDetailsExpanded = signal(false);
+  readonly activeSectionId = signal<string | null>(null);
+  readonly activeSection = computed(() => {
+    const id = this.activeSectionId();
+    return id ? (this.course()?.sections.find((section) => section.id === id) ?? null) : null;
+  });
   readonly activeLectureSectionId = signal<string | null>(null);
   readonly editingLectureId = signal<string | null>(null);
   readonly lessonPickerLectureId = signal<string | null>(null);
   readonly lessonPickerSectionId = signal<string | null>(null);
+  readonly importTargetLectureId = signal<string | null>(null);
+  readonly showImportLessons = signal(false);
+  readonly importTargetLecture = computed(() => {
+    const id = this.importTargetLectureId();
+    return id ? (this.findLecture(id) ?? null) : null;
+  });
+  readonly importTargetFolderTitle = computed(() => {
+    const lectureId = this.importTargetLectureId();
+    if (!lectureId) return '';
+    for (const section of this.course()?.sections ?? []) {
+      if (section.lectures.some((lecture) => lecture.id === lectureId)) return section.title;
+    }
+    return '';
+  });
+  readonly showReusableSections = signal(false);
+  readonly reusingContent = signal(false);
+  readonly reusableCourses = computed(() =>
+    this.courseService.courses().filter((entry) => entry.id !== this.courseId()),
+  );
 
   readonly lectureSectionTitleControl = new FormControl('', {
     nonNullable: true,
@@ -170,10 +222,11 @@ export class InstructorCourseEditorPage {
   constructor() {
     effect(() => {
       const id = this.courseId();
+      const course = this.course();
+      if (id && !course) return;
       if (this.initializedCourseId === id) return;
       this.initializedCourseId = id;
 
-      const course = this.course();
       if (course) {
         this.courseForm.reset({
           title: course.title,
@@ -201,7 +254,7 @@ export class InstructorCourseEditorPage {
     effect(() => {
       const grade = this.legacyGrade();
       if (grade) {
-        void this.router.navigate(['/instructor-portal', 'courses', 'grade', grade.id], {
+        void this.router.navigate(this.isAdminStudio() ? ['/admin', 'courses'] : ['/instructor-portal', 'courses', 'grade', grade.id], {
           replaceUrl: true,
         });
       }
@@ -211,7 +264,33 @@ export class InstructorCourseEditorPage {
     if (notice) this.statusMessage.set(notice);
   }
 
-  saveCourseDetails(): void {
+  ngOnInit(): void {
+    const requestedAction = this.route.snapshot.queryParamMap.get('action');
+    if (requestedAction === 'import-sections') this.showReusableSections.set(true);
+    this.openRequestedSection();
+    if (this.isAdminStudio()) {
+      void this.portalService.loadInstructorCourses();
+    }
+    const id = this.courseId();
+    if (!id || this.course()) return;
+    this.loadingCourse.set(true);
+    void this.portalService.loadCourse(id).then((course) => {
+      this.loadingCourse.set(false);
+      if (!course) this.statusMessage.set('This course could not be loaded from the server.');
+      else this.openRequestedSection();
+    });
+  }
+
+  private openRequestedSection(): void {
+    const requested =
+      this.route.snapshot.queryParamMap.get('folder') ??
+      this.route.snapshot.queryParamMap.get('section');
+    if (!requested) return;
+    const exists = this.course()?.sections.some((section) => section.id === requested);
+    if (exists) this.activeSectionId.set(requested);
+  }
+
+  async saveCourseDetails(): Promise<void> {
     const requiredControls = [
       this.courseForm.controls.title,
       this.courseForm.controls.subject,
@@ -228,19 +307,34 @@ export class InstructorCourseEditorPage {
 
     const input: CreateCourseInput = this.courseForm.getRawValue();
     const id = this.courseId();
-    if (id) {
+    if (id && !this.isRemote()) {
       if (!this.course()) return;
       this.courseService.updateCourse(id, input);
       this.portalService.syncCourseTitle(id, input.title);
       this.notify('Course details saved.');
       return;
     }
-
-    const created = this.courseService.createCourse(input);
-    void this.router.navigate(['/instructor-portal', 'courses', created.id]);
+    try {
+      const saved = await this.portalService.saveCourse(id, input);
+      if (id) {
+        this.portalService.syncCourseTitle(id, input.title);
+        this.notify('Course details saved.');
+        return;
+      }
+      await this.router.navigate(this.isAdminStudio() ? ['/admin', 'courses', saved.id, 'studio'] : ['/instructor-portal', 'courses', saved.id]);
+    } catch {
+      this.notify('Could not save the course. Please check the details and try again.');
+    }
   }
 
-  saveSection(): void {
+  private async refreshCurrentCourse(): Promise<void> {
+    const course = this.course();
+    if (!course) return;
+    const refreshed = await this.portalService.loadCourse(course.id);
+    if (!refreshed) this.notify('Could not refresh the course from the server.');
+  }
+
+  async saveSection(): Promise<void> {
     const course = this.course();
     const title = this.sectionTitleControl.value.trim();
     if (!course || !title) {
@@ -250,34 +344,307 @@ export class InstructorCourseEditorPage {
     }
 
     const editingId = this.editingSectionId();
+    if (this.isRemote()) {
+      if (editingId) {
+        const section = course.sections.find((entry) => entry.id === editingId);
+        const items = section?.lectures.flatMap((lecture) => lecture.items) ?? [];
+        if (!items.length) {
+          this.courseService.updateSection(course.id, editingId, title);
+        } else {
+          try {
+            await Promise.all(
+              items.map((item) =>
+                this.api.updateLesson(course.id, item.id, { sectionName: title }),
+              ),
+            );
+            await this.refreshCurrentCourse();
+          } catch {
+            this.notify('Could not rename the section.');
+            return;
+          }
+        }
+        if (editingId && this.activeSectionId() === editingId) {
+          this.activeSectionId.set(`sec:${title}`);
+        }
+        this.notify(`Updated folder "${title}".`);
+      } else {
+        // Empty folders live in the store until their first lesson is persisted.
+        const section = this.courseService.addSection(course.id, title);
+        if (!section) return;
+        this.notify(`Added folder "${section.title}".`);
+      }
+      this.cancelSectionEdit();
+      return;
+    }
+
     if (editingId) {
       if (!this.courseService.updateSection(course.id, editingId, title)) return;
-      this.notify(`Updated section "${title}".`);
+      this.notify(`Updated folder "${title}".`);
     } else {
       const section = this.courseService.addSection(course.id, title);
       if (!section) return;
-      this.notify(`Added section "${section.title}".`);
+      this.notify(`Added folder "${section.title}".`);
     }
+    this.cancelSectionEdit();
+  }
+
+  async reuseSection(sourceCourseId: string, sourceSectionId: string): Promise<void> {
+    const target = this.course();
+    const source = this.courseService.getCourseById(sourceCourseId);
+    const section = source?.sections.find((entry) => entry.id === sourceSectionId);
+    if (!target || !source || !section || this.reusingContent()) return;
+    if (target.sections.some((entry) => entry.title.toLowerCase() === section.title.toLowerCase())) {
+      this.notify(`A folder named "${section.title}" already exists in this course.`);
+      return;
+    }
+    this.reusingContent.set(true);
+    try {
+      if (!target.source || target.source !== 'api') {
+        this.copySectionLocally(target.id, section);
+        this.notify(`Imported "${section.title}" from ${source.title}.`);
+        this.showReusableSections.set(false);
+        return;
+      }
+
+      if (!section.lectures.some((lecture) => lecture.items.length)) {
+        this.courseService.addSection(target.id, section.title);
+      } else {
+        let position =
+          target.sections.reduce(
+            (sum, entry) => sum + entry.lectures.reduce((n, lecture) => n + lecture.items.length, 0),
+            0,
+          ) + 1;
+        const items = section.lectures.flatMap((lecture) => lecture.items);
+        for (const item of items) {
+          await this.api.reuseLesson(target.id, {
+            sourceCourseId,
+            sourceLessonId: item.id,
+            sectionName: section.title,
+            position: position++,
+          });
+        }
+        await this.refreshCurrentCourse();
+      }
+      this.notify(`Imported "${section.title}" from ${source.title}.`);
+      this.showReusableSections.set(false);
+    } catch {
+      this.notify('The folder could not be imported. No source content was changed.');
+      await this.refreshCurrentCourse();
+    } finally {
+      this.reusingContent.set(false);
+    }
+  }
+
+  private copySectionLocally(targetCourseId: string, section: Section): void {
+    const newSection = this.courseService.addSection(targetCourseId, section.title);
+    if (!newSection) return;
+    for (const lecture of section.lectures) {
+      const newLecture = this.courseService.addLecture(targetCourseId, newSection.id, {
+        title: lecture.title,
+        description: lecture.description,
+        price: lecture.price,
+      });
+      if (!newLecture) continue;
+      for (const item of lecture.items) {
+        this.courseService.addLessonItem(targetCourseId, newLecture.id, {
+          type: item.type,
+          title: item.title,
+          duration: item.duration,
+          videoId: item.videoId,
+          videoUrl: item.videoUrl,
+          fileUrl: item.fileUrl,
+          description: item.description,
+          fileName: item.fileName,
+          fileSize: item.fileSize,
+          articleContent: item.articleContent,
+          instructions: item.instructions,
+          dueDate: item.dueDate,
+          maxScore: item.maxScore,
+          questionCount: item.questionCount,
+          passScore: item.passScore,
+          status: item.status,
+          quiz: item.quiz,
+        });
+      }
+    }
+  }
+
+  async reuseLesson(sourceCourseId: string, sourceLessonId: string, sourceTitle: string): Promise<void> {
+    const target = this.course();
+    const lectureId = this.importTargetLectureId() ?? this.lessonPickerLectureId();
+    if (!target || !lectureId || this.reusingContent()) return;
+    const lecture = this.findLecture(lectureId);
+    if (!lecture) return;
+    const nestedSectionId = this.lessonPickerSectionId();
+    const sectionName = nestedSectionId
+      ? (lecture.sections?.find((entry) => entry.id === nestedSectionId)?.title ?? lecture.title)
+      : lecture.title;
+    const folderTitle = this.importTargetFolderTitle() || sectionName;
+    const position =
+      target.sections.reduce(
+        (sum, section) => sum + section.lectures.reduce((n, entry) => n + entry.items.length, 0),
+        0,
+      ) + 1;
+    this.reusingContent.set(true);
+    try {
+      if (target.source !== 'api') {
+        const source = this.courseService.getCourseById(sourceCourseId);
+        const item = source?.sections
+          .flatMap((section) => section.lectures)
+          .flatMap((entry) => entry.items)
+          .find((entry) => entry.id === sourceLessonId);
+        if (!item) {
+          this.notify('Could not find the lesson to import.');
+          return;
+        }
+        this.courseService.addLessonItem(target.id, lecture.id, {
+          type: item.type,
+          title: item.title,
+          duration: item.duration,
+          videoId: item.videoId,
+          videoUrl: item.videoUrl,
+          fileUrl: item.fileUrl,
+          description: item.description,
+          fileName: item.fileName,
+          fileSize: item.fileSize,
+          articleContent: item.articleContent,
+          instructions: item.instructions,
+          dueDate: item.dueDate,
+          maxScore: item.maxScore,
+          questionCount: item.questionCount,
+          passScore: item.passScore,
+          status: item.status,
+          quiz: item.quiz,
+        });
+      } else {
+        await this.api.reuseLesson(target.id, {
+          sourceCourseId,
+          sourceLessonId,
+          sectionName,
+          position,
+        });
+        await this.refreshCurrentCourse();
+      }
+      this.cancelLessonPicker();
+      this.closeImportLessons();
+      this.notify(`Imported "${sourceTitle}" into ${folderTitle}.`);
+    } catch {
+      this.notify('Could not import this lesson.');
+    } finally {
+      this.reusingContent.set(false);
+    }
+  }
+
+  openSection(sectionId: string): void {
+    this.closeSectionForms();
+    this.activeSectionId.set(sectionId);
+  }
+
+  closeSection(): void {
+    this.closeSectionForms();
+    this.activeSectionId.set(null);
+  }
+
+  private closeSectionForms(): void {
+    this.cancelLectureEdit();
+    this.cancelLessonPicker();
+    this.cancelLectureSectionEdit();
+    this.closeImportLessons();
     this.cancelSectionEdit();
   }
 
   editSection(sectionId: string, title: string): void {
     this.editingSectionId.set(sectionId);
+    this.showSectionForm.set(true);
     this.sectionTitleControl.setValue(title);
+  }
+
+  startAddSection(): void {
+    this.editingSectionId.set(null);
+    this.showSectionForm.set(true);
+    this.sectionTitleControl.reset('');
   }
 
   cancelSectionEdit(): void {
     this.editingSectionId.set(null);
+    this.showSectionForm.set(false);
     this.sectionTitleControl.reset('');
   }
 
-  deleteSection(sectionId: string, title: string): void {
+  sectionLessonCount(section: Section): number {
+    return section.lectures.reduce((sum, lecture) => sum + lecture.items.length, 0);
+  }
+
+  courseLessonCount(course: Course): number {
+    return course.sections.reduce((sum, section) => sum + this.sectionLessonCount(section), 0);
+  }
+
+  courseFolderCount(course: Course): number {
+    return course.sections.length;
+  }
+
+  openImportLessons(lectureId: string): void {
+    this.cancelLessonPicker();
+    this.importTargetLectureId.set(lectureId);
+    this.showImportLessons.set(true);
+  }
+
+  closeImportLessons(): void {
+    this.showImportLessons.set(false);
+    this.importTargetLectureId.set(null);
+  }
+
+  addLessonToFolder(section: Section): void {
+    const lecture = this.ensureFolderLecture(section);
+    if (!lecture) return;
+    this.openLessonPicker(lecture.id);
+  }
+
+  importLessonsToFolder(section: Section): void {
+    const lecture = this.ensureFolderLecture(section);
+    if (!lecture) return;
+    this.openImportLessons(lecture.id);
+  }
+
+  private ensureFolderLecture(section: Section): Lecture | null {
+    if (section.lectures.length) return section.lectures[0];
+    const course = this.course();
+    if (!course || this.isRemote()) return null;
+    return this.courseService.addLecture(course.id, section.id, {
+      title: section.title,
+      description: '',
+      price: null,
+    });
+  }
+
+  async deleteSection(sectionId: string, title: string): Promise<void> {
     const course = this.course();
     if (!course || !window.confirm(`Delete "${title}" and all of its lectures?`)) return;
-    if (this.courseService.deleteSection(course.id, sectionId)) {
-      this.notify(`Deleted section "${title}".`);
-      if (this.editingSectionId() === sectionId) this.cancelSectionEdit();
+
+    if (this.isRemote()) {
+      const section = course.sections.find((entry) => entry.id === sectionId);
+      const items = section?.lectures.flatMap((lecture) => lecture.items) ?? [];
+      try {
+        await Promise.all(items.map((item) => this.api.deleteLesson(course.id, item.id)));
+        if (items.length) await this.refreshCurrentCourse();
+        else this.courseService.deleteSection(course.id, sectionId);
+        this.notify(`Deleted folder "${title}".`);
+        this.resetDeletedSection(sectionId);
+      } catch {
+        this.notify('Could not delete the folder.');
+      }
+      return;
     }
+
+    if (this.courseService.deleteSection(course.id, sectionId)) {
+      this.notify(`Deleted folder "${title}".`);
+      this.resetDeletedSection(sectionId);
+    }
+  }
+
+  private resetDeletedSection(sectionId: string): void {
+    if (this.editingSectionId() === sectionId) this.cancelSectionEdit();
+    if (this.activeSectionId() === sectionId) this.closeSection();
   }
 
   openAddLecture(sectionId: string): void {
@@ -304,6 +671,7 @@ export class InstructorCourseEditorPage {
 
   saveLecture(sectionId: string): void {
     const course = this.course();
+    if (this.isRemote()) return;
     const title = this.lectureForm.controls.title.value.trim();
     if (!course || !title) {
       this.lectureForm.controls.title.setErrors({ required: true });
@@ -332,6 +700,7 @@ export class InstructorCourseEditorPage {
 
   deleteLecture(sectionId: string, lectureId: string, title: string): void {
     const course = this.course();
+    if (this.isRemote()) return;
     if (!course || !window.confirm(`Delete "${title}" and all of its learning materials?`)) return;
     this.courseService.deleteLecture(course.id, sectionId, lectureId);
     if (this.editingLectureId() === lectureId) this.cancelLectureEdit();
@@ -351,6 +720,13 @@ export class InstructorCourseEditorPage {
     this.lessonPickerSectionId.set(sectionId);
   }
 
+  isLessonPickerOpen(lectureId: string, sectionId: string | null = null): boolean {
+    return (
+      this.lessonPickerLectureId() === lectureId &&
+      this.lessonPickerSectionId() === sectionId
+    );
+  }
+
   cancelLessonPicker(): void {
     this.lessonPickerLectureId.set(null);
     this.lessonPickerSectionId.set(null);
@@ -360,34 +736,56 @@ export class InstructorCourseEditorPage {
     const course = this.course();
     if (!course) return;
     const sectionId = this.lessonPickerSectionId();
+    const folderId = this.activeSectionId();
     this.cancelLessonPicker();
+    const queryParams: Record<string, string> = {};
+    if (sectionId) queryParams['section'] = sectionId;
+    if (folderId) queryParams['folder'] = folderId;
     void this.router.navigate(
-      ['/instructor-portal', 'courses', course.id, 'lectures', lectureId, 'lessons', 'new', type],
-      sectionId ? { queryParams: { section: sectionId } } : {},
+      this.isAdminStudio()
+        ? ['/admin', 'courses', course.id, 'studio', 'lectures', lectureId, 'lessons', 'new', type]
+        : ['/instructor-portal', 'courses', course.id, 'lectures', lectureId, 'lessons', 'new', type],
+      Object.keys(queryParams).length ? { queryParams } : {},
     );
   }
 
   openEditItem(lectureId: string, item: LessonItem): void {
     const course = this.course();
     if (!course) return;
-    void this.router.navigate([
-      '/instructor-portal',
-      'courses',
-      course.id,
-      'lectures',
-      lectureId,
-      'lessons',
-      item.id,
-      'edit',
-    ]);
+    const folderId = this.activeSectionId();
+    void this.router.navigate(
+      [
+        ...(this.isAdminStudio()
+          ? ['/admin', 'courses', course.id, 'studio']
+          : ['/instructor-portal', 'courses', course.id]),
+        'lectures',
+        lectureId,
+        'lessons',
+        item.id,
+        'edit',
+      ],
+      folderId ? { queryParams: { folder: folderId } } : {},
+    );
   }
 
-  toggleItemStatus(lectureId: string, itemId: string): void {
+  async toggleItemStatus(lectureId: string, itemId: string): Promise<void> {
     const course = this.course();
-    if (course) this.courseService.toggleLessonItemStatus(course.id, lectureId, itemId);
+    if (!course) return;
+    if (this.isRemote()) {
+      const item = this.findLecture(lectureId)?.items.find((entry) => entry.id === itemId);
+      if (!item) return;
+      try {
+        await this.api.updateLesson(course.id, itemId, { published: item.status !== 'Published' });
+        await this.refreshCurrentCourse();
+      } catch {
+        this.notify('Could not update the lesson status.');
+      }
+      return;
+    }
+    this.courseService.toggleLessonItemStatus(course.id, lectureId, itemId);
   }
 
-  moveItem(lectureId: string, itemId: string, direction: 'up' | 'down'): void {
+  async moveItem(lectureId: string, itemId: string, direction: 'up' | 'down'): Promise<void> {
     const course = this.course();
     if (!course) return;
     const lecture = this.findLecture(lectureId);
@@ -399,20 +797,48 @@ export class InstructorCourseEditorPage {
     const position = block.items.findIndex((row) => row.item.id === itemId);
     const neighbour = block.items[direction === 'up' ? position - 1 : position + 1];
     if (!neighbour) return;
+
+    if (this.isRemote()) {
+      const ordered = course.sections.flatMap((section) =>
+        section.lectures.flatMap((entry) => entry.items),
+      );
+      const firstIndex = ordered.findIndex((entry) => entry.id === itemId);
+      const secondIndex = ordered.findIndex((entry) => entry.id === neighbour.item.id);
+      if (firstIndex === -1 || secondIndex === -1) return;
+      try {
+        await this.api.updateLesson(course.id, itemId, { position: secondIndex + 1 });
+        await this.api.updateLesson(course.id, neighbour.item.id, { position: firstIndex + 1 });
+        await this.refreshCurrentCourse();
+      } catch {
+        this.notify('Could not reorder the lessons.');
+      }
+      return;
+    }
+
     this.courseService.swapLessonItems(course.id, lectureId, itemId, neighbour.item.id);
   }
 
   moveItemToSection(lectureId: string, itemId: string, sectionId: string): void {
     const course = this.course();
-    if (!course) return;
+    if (!course || this.isRemote()) return;
     this.courseService.moveLessonItemToSection(course.id, lectureId, itemId, sectionId || null);
     const title = this.findLecture(lectureId)?.sections?.find((entry) => entry.id === sectionId);
     this.notify(title ? `Moved to "${title.title}".` : 'Moved out of its section.');
   }
 
-  removeItem(lectureId: string, itemId: string): void {
+  async removeItem(lectureId: string, itemId: string): Promise<void> {
     const course = this.course();
     if (!course || !window.confirm('Remove this lesson?')) return;
+    if (this.isRemote()) {
+      try {
+        await this.api.deleteLesson(course.id, itemId);
+        await this.refreshCurrentCourse();
+        this.notify('Lesson removed.');
+      } catch {
+        this.notify('Could not remove the lesson.');
+      }
+      return;
+    }
     this.courseService.removeLessonItem(course.id, lectureId, itemId);
   }
 
@@ -486,6 +912,7 @@ export class InstructorCourseEditorPage {
 
   saveLectureSection(lectureId: string): void {
     const course = this.course();
+    if (this.isRemote()) return;
     const title = this.lectureSectionTitleControl.value.trim();
     if (!course || !title) {
       this.lectureSectionTitleControl.setErrors({ required: true });
@@ -507,7 +934,7 @@ export class InstructorCourseEditorPage {
 
   deleteLectureSection(lectureId: string, section: LectureSection): void {
     const course = this.course();
-    if (!course) return;
+    if (!course || this.isRemote()) return;
     if (
       !window.confirm(`Delete the section "${section.title}"? Its lessons stay in the lecture.`)
     ) {

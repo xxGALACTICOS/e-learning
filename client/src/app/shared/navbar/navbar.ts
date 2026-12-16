@@ -12,6 +12,8 @@ export class Navbar {
   private readonly auth = inject(AuthService);
 
   readonly user = this.auth.user;
+  readonly role = this.auth.role;
+  readonly homeLink = computed(() => this.auth.homeFor(this.role()));
 
   readonly initials = computed(() => {
     const user = this.user();

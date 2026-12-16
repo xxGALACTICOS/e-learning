@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { ResolveFn, RouterStateSnapshot, TitleStrategy } from '@angular/router';
+import { findCourseLesson } from '../../courses/services/course-lessons';
 import { CourseService } from '../../courses/services/course.service';
 import { INSTRUCTORS } from '../../data/mock-data';
 import { InstructorPortalService } from '../../instructor-portal/services/instructor-portal.service';
@@ -45,22 +46,9 @@ export const coursePageTitle: ResolveFn<string> = (route) => {
   return course?.title ?? 'Course';
 };
 
-export const lecturePageTitle: ResolveFn<string> = (route) => {
-  const { lecture } = findLecture(
-    inject(CourseService),
-    route.paramMap.get('courseID'),
-    route.paramMap.get('lec_id'),
-  );
-  return lecture?.title ?? 'Lecture';
-};
-
 export const lessonPageTitle: ResolveFn<string> = (route) => {
-  const { lecture } = findLecture(
-    inject(CourseService),
-    route.paramMap.get('courseID'),
-    route.paramMap.get('lec_id'),
-  );
-  const lesson = lecture?.items.find((item) => item.id === route.paramMap.get('lesson_id'));
+  const course = inject(CourseService).getCourseById(route.paramMap.get('courseID') ?? '');
+  const lesson = findCourseLesson(course, route.paramMap.get('lesson_id'))?.lesson;
   return lesson?.title ?? 'Lesson';
 };
 
@@ -109,9 +97,10 @@ export const instructorPageTitle: ResolveFn<string> = (route) => {
 export const quizPageTitle: ResolveFn<string> = (route) => {
   const courseService = inject(CourseService);
   const params = route.queryParamMap;
-  const { lecture } = findLecture(courseService, params.get('courseId'), params.get('lectureId'));
-  const lessonId = params.get('lessonId');
-  const item = lessonId ? lecture?.items.find((entry) => entry.id === lessonId) : undefined;
+  const course = params.get('courseId')
+    ? courseService.getCourseById(params.get('courseId') ?? '')
+    : undefined;
+  const item = findCourseLesson(course, params.get('lessonId'))?.lesson;
   if (item?.quiz) return item.quiz.title;
   if (item) return item.title;
 

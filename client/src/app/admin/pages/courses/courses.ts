@@ -1,71 +1,73 @@
-﻿import { Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { DialogModule } from 'primeng/dialog';
+import { CommonModule } from '@angular/common';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { heroPlus, heroPencilSquare, heroTrash, heroMagnifyingGlass, heroBookOpen } from '@ng-icons/heroicons/outline';
-import { AdminService } from '../../services/admin.service';
-import { AdminCourse } from '../../models/admin-course.model';
+import { heroBookOpen, heroPlus, heroTrash, heroMagnifyingGlass, heroFolder, heroArrowDownTray } from '@ng-icons/heroicons/outline';
+import { CourseService } from '../../../courses/services/course.service';
+import { InstructorPortalService } from '../../../instructor-portal/services/instructor-portal.service';
+import { ACADEMIC_YEARS } from '../../../data/mock-data';
 
 @Component({
   selector: 'app-admin-courses',
-  imports: [ReactiveFormsModule, DialogModule, NgIcon],
-  viewProviders: [provideIcons({ heroPlus, heroPencilSquare, heroTrash, heroMagnifyingGlass, heroBookOpen })],
+  imports: [CommonModule, NgIcon],
+  viewProviders: [provideIcons({ heroBookOpen, heroPlus, heroTrash, heroMagnifyingGlass, heroFolder, heroArrowDownTray })],
   templateUrl: './courses.html',
 })
-export class Courses {
-  private readonly service = inject(AdminService);
-  private readonly fb = inject(FormBuilder);
+export class Courses implements OnInit {
+  private readonly router = inject(Router);
+  private readonly courseService = inject(CourseService);
+  private readonly portal = inject(InstructorPortalService);
+
+  readonly years = ACADEMIC_YEARS;
+  readonly selectedYear = signal<string | null>(null);
   readonly search = signal('');
-  readonly grade = signal('');
-  readonly page = signal(0);
-  readonly pageSize = 4;
-  readonly years = ['SEC_1', 'SEC_2', 'SEC_3'];
-  readonly filteredCourses = computed(() => this.service.courses().filter(course =>
-    course.name.toLowerCase().includes(this.search().trim().toLowerCase()) &&
-    (!this.grade() || course.grade === this.grade())
-  ));
-  readonly pagedCourses = computed(() => this.filteredCourses().slice(this.page() * this.pageSize, (this.page() + 1) * this.pageSize));
-  selected: AdminCourse | null = null;
-  showForm = false;
-  showDelete = false;
-  error = '';
-  readonly form = this.fb.nonNullable.group({
-    name: ['', Validators.required],
-    description: ['', Validators.required],
-    grade: ['', Validators.required],
-    price: [0, [Validators.required, Validators.min(0)]],
-    coverImage: [''],
-  });
+  readonly loading = signal(false);
+  readonly error = signal<string | null>(null);
+  readonly deletingId = signal<string | null>(null);
 
-  openForm(course: AdminCourse | null = null) {
-    this.selected = course;
-    this.error = '';
-    this.form.reset(course ? { ...course, coverImage: course.coverImage ?? '' } : undefined);
-    this.showForm = true;
+  readonly courses = computed(() => (this.portal.coursesError() ? [] : this.courseService.courses())
+    .filter(course => !this.selectedYear() || course.year === this.selectedYear())
+    .filter(course => course.title.toLowerCase().includes(this.search().trim().toLowerCase())));
+
+  ngOnInit(): void {
+    this.loading.set(true);
+    void this.portal.loadInstructorCourses().finally(() => {
+      this.loading.set(false);
+      this.error.set(this.portal.coursesError());
+    });
   }
 
-  save() {
-    const f = this.form.getRawValue();
-    if (this.form.invalid || !f.name.trim() || !f.description.trim() || !this.years.includes(f.grade) || !Number.isInteger(f.price)) {
-      this.error = 'Please enter valid course details and a whole-number price.';
-      return;
+  createCourse(): void {
+    if (!this.selectedYear()) return;
+    void this.router.navigate(['/admin', 'courses', 'new'], { queryParams: { year: this.selectedYear() ?? '3rd Secondary' } });
+  }
+
+  openStudio(courseId: string, sectionId?: string, action?: 'new-section' | 'import-sections'): void {
+    void this.router.navigate(['/admin', 'courses', courseId, 'studio'], {
+      queryParams: { ...(sectionId ? { section: sectionId } : {}), ...(action ? { action } : {}) },
+    });
+  }
+
+  openNewCourse(): void {
+    if (!this.selectedYear()) return;
+    void this.router.navigate(['/admin', 'courses', 'new'], { queryParams: { year: this.selectedYear() } });
+  }
+
+  async deleteCourse(courseId: string, title: string): Promise<void> {
+    if (!window.confirm(`Delete "${title}"? This cannot be undone.`)) return;
+    this.deletingId.set(courseId);
+    this.error.set(null);
+    try {
+      await this.portal.deleteCourse(courseId);
+    } catch {
+      this.error.set('Could not delete this course. It may still have enrolled students or related records.');
+    } finally {
+      this.deletingId.set(null);
     }
-    const data = { ...f, name: f.name.trim(), description: f.description.trim(), coverImage: f.coverImage.trim() || null };
-    if (this.selected) this.service.updateCourse(this.selected.id, data);
-    else this.service.addCourse(data);
-    this.page.set(0);
-    this.showForm = false;
   }
 
-  openDelete(course: AdminCourse) {
-    this.selected = course;
-    this.error = '';
-    this.showDelete = true;
-  }
-
-  deleteCourse() {
-    if (!this.selected) return;
-    this.error = this.service.deleteCourse(this.selected.id);
-    if (!this.error) { this.showDelete = false; this.page.set(0); }
+  clearYear(): void {
+    this.selectedYear.set(null);
+    this.search.set('');
   }
 }

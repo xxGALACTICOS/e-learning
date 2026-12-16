@@ -4,6 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { heroCheckMicro, heroClockMicro, heroPencilSquareMicro } from '@ng-icons/heroicons/micro';
 import { map } from 'rxjs';
+import { findCourseLesson } from '../../../courses/services/course-lessons';
 import { CourseService } from '../../../courses/services/course.service';
 import { QuizWorkspace } from '../../components/quiz-workspace/quiz-workspace';
 import { QuizMode } from '../../models/quiz.model';
@@ -50,8 +51,9 @@ export class QuizPortalPage {
   });
   readonly backLink = computed(() => {
     const courseId = this.queryParams().get('courseId');
-    const lectureId = this.queryParams().get('lectureId');
-    return courseId && lectureId ? `/course/${courseId}/lecture/${lectureId}` : null;
+    if (!courseId) return null;
+    const lessonId = this.queryParams().get('lessonId');
+    return lessonId ? `/course/${courseId}/lesson/${lessonId}` : `/course/${courseId}`;
   });
   readonly durationSeconds = computed(() => this.quiz().durationSeconds);
   readonly durationMinutes = computed(() => Math.max(1, Math.round(this.durationSeconds() / 60)));
@@ -85,15 +87,11 @@ export class QuizPortalPage {
     effect(() => {
       const params = this.queryParams();
       const courseId = params.get('courseId');
-      const lectureId = params.get('lectureId');
       const lessonId = params.get('lessonId');
-      if (!courseId || !lectureId || !lessonId) return;
+      if (!courseId || !lessonId) return;
 
       const course = this.courseService.getCourseById(courseId);
-      const lecture = course?.sections
-        .flatMap((section) => section.lectures)
-        .find((entry) => entry.id === lectureId);
-      const storedQuiz = lecture?.items.find((item) => item.id === lessonId)?.quiz;
+      const storedQuiz = findCourseLesson(course, lessonId)?.lesson.quiz;
       if (!storedQuiz) return;
       if (this.quizService.quiz().id === storedQuiz.id) return;
 

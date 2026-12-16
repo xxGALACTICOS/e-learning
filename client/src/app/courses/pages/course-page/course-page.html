@@ -30,6 +30,48 @@
           <p class="text-sm text-gray-600">{{ course.description }}</p>
         </div>
       </div>
+
+      <div class="mt-5 border-t border-gray-100 pt-4">
+        @if (course.isPurchased) {
+          <div class="w-full">
+            <div class="flex items-center justify-between gap-3 text-xs">
+              <span class="font-semibold text-[#263650]">Your progress</span>
+              <span class="font-bold tabular-nums text-[#4378ea]">
+                {{ progress().percent }}%
+              </span>
+            </div>
+            <div
+              class="mt-2 h-2 overflow-hidden rounded-full bg-[#e8edff]"
+              role="progressbar"
+              [attr.aria-valuenow]="progress().percent"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              [attr.aria-label]="course.title + ' progress: ' + progress().percent + '%'"
+            >
+              <div
+                class="h-full rounded-full bg-[#4378ea] transition-all duration-300"
+                [style.width.%]="progress().percent"
+              ></div>
+            </div>
+            <p class="mt-1.5 text-[11px] text-gray-500">
+              {{ progress().completed }} of {{ progress().total }} lessons completed
+            </p>
+          </div>
+        } @else {
+          <div class="flex flex-wrap items-center justify-end gap-3">
+            <span class="text-sm font-bold text-[#263650]">
+              {{ course.price ? course.price + ' EGP' : 'Free' }}
+            </span>
+            <button
+              type="button"
+              class="inline-flex h-10 cursor-pointer items-center justify-center rounded-full bg-[#4378ea] px-5 text-xs font-bold text-white transition-colors hover:bg-[#2f60ca]"
+              (click)="onAction()"
+            >
+              {{ course.price ? 'Buy Now' : 'Enroll' }}
+            </button>
+          </div>
+        }
+      </div>
     } @else {
       <p class="p-4 text-gray-500">Course not found.</p>
     }
@@ -45,9 +87,18 @@
 
       <div class="px-2 py-2">
         @for (section of course.sections; track section.id) {
-          <app-course-section [section]="section" [courseId]="course.id" [isPurchased]="course.isPurchased ?? false" />
+          <app-course-section [section]="section" [courseId]="course.id" />
         }
       </div>
     </div>
+  }
+
+  @if (showCodeDialog() && course(); as course) {
+    <app-access-code-dialog
+      [courseId]="course.id"
+      [courseTitle]="course.title"
+      (closed)="showCodeDialog.set(false)"
+      (unlocked)="onCodeUnlocked()"
+    />
   }
 </div>

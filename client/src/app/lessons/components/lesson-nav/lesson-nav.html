@@ -3,58 +3,40 @@
     <span class="text-sm font-semibold text-[#263650]">Content</span>
   </div>
 
-  @if (videos.length) {
-    <details class="group border-b border-gray-200" open>
-      <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5">
-        <span class="truncate text-sm font-semibold text-[#4378ea]">{{ lecture.title }}</span>
-        <ng-icon
-          name="heroChevronDownMicro"
-          class="size-4 shrink-0 rotate-90 text-gray-500 transition-transform group-open:rotate-0"
-        />
-      </summary>
-
-      <div class="border-t border-gray-100">
-        @for (item of videos; track item.id) {
-          <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: item }" />
-        }
-      </div>
-    </details>
-  }
-
-  @for (section of sections; track section.id) {
-    <details class="group border-b border-gray-200" open>
-      <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5">
+  @for (section of visibleSections; track section.id) {
+    <div class="border-b border-gray-200 last:border-b-0">
+      <button
+        type="button"
+        class="flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3.5 text-left"
+        [attr.aria-expanded]="isExpanded(section.id)"
+        (click)="toggleSection(section.id)"
+      >
         <span class="truncate text-sm font-semibold text-[#4378ea]">{{ section.title }}</span>
         <ng-icon
           name="heroChevronDownMicro"
-          class="size-4 shrink-0 rotate-90 text-gray-500 transition-transform group-open:rotate-0"
+          class="size-4 shrink-0 text-gray-500 transition-transform duration-300 ease-in-out"
+          [class.rotate-90]="!isExpanded(section.id)"
         />
-      </summary>
+      </button>
 
-      <div class="border-t border-gray-100">
-        @for (item of section.items; track item.id) {
-          <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: item }" />
-        }
+      <div
+        class="grid transition-[grid-template-rows] duration-300 ease-in-out"
+        [class]="isExpanded(section.id) ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'"
+      >
+        <div class="overflow-hidden">
+          <div class="border-t border-gray-100">
+            @for (item of section.items; track item.id) {
+              <ng-container
+                [ngTemplateOutlet]="row"
+                [ngTemplateOutletContext]="{ $implicit: item }"
+              />
+            }
+          </div>
+        </div>
       </div>
-    </details>
-  }
-
-  @if (homework.length) {
-    <details class="group" open>
-      <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5">
-        <span class="truncate text-sm font-semibold text-[#4378ea]">Homework</span>
-        <ng-icon
-          name="heroChevronDownMicro"
-          class="size-4 shrink-0 rotate-90 text-gray-500 transition-transform group-open:rotate-0"
-        />
-      </summary>
-
-      <div class="border-t border-gray-100">
-        @for (item of homework; track item.id) {
-          <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: item }" />
-        }
-      </div>
-    </details>
+    </div>
+  } @empty {
+    <p class="px-5 py-4 text-sm text-gray-500">No lessons available yet.</p>
   }
 </div>
 
@@ -62,8 +44,17 @@
   <a
     class="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-[#f9fafc]"
     [class]="activeLessonId === item.id ? 'bg-[#f5f7ff]' : ''"
-    [routerLink]="['/course', courseId, 'lecture', lecture.id, 'lesson', item.id]"
+    [routerLink]="['/course', courseId, 'lesson', item.id]"
   >
+    <ng-icon
+      class="size-5 shrink-0"
+      [class]="item.completed ? 'text-emerald-600' : 'text-[#4378ea]/70'"
+      [name]="iconForType(item.type)"
+      role="img"
+      [attr.aria-label]="labelForType(item.type)"
+      [attr.title]="labelForType(item.type)"
+    />
+
     <div class="min-w-0 flex-1">
       <p
         class="truncate text-sm"
@@ -72,18 +63,25 @@
         {{ item.title }}
       </p>
       <p class="text-xs text-gray-500">
+        {{ labelForType(item.type) }}
         @if (item.type === 'homework') {
-          {{ item.dueDate ? 'Due ' + item.dueDate : 'Homework upload' }}
+          @if (item.dueDate) {
+            · Due {{ item.dueDate }}
+          }
         } @else {
-          {{ item.duration }} minutes
+          · {{ item.duration }} min
         }
       </p>
     </div>
 
-    @if (!isPurchased) {
-      <ng-icon name="heroLockClosedMicro" class="size-4 shrink-0 text-gray-500" />
-    } @else if (item.completed) {
-      <ng-icon name="heroCheckCircleMicro" class="size-4 shrink-0 text-[#4378ea]" />
+    @if (item.completed) {
+      <ng-icon
+        name="heroCheckCircleMicro"
+        class="size-4 shrink-0 text-emerald-600"
+        role="img"
+        aria-label="Completed"
+        title="Completed"
+      />
     }
   </a>
 </ng-template>

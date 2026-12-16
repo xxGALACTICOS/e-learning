@@ -1,6 +1,14 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { AuthService } from '../../auth/services/auth.service';
 import { Course } from '../../courses/models/course.model';
-import { CourseService } from '../../courses/services/course.service';
+import { CourseApiService } from '../../courses/services/course-api.service';
+import {
+  adaptApiCourse,
+  apiStatusFromUi,
+  gradeFromYear,
+  subjectFromDisplay,
+} from '../../courses/services/course-api.adapter';
+import { CourseService, CreateCourseInput } from '../../courses/services/course.service';
 import {
   INSTRUCTOR_DETAILS,
   INSTRUCTORS,
@@ -54,6 +62,84 @@ export interface CreateQuestionInput {
 export class InstructorPortalService {
   private readonly courseService = inject(CourseService);
   private readonly homeworkService = inject(HomeworkService);
+  private readonly api = inject(CourseApiService);
+  private readonly auth = inject(AuthService);
+
+  readonly coursesLoading = signal(false);
+  readonly coursesError = signal<string | null>(null);
+
+  /**
+   * Loads the signed-in instructor's courses (and their lessons) from the backend
+   * and replaces the in-memory course store with the server data.
+   */
+  async loadInstructorCourses(): Promise<void> {
+    this.coursesLoading.set(true);
+    this.coursesError.set(null);
+    try {
+      const session = this.auth.user();
+      if (session) {
+        const name = `${session.firstName} ${session.lastName}`.trim();
+        this.instructorState.update((instructor) =>
+          instructor.name === name ? instructor : { ...instructor, name },
+        );
+      }
+      const courses = await this.api.listMyCourses();
+      const adapted = await Promise.all(
+        courses.map(async (course) =>
+          adaptApiCourse(course, await this.api.listLessons(course.id)),
+        ),
+      );
+      this.courseService.setApiCourses(adapted);
+    } catch {
+      this.coursesError.set('Could not load your courses. Please check your connection and retry.');
+    } finally {
+      this.coursesLoading.set(false);
+    }
+  }
+
+  /** Fetches one course + its lessons from the backend and updates the store. */
+  async loadCourse(courseId: string): Promise<Course | null> {
+    try {
+      const [course, lessons] = await Promise.all([
+        this.api.getCourse(courseId),
+        this.api.listLessons(courseId),
+      ]);
+      const adapted = adaptApiCourse(course, lessons);
+      this.courseService.upsertApiCourse(adapted);
+      return adapted;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Creates or updates a course through the backend, then stores the fresh copy. */
+  async saveCourse(courseId: string | null, input: CreateCourseInput): Promise<Course> {
+    const grade = gradeFromYear(input.year);
+    if (!grade) {
+      throw new Error('Select a supported academic year.');
+    }
+    const payload = {
+      name: input.title.trim(),
+      description: input.description.trim(),
+      grade,
+      price: input.price ?? 150,
+      coverImage: input.image?.trim() || null,
+      subject: subjectFromDisplay(input.subject),
+      status: apiStatusFromUi(input.status),
+      code: input.code?.trim() || null,
+    };
+
+    const saved = courseId
+      ? await this.api.updateCourse(courseId, payload)
+      : await this.api.createCourse(payload);
+    const adapted = await this.loadCourse(saved.id);
+    return adapted ?? adaptApiCourse(saved, []);
+  }
+
+  async deleteCourse(courseId: string): Promise<void> {
+    await this.api.deleteCourse(courseId);
+    this.courseService.removeCourseById(courseId);
+  }
 
   private readonly instructorState = signal<Instructor>(structuredClone(INSTRUCTORS[0]));
   private readonly instructorDetailsState = signal<InstructorDetailGroup[]>(

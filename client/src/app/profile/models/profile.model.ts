@@ -1,6 +1,6 @@
 import { Course } from '../../courses/models/course.model';
 
-export type ProfileTab = 'progress' | 'grades' | 'personal';
+export type ProfileTab = 'progress' | 'courses' | 'grades' | 'personal';
 export type CourseStatus = 'Completed' | 'In progress';
 
 export interface ProfileTabItem {

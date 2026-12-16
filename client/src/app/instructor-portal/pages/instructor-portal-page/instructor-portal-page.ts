@@ -13,6 +13,10 @@ import { InstructorPortalService } from '../../services/instructor-portal.servic
 export class InstructorPortalPage {
   private readonly portalService = inject(InstructorPortalService);
 
+  constructor() {
+    void this.portalService.loadInstructorCourses();
+  }
+
   readonly tabs: InstructorTabItem[] = [
     { id: 'overview', label: 'Overview', icon: 'heroHomeMicro' },
     { id: 'courses', label: 'Courses', icon: 'heroBookOpenMicro' },

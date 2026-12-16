@@ -10,9 +10,9 @@ import {
   heroCheckCircleMicro,
   heroDocumentTextMicro,
 } from '@ng-icons/heroicons/micro';
-import { map } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../../auth/services/auth.service';
+import { findCourseLesson, studentSections } from '../../../courses/services/course-lessons';
 import { CourseService } from '../../../courses/services/course.service';
 import { QuizService } from '../../../quiz/services/quiz.service';
 import { QuizSessionService } from '../../../quiz/services/quiz-session.service';
@@ -64,22 +64,32 @@ export class LessonPage {
     () => `${this.quizService.correctCount()} / ${this.quizService.questions().length}`,
   );
 
-  readonly pageData = toSignal(
-    this.route.paramMap.pipe(
-      map((params) => {
-        const course = this.courseService.getCourseById(params.get('courseID') ?? '');
-        const lecture = course?.sections
-          .flatMap((section) => section.lectures)
-          .find((item) => item.id === params.get('lec_id'));
-        const lesson = lecture?.items.find(
-          (item) => item.id === params.get('lesson_id') && item.status !== 'Draft',
-        );
+  private readonly params = toSignal(this.route.paramMap, {
+    initialValue: this.route.snapshot.paramMap,
+  });
 
-        return { course, lecture, lesson };
-      }),
-    ),
-    { initialValue: undefined },
-  );
+  readonly pageData = computed(() => {
+    const params = this.params();
+    const course = this.courseService.getCourseById(params.get('courseID') ?? '');
+    const located = findCourseLesson(course, params.get('lesson_id'));
+
+    return {
+      course,
+      section: located?.section,
+      lecture: located?.lecture,
+      lesson: located?.lesson,
+    };
+  });
+
+  readonly navSections = computed(() => {
+    const course = this.pageData()?.course;
+    return course ? studentSections(course) : [];
+  });
+
+  readonly lessonDescription = computed(() => {
+    const data = this.pageData();
+    return data?.lesson?.description || data?.lecture?.description || '';
+  });
 
   readonly fileUrl = computed(() => this.pageData()?.lesson?.fileUrl ?? '');
   readonly fileSize = computed(() => this.pageData()?.lesson?.fileSize ?? '');
@@ -88,7 +98,7 @@ export class LessonPage {
     const data = this.pageData();
     const lesson = data?.lesson;
 
-    return lesson?.articleContent || lesson?.description || data?.lecture?.description || '';
+    return lesson?.articleContent || this.lessonDescription();
   });
 
   readonly studentName = computed(() => {
@@ -107,6 +117,17 @@ export class LessonPage {
   });
 
   readonly uploadError = signal<string | null>(null);
+
+  toggleCompleted(): void {
+    const data = this.pageData();
+    if (!data?.course || !data.lesson) return;
+
+    this.courseService.setLessonCompleted(
+      data.course.id,
+      data.lesson.id,
+      !data.lesson.completed,
+    );
+  }
 
   readonly videoUrl = computed(() => {
     const videoId = this.pageData()?.lesson?.videoId;
@@ -143,8 +164,8 @@ export class LessonPage {
 
   uploadHomework(file: File): void {
     const data = this.pageData();
-    const { course, lecture, lesson } = data ?? {};
-    if (!course || !lecture || !lesson) return;
+    const { course, section, lecture, lesson } = data ?? {};
+    if (!course || !section || !lesson) return;
 
     const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
     if (!isPdf) {
@@ -160,7 +181,7 @@ export class LessonPage {
     this.homework.upload({
       lessonId: lesson.id,
       lessonTitle: lesson.title,
-      lectureTitle: lecture.title,
+      lectureTitle: section.title || lecture?.title || '',
       courseId: course.id,
       courseTitle: course.title,
       studentName: this.studentName(),

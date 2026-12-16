@@ -70,11 +70,15 @@ export class CoursesPanel {
     this.selectedStatus.set('All');
   }
 
-  deleteCourse(course: Course): void {
+  async deleteCourse(course: Course): Promise<void> {
     if (!window.confirm(`Delete "${course.title}" and all of its content?`)) return;
 
-    this.courseService.deleteCourse(course.id);
-    this.notify(`Removed "${course.title}".`);
+    try {
+      await this.portalService.deleteCourse(course.id);
+      this.notify(`Removed "${course.title}".`);
+    } catch {
+      this.notify(`Could not delete "${course.title}". Please try again.`);
+    }
   }
 
   countCourseLectures(course: Course): number {

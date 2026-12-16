@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -14,7 +14,12 @@ import {
   heroXMarkMicro,
 } from '@ng-icons/heroicons/micro';
 import { map } from 'rxjs';
+import { Course } from '../../../courses/models/course.model';
+import { CourseApiService } from '../../../courses/services/course-api.service';
+import { nextLessonPosition } from '../../../courses/services/course-api.adapter';
 import { CourseService, CreateLessonItemInput } from '../../../courses/services/course.service';
+import { Lecture } from '../../../lectures/models/lecture.model';
+import { InstructorPortalService } from '../../services/instructor-portal.service';
 import {
   ContentPublishStatus,
   LessonEditorType,
@@ -63,6 +68,24 @@ function formatBytes(bytes: number): string {
   return `${value.toFixed(value >= 10 ? 0 : 1)} ${units[unit]}`;
 }
 
+function formatSaveError(error: unknown): string {
+  if (typeof error === 'object' && error !== null) {
+    const payload = (error as { error?: unknown }).error;
+    const record = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : null;
+    const backendMessage =
+      (typeof record?.['message'] === 'string' && record['message']) ||
+      (typeof record?.['detail'] === 'string' && record['detail']) ||
+      (typeof record?.['title'] === 'string' && record['title']) ||
+      (typeof payload === 'string' && payload.trim());
+    if (backendMessage) return backendMessage;
+
+    const status = (error as { status?: number }).status;
+    if (status === 0) return 'The storage upload was blocked. Check the S3 CORS settings and try again.';
+  }
+  if (error instanceof Error && error.message) return error.message;
+  return 'Could not save this lesson. Please try again.';
+}
+
 const TYPE_META: Record<
   LessonEditorType,
   { label: string; icon: string; defaultDuration: number }
@@ -97,11 +120,20 @@ function toEditorType(value: string | null | undefined): LessonEditorType {
   ],
   templateUrl: './lesson-item-editor-page.html',
 })
-export class LessonItemEditorPage {
+export class LessonItemEditorPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly courseService = inject(CourseService);
   private readonly quizService = inject(QuizService);
+  private readonly api = inject(CourseApiService);
+  private readonly portalService = inject(InstructorPortalService);
+  private videoFile: File | null = null;
+  private pdfFile: File | null = null;
+  private initialized = false;
+
+  readonly saving = signal(false);
+  private get isAdminStudio(): boolean { return this.router.url.startsWith('/admin/'); }
+  private studioUrl(courseId: string): string[] { return this.isAdminStudio ? ['/admin', 'courses', courseId, 'studio'] : ['/instructor-portal', 'courses', courseId]; }
 
   readonly courseId = toSignal(this.route.paramMap.pipe(map((params) => params.get('courseId'))), {
     initialValue: this.route.snapshot.paramMap.get('courseId'),
@@ -118,6 +150,7 @@ export class LessonItemEditorPage {
     { initialValue: this.route.snapshot.paramMap.get('type') },
   );
   private readonly sectionParam = this.route.snapshot.queryParamMap.get('section');
+  private readonly folderParam = this.route.snapshot.queryParamMap.get('folder');
 
   readonly course = computed(() => {
     const id = this.courseId();
@@ -151,11 +184,11 @@ export class LessonItemEditorPage {
 
   readonly breadcrumbs = computed<PortalBreadcrumb[]>(() => {
     const courseId = this.courseId();
-    const items: PortalBreadcrumb[] = [{ label: 'Courses', link: '/instructor-portal/courses' }];
+    const items: PortalBreadcrumb[] = [{ label: 'Courses', link: this.isAdminStudio ? '/admin/courses' : '/instructor-portal/courses' }];
     if (courseId) {
       items.push({
         label: this.course()?.title ?? 'Course',
-        link: `/instructor-portal/courses/${courseId}`,
+        link: this.isAdminStudio ? `/admin/courses/${courseId}/studio` : `/instructor-portal/courses/${courseId}`,
       });
     }
     const lecture = this.lecture();
@@ -199,7 +232,13 @@ export class LessonItemEditorPage {
   });
   readonly formError = signal<string | null>(null);
 
-  constructor() {
+  async ngOnInit(): Promise<void> {
+    const courseId = this.courseId();
+    if (courseId && !this.course()) {
+      await this.portalService.loadCourse(courseId);
+    }
+    if (this.initialized) return;
+    this.initialized = true;
     this.initialize();
   }
 
@@ -234,6 +273,9 @@ export class LessonItemEditorPage {
       } else {
         this.videoMode.set('link');
       }
+    } else if (type === 'video' && item?.uploaded) {
+      this.videoMode.set('upload');
+      this.videoFileName.set(item.fileName ?? 'Uploaded video');
     }
     if (type === 'article' && item?.fileUrl) {
       this.articleFileName.set(item.fileName ?? 'Attached PDF');
@@ -313,12 +355,14 @@ export class LessonItemEditorPage {
       return;
     }
     this.formError.set(null);
+    this.videoFile = file;
     this.form.controls.videoUrl.setValue(URL.createObjectURL(file));
     this.videoFileName.set(file.name);
     this.videoFileSize.set(formatBytes(file.size));
   }
 
   removeVideoFile(): void {
+    this.videoFile = null;
     this.form.controls.videoUrl.setValue('');
     this.videoFileName.set('');
     this.videoFileSize.set('');
@@ -352,18 +396,20 @@ export class LessonItemEditorPage {
       return;
     }
     this.formError.set(null);
+    this.pdfFile = file;
     this.form.controls.articleFileUrl.setValue(URL.createObjectURL(file));
     this.articleFileName.set(file.name);
     this.articleFileSize.set(formatBytes(file.size));
   }
 
   removeArticleFile(): void {
+    this.pdfFile = null;
     this.form.controls.articleFileUrl.setValue('');
     this.articleFileName.set('');
     this.articleFileSize.set('');
   }
 
-  save(): void {
+  async save(): Promise<void> {
     const title = this.form.controls.title.value.trim();
     if (!title) {
       this.form.controls.title.setErrors({ required: true });
@@ -375,6 +421,11 @@ export class LessonItemEditorPage {
     const course = this.course();
     const lecture = this.lecture();
     if (!course || !lecture) return;
+
+    if (course.source === 'api') {
+      await this.saveRemote(course, lecture, title);
+      return;
+    }
 
     const type = this.editorType();
     if (type === 'quiz') {
@@ -477,8 +528,10 @@ export class LessonItemEditorPage {
 
   cancel(): void {
     const courseId = this.courseId();
+    const queryParams = this.folderParam ? { folder: this.folderParam } : undefined;
     void this.router.navigate(
-      courseId ? ['/instructor-portal', 'courses', courseId] : ['/instructor-portal', 'courses'],
+      courseId ? this.studioUrl(courseId) : (this.isAdminStudio ? ['/admin', 'courses'] : ['/instructor-portal', 'courses']),
+      queryParams ? { queryParams } : {},
     );
   }
 
@@ -523,11 +576,267 @@ export class LessonItemEditorPage {
     this.notifyAndReturn(`Added "${created.title}".`);
   }
 
-  private notifyAndReturn(notice: string): void {
-    const courseId = this.courseId();
+  private async saveRemote(course: Course, lecture: Lecture, title: string): Promise<void> {
+    const type = this.editorType();
+    this.formError.set(null);
+    this.saving.set(true);
+    const courseId = course.id;
+    const sectionName = lecture.title;
+    const published = this.form.controls.status.value === 'Published';
+    const existing = this.existingItem();
+    const description = existing?.description?.trim() || `${title}`;
+    const position = existing ? this.positionOf(course, existing.id) : nextLessonPosition(course);
+
+    try {
+      if (type === 'homework') {
+        const content = JSON.stringify({
+          instructions: this.form.controls.instructions.value.trim(),
+          dueDate: this.form.controls.dueDate.value || null,
+          maxScore: this.form.controls.maxScore.value,
+        });
+        if (!this.form.controls.instructions.value.trim()) {
+          this.formError.set('Add the homework instructions before saving.');
+          return;
+        }
+        if (existing) {
+          await this.api.updateLesson(courseId, existing.id, { name: title, description, position, published, content });
+        } else {
+          await this.api.createLinkLesson(courseId, { name: title, description, type: 'HOMEWORK', sectionName, position, content, published });
+        }
+        await this.finishRemote(courseId, `Saved "${title}".`);
+        return;
+      }
+
+      if (type === 'quiz') {
+        this.syncQuizDuration();
+        if (existing) {
+          // Quiz questions are immutable through the API; update lesson metadata only.
+          await this.api.updateLesson(courseId, existing.id, {
+            name: title,
+            position,
+            published,
+          });
+        } else {
+          const problem = this.validateQuiz();
+          if (problem) {
+            this.formError.set(problem);
+            return;
+          }
+          const quiz = this.quizService.quiz();
+          const questions = quiz.questions.map((question) => {
+            const choices = question.choices.map((choice) => choice.text.trim()).filter(Boolean);
+            if (choices.length < 2) {
+              throw new Error('Each question needs at least two answer choices.');
+            }
+            const correct = question.choices.find((choice) => choice.id === question.correctChoiceId);
+            const correctAnswer = correct?.text.trim();
+            if (!correctAnswer) {
+              throw new Error('Mark the correct answer for every question.');
+            }
+            return {
+              question: question.prompt.trim(),
+              choices,
+              correctAnswer,
+            };
+          });
+          const created = await this.api.createQuiz(courseId, {
+            name: title,
+            description,
+            sectionName,
+            position,
+            questions,
+          });
+          if (!published && created.lessonId) {
+            await this.api.updateLesson(courseId, created.lessonId, { published: false });
+          }
+        }
+        await this.finishRemote(courseId, `Saved "${title}".`);
+        return;
+      }
+
+      if (type === 'video') {
+        if (this.videoMode() === 'upload') {
+          if (this.videoFile) {
+            await this.uploadLessonFile(
+              courseId,
+              sectionName,
+              'TUTORIAL',
+              title,
+              description,
+              this.videoFile,
+              position,
+              published,
+              existing?.id,
+            );
+          } else if (existing && (existing.videoUrl || existing.uploaded)) {
+            await this.api.updateLesson(courseId, existing.id, {
+              name: title,
+              position,
+              published,
+            });
+          } else {
+            this.formError.set('Choose a video file to upload.');
+            return;
+          }
+        } else {
+          const video = this.collectVideo();
+          if ('error' in video) {
+            this.formError.set(video.error);
+            return;
+          }
+          const externalUrl = video.videoUrl ?? (video.videoId ? `https://www.youtube.com/watch?v=${video.videoId}` : '');
+          if (!externalUrl) {
+            this.formError.set('Paste a YouTube link or a direct video link ending in .mp4 or .webm.');
+            return;
+          }
+          if (existing) {
+            await this.api.updateLesson(courseId, existing.id, {
+              name: title,
+              position,
+              published,
+              externalUrl,
+            });
+          } else {
+            await this.api.createLinkLesson(courseId, {
+              name: title,
+              description,
+              type: 'TUTORIAL',
+              sectionName,
+              position,
+              externalUrl,
+              published,
+            });
+          }
+        }
+        await this.finishRemote(courseId, `Saved "${title}".`);
+        return;
+      }
+
+      // Article / PDF attachment.
+      const content = this.form.controls.articleContent.value.trim();
+      if (this.pdfFile) {
+        await this.uploadLessonFile(
+          courseId,
+          sectionName,
+          'ATTACHMENT',
+          title,
+          description,
+          this.pdfFile,
+          position,
+          published,
+          existing?.id,
+        );
+      } else if (existing && (existing.fileUrl || existing.type === 'pdf')) {
+        await this.api.updateLesson(courseId, existing.id, {
+          name: title,
+          position,
+          published,
+          ...(content ? { content } : {}),
+        });
+      } else if (content) {
+        if (existing) {
+          await this.api.updateLesson(courseId, existing.id, {
+            name: title,
+            position,
+            published,
+            content,
+          });
+        } else {
+          await this.api.createLinkLesson(courseId, {
+            name: title,
+            description,
+            type: 'ATTACHMENT',
+            sectionName,
+            position,
+            content,
+            published,
+          });
+        }
+      } else {
+        this.formError.set('Write the article content or attach a PDF before saving.');
+        return;
+      }
+
+      await this.finishRemote(courseId, `Saved "${title}".`);
+    } catch (error) {
+      this.formError.set(formatSaveError(error));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  private positionOf(course: Course, lessonId: string): number {
+    const ordered = course.sections.flatMap((section) =>
+      section.lectures.flatMap((lecture) => lecture.items),
+    );
+    const index = ordered.findIndex((item) => item.id === lessonId);
+    return index >= 0 ? index + 1 : nextLessonPosition(course);
+  }
+
+  /**
+   * Upload flow: request a presigned PUT URL, upload the file to S3/MinIO, then
+   * confirm the upload through the S3 webhook handler (locally simulated via the
+   * e2e confirm endpoint) which creates the material and lesson.
+   */
+  private async uploadLessonFile(
+    courseId: string,
+    sectionName: string,
+    apiType: 'TUTORIAL' | 'ATTACHMENT',
+    title: string,
+    description: string,
+    file: File,
+    position: number,
+    published: boolean,
+    replaceLessonId?: string,
+  ): Promise<void> {
+    const contentType =
+      file.type || (apiType === 'ATTACHMENT' ? 'application/pdf' : 'video/mp4');
+    // When replacing an existing uploaded material, create the new lesson at a
+    // temporary position first so the unique (course_id, name, position)
+    // constraint does not collide with the lesson we are about to delete.
+    const replacing = !!replaceLessonId;
+    const uploadPosition = replacing
+      ? position + 100000 + Math.floor(Math.random() * 100000)
+      : position;
+    const intent = await this.api.createUploadIntent({
+      fileName: file.name,
+      contentType,
+      sizeBytes: file.size,
+      courseId,
+      type: apiType,
+      lessonName: title,
+      lessonDescription: description || title,
+      sectionName,
+      position: uploadPosition,
+    });
+    const etag = await this.api.uploadFileToPresignedUrl(intent, file);
+    const confirmed = await this.api.confirmUpload(intent.objectKey, file.size, etag ?? undefined);
+    if (!confirmed.lessonId) {
+      throw new Error('Upload succeeded but the lesson was not confirmed yet. Please try again.');
+    }
+    if (replaceLessonId && replaceLessonId !== confirmed.lessonId) {
+      await this.api.deleteLesson(courseId, replaceLessonId);
+    }
+    const patch: { published?: boolean; position?: number } = {};
+    if (!published) patch.published = false;
+    if (replacing) patch.position = position;
+    if (Object.keys(patch).length) {
+      await this.api.updateLesson(courseId, confirmed.lessonId, patch);
+    }
+  }
+
+  private async finishRemote(courseId: string, notice: string): Promise<void> {
+    await this.portalService.loadCourse(courseId);
+    this.notifyAndReturn(notice, courseId);
+  }
+
+  private notifyAndReturn(notice: string, courseIdOverride?: string): void {
+    const courseId = courseIdOverride ?? this.courseId();
+    const queryParams: Record<string, string> = { notice };
+    if (this.folderParam) queryParams['folder'] = this.folderParam;
     void this.router.navigate(
-      courseId ? ['/instructor-portal', 'courses', courseId] : ['/instructor-portal', 'courses'],
-      { queryParams: { notice } },
+      courseId ? this.studioUrl(courseId) : (this.isAdminStudio ? ['/admin', 'courses'] : ['/instructor-portal', 'courses']),
+      { queryParams },
     );
   }
 }

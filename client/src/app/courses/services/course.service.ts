@@ -69,6 +69,25 @@ export class CourseService {
     return this.coursesState().find((course) => course.id === id);
   }
 
+  /** Replaces the store with courses loaded from the backend (instructor studio scope). */
+  setApiCourses(courses: Course[]): void {
+    this.coursesState.set(courses);
+  }
+
+  /** Inserts or replaces a single backend-backed course. */
+  upsertApiCourse(course: Course): void {
+    this.coursesState.update((list) => {
+      const exists = list.some((entry) => entry.id === course.id);
+      return exists
+        ? list.map((entry) => (entry.id === course.id ? course : entry))
+        : [course, ...list];
+    });
+  }
+
+  removeCourseById(courseId: string): void {
+    this.coursesState.update((list) => list.filter((course) => course.id !== courseId));
+  }
+
   createCourse(input: CreateCourseInput): Course {
     const id = `course-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const codePrefix = input.subject.trim().slice(0, 3).toUpperCase() || 'CRS';
@@ -180,17 +199,32 @@ export class CourseService {
     const cleanTitle = title.trim();
     if (!cleanTitle) return null;
 
+    const course = this.getCourseById(courseId);
+    const isRemote = course?.source === 'api';
     const section: Section = {
-      id: `${courseId}-sec-${Date.now()}`,
+      id: isRemote ? `sec:${cleanTitle}` : `${courseId}-sec-${Date.now()}`,
       title: cleanTitle,
-      lectures: [],
+      // API-backed courses synthesize one lecture per section (backend has flat lessons).
+      lectures: isRemote
+        ? [
+            {
+              id: `lec:${cleanTitle}`,
+              title: cleanTitle,
+              description: '',
+              publishedAt: '',
+              duration: '0m',
+              price: null,
+              items: [],
+            },
+          ]
+        : [],
     };
 
     this.coursesState.update((list) =>
-      list.map((course) =>
-        course.id === courseId
-          ? { ...course, sections: [...course.sections, section], updatedAt: 'Just now' }
-          : course,
+      list.map((entry) =>
+        entry.id === courseId
+          ? { ...entry, sections: [...entry.sections, section], updatedAt: 'Just now' }
+          : entry,
       ),
     );
 
@@ -206,10 +240,21 @@ export class CourseService {
       list.map((course) => {
         if (course.id !== courseId) return course;
 
+        const isRemote = course.source === 'api';
         const sections = course.sections.map((section) => {
           if (section.id !== sectionId) return section;
           updated = true;
-          return { ...section, title: cleanTitle };
+          if (!isRemote) return { ...section, title: cleanTitle };
+          return {
+            ...section,
+            id: `sec:${cleanTitle}`,
+            title: cleanTitle,
+            lectures: section.lectures.map((lecture) => ({
+              ...lecture,
+              id: `lec:${cleanTitle}`,
+              title: cleanTitle,
+            })),
+          };
         });
 
         return updated ? { ...course, sections, updatedAt: 'Just now' } : course;
@@ -532,6 +577,46 @@ export class CourseService {
             }
           : course,
       ),
+    );
+  }
+
+  /** Marks a course as purchased/enrolled for the student. */
+  purchaseCourse(courseId: string): void {
+    this.coursesState.update((list) =>
+      list.map((course) => {
+        if (course.id !== courseId || course.isPurchased) return course;
+
+        return {
+          ...course,
+          isPurchased: true,
+          enrolledStudents: (course.enrolledStudents ?? 0) + 1,
+          updatedAt: 'Just now',
+        };
+      }),
+    );
+  }
+
+  /** Marks a lesson as completed/not completed for the student lesson page. */
+  setLessonCompleted(courseId: string, lessonId: string, completed: boolean): void {
+    this.coursesState.update((list) =>
+      list.map((course) => {
+        if (course.id !== courseId) return course;
+
+        let changed = false;
+        const sections = course.sections.map((section) => ({
+          ...section,
+          lectures: section.lectures.map((lecture) => ({
+            ...lecture,
+            items: lecture.items.map((item) => {
+              if (item.id !== lessonId) return item;
+              changed = true;
+              return item.completed === completed ? item : { ...item, completed };
+            }),
+          })),
+        }));
+
+        return changed ? { ...course, sections, updatedAt: 'Just now' } : course;
+      }),
     );
   }
 

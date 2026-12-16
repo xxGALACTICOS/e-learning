@@ -37,7 +37,7 @@ import { AccessCodeService } from '../../services/access-code.service';
 })
 export class AccessCodeDialog {
   @Input({ required: true }) courseId!: string;
-  @Input() lectureTitle = '';
+  @Input() courseTitle = '';
 
   @Output() readonly closed = new EventEmitter<void>();
   @Output() readonly unlocked = new EventEmitter<void>();

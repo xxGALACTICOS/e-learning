@@ -35,10 +35,17 @@
         <button
           type="submit"
           form="lesson-item-form"
-          class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#4378ea] px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#2f60ca]"
+          [disabled]="saving()"
+          class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#4378ea] px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#2f60ca] disabled:cursor-wait disabled:opacity-60"
         >
           <ng-icon name="heroCheckMicro" class="size-4" />
-          {{ isEditing() ? 'Save changes' : 'Save ' + typeMeta().label.toLowerCase() }}
+          {{
+            saving()
+              ? 'Saving...'
+              : isEditing()
+                ? 'Save changes'
+                : 'Save ' + typeMeta().label.toLowerCase()
+          }}
         </button>
       </div>
     </div>

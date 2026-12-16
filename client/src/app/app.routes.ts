@@ -1,9 +1,12 @@
 import { Routes } from '@angular/router';
-import { lectureAccessGuard } from './lectures/guards/lecture-access.guard';
+import {
+  adminGuard,
+  instructorGuard,
+  verifiedStudentGuard,
+} from './auth/guards/role.guard';
 import {
   coursePageTitle,
   instructorPageTitle,
-  lecturePageTitle,
   lessonEditorTitle,
   lessonPageTitle,
   portalCourseTitle,
@@ -12,7 +15,11 @@ import {
 } from './shared/page-title/page-title';
 
 export const routes: Routes = [
-  { path: 'admin', loadChildren: () => import('./admin/admin.routes').then((m) => m.adminRoutes) },
+  {
+    path: 'admin',
+    canActivate: [adminGuard],
+    loadChildren: () => import('./admin/admin.routes').then((m) => m.adminRoutes),
+  },
   { path: '', loadComponent: () => import('./home/pages/home').then((m) => m.Home), title: 'Home' },
   {
     path: 'login',
@@ -35,12 +42,14 @@ export const routes: Routes = [
   },
   {
     path: 'profile',
+    canActivate: [verifiedStudentGuard],
     loadComponent: () =>
       import('./profile/pages/profile-page/profile-page').then((m) => m.ProfilePage),
     title: 'My profile',
   },
   {
     path: 'instructor-portal',
+    canActivate: [instructorGuard],
     loadComponent: () =>
       import('./instructor-portal/pages/instructor-portal-page/instructor-portal-page').then(
         (m) => m.InstructorPortalPage,
@@ -145,6 +154,7 @@ export const routes: Routes = [
   { path: 'quiz', redirectTo: 'quiz/instructor', pathMatch: 'full' },
   {
     path: 'quiz/instructor',
+    canActivate: [instructorGuard],
     loadComponent: () =>
       import('./quiz/pages/quiz-portal-page/quiz-portal-page').then((m) => m.QuizPortalPage),
     data: { mode: 'instructor' },
@@ -152,6 +162,7 @@ export const routes: Routes = [
   },
   {
     path: 'quiz/student',
+    canActivate: [verifiedStudentGuard],
     loadComponent: () =>
       import('./quiz/pages/quiz-portal-page/quiz-portal-page').then((m) => m.QuizPortalPage),
     data: { mode: 'student' },
@@ -159,17 +170,18 @@ export const routes: Routes = [
   },
   {
     path: 'course/:courseID/lecture/:lec_id/lesson/:lesson_id',
-    loadComponent: () =>
-      import('./lessons/pages/lesson-page/lesson-page').then((m) => m.LessonPage),
-    canActivate: [lectureAccessGuard],
-    title: lessonPageTitle,
+    redirectTo: ({ params }) => `/course/${params['courseID']}/lesson/${params['lesson_id']}`,
   },
   {
     path: 'course/:courseID/lecture/:lec_id',
+    redirectTo: ({ params }) => `/course/${params['courseID']}`,
+  },
+  {
+    path: 'course/:courseID/lesson/:lesson_id',
     loadComponent: () =>
-      import('./lectures/pages/lecture-page/lecture-page').then((m) => m.LecturePage),
-    canActivate: [lectureAccessGuard],
-    title: lecturePageTitle,
+      import('./lessons/pages/lesson-page/lesson-page').then((m) => m.LessonPage),
+    canActivate: [verifiedStudentGuard],
+    title: lessonPageTitle,
   },
   {
     path: 'course/:courseID',
