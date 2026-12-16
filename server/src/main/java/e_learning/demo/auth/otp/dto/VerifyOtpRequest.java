@@ -1,18 +1,22 @@
 package e_learning.demo.auth.otp.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 
+@Schema(description = "Request to verify an SMS OTP.")
 public record VerifyOtpRequest(
-    @NotBlank
-    @Pattern(regexp = "^01[0125]\\d{8}$", message = "Enter a valid Egyptian mobile number.")
+    @Schema(example = "01012345678")
+    @NotBlank(message = "Phone number is required.")
+    @Pattern(regexp = "^01[0125][0-9]{8}$", message = "Phone number must be a valid Egyptian mobile number")
     String phone,
 
-    @NotBlank
-    @Pattern(regexp = "^[0-9]{6}$", message = "The verification code must contain exactly 6 digits.")
+    @Schema(example = "123456")
+    @NotBlank(message = "OTP code is required.")
+    @Pattern(regexp = "^[0-9]{6}$", message = "OTP code must be exactly 6 digits")
     String code,
 
-    @NotBlank
+    @Schema(description = "OTP purpose (SIGNUP or PASSWORD_RESET)", example = "SIGNUP")
+    @NotBlank(message = "Purpose is required.")
     String purpose
-) {
-}
+) {}

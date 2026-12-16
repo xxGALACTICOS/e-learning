@@ -46,12 +46,13 @@ public class LessonController {
 
     @PostMapping
     @Operation(
-            summary = "Create a lesson from an uploaded S3 object",
-            description = "Creates a lesson (and its material record) for a course using an S3 object key from the upload flow. " +
-                    "Requires ADMIN or TEACHER JWT. Supported lesson types: TUTORIAL, ATTACHMENT, HOMEWORK. " +
-                    "QUIZ is rejected by this endpoint (use the quiz creation endpoint). " +
-                    "The course must exist; the objectKey should point to the uploaded file in S3.",
-            security = @SecurityRequirement(name = "bearerAuth"))
+            summary = "Create a lesson (upload, YouTube link, or reused material)",
+            description = "Creates a lesson (and its material record) for a course. Requires ADMIN or TEACHER JWT. " +
+                    "Supported lesson types: TUTORIAL, ATTACHMENT, HOMEWORK. QUIZ is rejected (use quiz endpoint). " +
+                    "TUTORIAL supports 3 modes: (1) new upload via objectKey+sizeBytes(+contentType), " +
+                    "(2) YouTube via youtubeUrl, (3) reuse an existing uploaded material via materialId or an existing objectKey. " +
+                    "ATTACHMENT/HOMEWORK require objectKey+sizeBytes.",
+            security = @SecurityRequirement(name = "cookieAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Lesson created",
                     content = @Content(schema = @Schema(implementation = LessonResponse.class))),
@@ -83,7 +84,7 @@ public class LessonController {
             summary = "List lessons for a course (ordered)",
             description = "Returns all lessons for the given course ordered by position ASC. " +
                     "Returns 404 if the course does not exist.",
-            security = @SecurityRequirement(name = "bearerAuth"))
+            security = @SecurityRequirement(name = "cookieAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "List of lessons (may be empty)",
                     content = @Content(array = @ArraySchema(schema = @Schema(implementation = LessonResponse.class)))),
@@ -104,7 +105,7 @@ public class LessonController {
             summary = "Get lesson details",
             description = "Returns a single lesson (scoped to the course) including resolved material metadata " +
                     "(objectKey/url/contentType/sizeBytes) when available.",
-            security = @SecurityRequirement(name = "bearerAuth"))
+            security = @SecurityRequirement(name = "cookieAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Lesson details",
                     content = @Content(schema = @Schema(implementation = LessonDetailResponse.class))),
@@ -124,7 +125,7 @@ public class LessonController {
             summary = "Partially update a lesson",
             description = "Updates lesson metadata only (name, description, sectionName, position). " +
                     "Requires ADMIN or TEACHER JWT. Does not change lesson type or material.",
-            security = @SecurityRequirement(name = "bearerAuth"))
+            security = @SecurityRequirement(name = "cookieAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Lesson updated",
                     content = @Content(schema = @Schema(implementation = LessonResponse.class))),
@@ -155,7 +156,7 @@ public class LessonController {
             summary = "Delete a lesson",
             description = "Deletes a lesson from a course. Requires ADMIN or TEACHER JWT. " +
                     "Note: this removes the lesson row only; it does not delete the material row or the S3 object.",
-            security = @SecurityRequirement(name = "bearerAuth"))
+            security = @SecurityRequirement(name = "cookieAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Lesson deleted", content = @Content),
             @ApiResponse(responseCode = "401", description = "Missing or invalid JWT", content = @Content),
@@ -179,7 +180,7 @@ public class LessonController {
             description = "Returns a temporary presigned S3 GET URL for the lesson material. " +
                     "Requires STUDENT JWT and the student must be enrolled in the course. " +
                     "The lesson must belong to the course and its material must have an objectKey.",
-            security = @SecurityRequirement(name = "bearerAuth"))
+            security = @SecurityRequirement(name = "cookieAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Presigned watch URL",
                     content = @Content(schema = @Schema(implementation = LessonWatchResponse.class))),

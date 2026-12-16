@@ -12,10 +12,19 @@ import e_learning.demo.Upload.dtos.UploadResponse;
 import e_learning.demo.auth.AuthenticatedUser;
 import e_learning.demo.auth.CurrentUser;
 import e_learning.demo.user.Role;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/v1/uploads")
+@Tag(name = "Uploads", description = "Presigned S3 upload-intent endpoints for lesson materials.")
 public class UploadController {
 
     private final UploadService uploadService;
@@ -25,8 +34,20 @@ public class UploadController {
     }
 
     @PostMapping
+    @Operation(summary = "Create upload intent (presigned PUT URL)",
+            description = "Protected: ADMIN or TEACHER. Returns a presigned S3 PUT URL and objectKey. Requires Idempotency-Key header. QUIZ uploads are not supported. After upload to S3, the S3 webhook confirms and creates the material+lesson.",
+            security = @SecurityRequirement(name = "cookieAuth"))
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Upload intent created/replayed", content = @Content(schema = @Schema(implementation = UploadResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Invalid request / missing Idempotency-Key / unsupported type", content = @Content),
+            @ApiResponse(responseCode = "401", description = "Not authenticated", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Not ADMIN/TEACHER", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Course not found", content = @Content),
+            @ApiResponse(responseCode = "409", description = "Idempotency-Key reused with different payload", content = @Content)
+    })
     public ResponseEntity<UploadResponse> createUpload(
-            @CurrentUser AuthenticatedUser currentUser,
+            @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser,
+            @Parameter(description = "Idempotency key for safe retries.", required = true, example = "upload-req-001")
             @RequestHeader("Idempotency-Key") String idempotencyKey,
             @Valid @RequestBody CreateUploadRequest request) {
         currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);

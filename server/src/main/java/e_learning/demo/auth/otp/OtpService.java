@@ -2,12 +2,16 @@ package e_learning.demo.auth.otp;
 
 import e_learning.demo.auth.otp.dto.OtpPurpose;
 import e_learning.demo.auth.otp.dto.OtpResponse;
-import e_learning.demo.auth.otp.provider.AuthevoOtpService;
+import e_learning.demo.auth.otp.provider.SmsMessageService;
 import e_learning.demo.user.UserAccountRepository;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -40,7 +44,9 @@ public class OtpService {
 
     private final StringRedisTemplate redis;
     private final UserAccountRepository users;
-    private final AuthevoOtpService authevo;
+    private final SmsMessageService smsMessageService;
+    private final OtpCodeGenerator codeGenerator;
+    private final String otpSecret;
 
     @Value("${otp.code-ttl-seconds:600}")
     private int otpTtlSeconds = 600;
@@ -54,17 +60,18 @@ public class OtpService {
     @Value("${otp.max-per-hour:5}")
     private int maxPerHour = 5;
 
-    @Value("${authevo.language:en}")
-    private String language = "en";
-
     public OtpService(
         StringRedisTemplate redis,
         UserAccountRepository users,
-        AuthevoOtpService authevo
+        SmsMessageService smsMessageService,
+        OtpCodeGenerator codeGenerator,
+        @Value("${jwt.secret:}") String otpSecret
     ) {
         this.redis = redis;
         this.users = users;
-        this.authevo = authevo;
+        this.smsMessageService = smsMessageService;
+        this.codeGenerator = codeGenerator;
+        this.otpSecret = otpSecret;
     }
 
     public OtpResponse send(String phone, OtpPurpose purpose) {
@@ -119,60 +126,28 @@ public class OtpService {
             );
         }
 
+        String code = codeGenerator.generate();
+        String digest = hash(code, phone, purpose);
+
         try {
-            int providerExpiry = authevo.send(phone, language);
-            int effectiveExpiry = providerExpiry > 0 ? providerExpiry : otpTtlSeconds;
+            smsMessageService.sendOtp(phone, code);
 
             redis.delete(pendingKey);
+            redis.opsForHash().put(pendingKey, "digest", digest);
             redis.opsForHash().put(pendingKey, "attempts", "0");
-            redis.expire(pendingKey, Duration.ofSeconds(effectiveExpiry));
+            redis.expire(pendingKey, Duration.ofSeconds(otpTtlSeconds));
 
             return new OtpResponse(
                 "Verification code sent successfully.",
-                effectiveExpiry,
+                otpTtlSeconds,
                 resendCooldownSeconds
-            );
-        } catch (AuthevoOtpService.ProviderRequestException exception) {
-            redis.delete(cooldownKey);
-            String code = exception.getErrorCode();
-            log.warn("WhatsApp OTP provider rejected send request: HTTP {}, code={}",
-                exception.getStatusCode(), code == null ? "unavailable" : code);
-
-            if ("CHANNEL_NOT_LINKED".equals(code)) {
-                throw new ResponseStatusException(
-                    HttpStatus.BAD_GATEWAY,
-                    "WhatsApp delivery is not available for this number right now. Please try again later."
-                );
-            }
-            if (exception.getStatusCode() == 401) {
-                throw new ResponseStatusException(
-                    HttpStatus.BAD_GATEWAY,
-                    "The OTP service configuration is invalid. Please contact support."
-                );
-            }
-            if (exception.getStatusCode() == 429) {
-                throw new ResponseStatusException(
-                    HttpStatus.TOO_MANY_REQUESTS,
-                    "The OTP service is temporarily rate-limited. Please try again later."
-                );
-            }
-            if (exception.getStatusCode() == 400 || exception.getStatusCode() == 422) {
-                throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "The WhatsApp OTP service rejected the phone number or request. Check the number and try again."
-                );
-            }
-            throw new ResponseStatusException(
-                HttpStatus.BAD_GATEWAY,
-                "Could not send the verification code through WhatsApp. Please try again later."
             );
         } catch (RuntimeException exception) {
             redis.delete(cooldownKey);
-            log.error("WhatsApp OTP send failed before a successful provider response: {}",
-                exception.getClass().getSimpleName());
+            log.error("SMS OTP send failed: {}", exception.getClass().getSimpleName());
             throw new ResponseStatusException(
                 HttpStatus.BAD_GATEWAY,
-                "Could not send the verification code through WhatsApp. Please try again later."
+                "Could not send the verification code by SMS. Please try again later."
             );
         }
     }
@@ -190,27 +165,13 @@ public class OtpService {
         }
 
         String pendingKey = pendingKey(phone, purpose);
-        if (!Boolean.TRUE.equals(redis.hasKey(pendingKey))) {
+        Object storedDigest = redis.opsForHash().get(pendingKey, "digest");
+        if (!(storedDigest instanceof String expectedDigest)) {
             throw badRequest("The code is incorrect or has expired.");
         }
 
-        final boolean verified;
-        try {
-            verified = authevo.verify(phone, code);
-        } catch (AuthevoOtpService.VerificationRateLimitException exception) {
-            throw new ResponseStatusException(
-                HttpStatus.TOO_MANY_REQUESTS,
-                "Too many verification attempts. Please wait before trying again."
-            );
-        } catch (RuntimeException exception) {
-            log.error("WhatsApp OTP verification failed: {}", exception.getClass().getSimpleName());
-            throw new ResponseStatusException(
-                HttpStatus.BAD_GATEWAY,
-                "The verification service is temporarily unavailable. Please try again."
-            );
-        }
-
-        if (!verified) {
+        String actualDigest = hash(code, phone, purpose);
+        if (!MessageDigest.isEqual(expectedDigest.getBytes(StandardCharsets.UTF_8), actualDigest.getBytes(StandardCharsets.UTF_8))) {
             Long attempts = redis.execute(
                 VERIFY_ATTEMPT_SCRIPT,
                 List.of(pendingKey),
@@ -250,6 +211,22 @@ public class OtpService {
             throw badRequest(
                 "The verification session is invalid or has expired. Verify your phone again."
             );
+        }
+    }
+
+    private String hash(String code, String phone, OtpPurpose purpose) {
+        if (otpSecret == null || otpSecret.isBlank()) {
+            throw new IllegalStateException("JWT_SECRET must be configured for OTP hashing.");
+        }
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(otpSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            byte[] bytes = mac.doFinal((purpose.name() + ":" + phone + ":" + code).getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(bytes.length * 2);
+            for (byte b : bytes) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to hash OTP", e);
         }
     }
 

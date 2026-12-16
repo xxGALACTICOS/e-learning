@@ -5,9 +5,11 @@ import e_learning.demo.user.UserAccountRepository;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -29,15 +31,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         HttpServletResponse response,
         FilterChain chain
     ) throws ServletException, IOException {
-        String authorizationHeader = request.getHeader("Authorization");
+        String token = extractTokenFromCookie(request);
 
-        if (
-            authorizationHeader != null
-                && authorizationHeader.startsWith("Bearer ")
-                && SecurityContextHolder.getContext().getAuthentication() == null
-        ) {
+        if (token != null && SecurityContextHolder.getContext().getAuthentication() == null) {
             try {
-                Long userId = jwtService.extractUserId(authorizationHeader.substring(7));
+                Long userId = jwtService.extractUserId(token);
 
                 userRepository.findByIdAndDeletedAtIsNull(userId).ifPresent(user -> {
                     // Student controllers currently use the student's phone as the principal.
@@ -70,5 +68,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         chain.doFilter(request, response);
+    }
+
+    private String extractTokenFromCookie(HttpServletRequest request) {
+        Cookie[] cookies = request.getCookies();
+        if (cookies == null) {
+            return null;
+        }
+        return Arrays.stream(cookies)
+                .filter(c -> AuthCookieService.COOKIE_NAME.equals(c.getName()))
+                .map(Cookie::getValue)
+                .filter(v -> v != null && !v.isBlank())
+                .findFirst()
+                .orElse(null);
     }
 }

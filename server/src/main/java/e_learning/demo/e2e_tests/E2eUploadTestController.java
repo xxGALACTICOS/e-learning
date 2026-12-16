@@ -13,10 +13,13 @@ import e_learning.demo.Course.dtos.CreateCourseRequest;
 import e_learning.demo.Upload.dtos.CreateUploadRequest;
 import e_learning.demo.Upload.dtos.UploadResponse;
 import e_learning.demo.Webhook.dtos.WebhookResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/v1/e2e")
+@Tag(name = "E2E Test", description = "Public (no auth) test endpoints for local/e2e flows. Not for production use.")
 public class E2eUploadTestController {
 
     private final E2eTestService e2eTestService;
@@ -25,15 +28,15 @@ public class E2eUploadTestController {
         this.e2eTestService = e2eTestService;
     }
 
-    /** Creates (or returns) a mock course so the upload flow has a real courseId. */
     @PostMapping("/courses/mock")
+    @Operation(summary = "[E2E] Create/get mock course", description = "Public test endpoint (no auth).")
     public ResponseEntity<Course> createMockCourse(@RequestBody(required = false) CreateCourseRequest request) {
         Course course = request == null ? this.e2eTestService.ensureMockCourse() : this.e2eTestService.createMockCourse(request);
         return ResponseEntity.ok(course);
     }
 
-    /** No-auth upload intent (same logic as real upload). */
     @PostMapping("/uploads")
+    @Operation(summary = "[E2E] Create upload intent", description = "Public test endpoint (no auth). Same logic as real upload.")
     public ResponseEntity<UploadResponse> createUpload(
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody CreateUploadRequest request) {
@@ -43,17 +46,14 @@ public class E2eUploadTestController {
         return ResponseEntity.ok(this.e2eTestService.createUpload(key, request));
     }
 
-    /**
-     * No-auth confirmation step for local testing (simulates S3 webhook effect).
-     * Creates material + lesson + links to course for the given uploaded objectKey.
-     */
     @PostMapping("/uploads/confirm")
+    @Operation(summary = "[E2E] Confirm upload (simulate S3 webhook)", description = "Public test endpoint (no auth). Materializes lesson from pending upload.")
     public ResponseEntity<WebhookResponse> confirmUpload(@RequestBody ConfirmUploadRequest request) {
         return ResponseEntity.ok(this.e2eTestService.confirmUpload(request.objectKey(), request.sizeBytes(), request.etag()));
     }
 
-    /** Convenience: confirm by path object key (URL-encoded). */
     @PostMapping("/uploads/confirm/{*objectKey}")
+    @Operation(summary = "[E2E] Confirm upload by object key", description = "Public test endpoint (no auth).")
     public ResponseEntity<WebhookResponse> confirmUploadByPath(@PathVariable("objectKey") String objectKey) {
         String normalized = objectKey.startsWith("/") ? objectKey.substring(1) : objectKey;
         return ResponseEntity.ok(this.e2eTestService.confirmUpload(normalized, null, null));

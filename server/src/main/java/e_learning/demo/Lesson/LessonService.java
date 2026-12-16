@@ -79,7 +79,7 @@ public class LessonService {
                 .orElseThrow(() -> new EntityNotFoundException("Course not found: " + courseId));
 
         String materialId = switch (request.type()) {
-            case TUTORIAL -> createTutorial(request);
+            case TUTORIAL -> createTutorialMaterial(request);
             case ATTACHMENT -> createAttachment(request);
             case HOMEWORK -> createHomework(request);
             case QUIZ -> throw new BadRequestException("Quiz lessons are not supported yet");
@@ -150,6 +150,16 @@ public class LessonService {
         MaterialInfo material = resolveMaterial(lesson);
 
         if (!StringUtils.hasText(material.objectKey())) {
+            if (StringUtils.hasText(material.url())) {
+                return new LessonWatchResponse(
+                        lesson.getId(),
+                        lesson.getMaterialId(),
+                        null,
+                        material.url(),
+                        material.contentType(),
+                        material.sizeBytes(),
+                        0L);
+            }
             throw new BadRequestException("Lesson material does not have an object key");
         }
 
@@ -243,31 +253,85 @@ public class LessonService {
         };
     }
 
-    private String createTutorial(CreateLessonFromUploadRequest request) {
+    private String createTutorialMaterial(CreateLessonFromUploadRequest request) {
+        boolean hasYoutube = StringUtils.hasText(request.youtubeUrl());
+        boolean hasObjectKey = StringUtils.hasText(request.objectKey());
+        boolean hasMaterialId = StringUtils.hasText(request.materialId());
+
+        int modes = (hasYoutube ? 1 : 0) + (hasObjectKey ? 1 : 0) + (hasMaterialId ? 1 : 0);
+        if (modes != 1) {
+            throw new BadRequestException("Provide exactly one of youtubeUrl, objectKey, or materialId for a TUTORIAL lesson");
+        }
+
+        if (hasMaterialId) {
+            Tutorial existing = this.tutorialRepository.findById(request.materialId().trim())
+                    .orElseThrow(() -> new EntityNotFoundException("Tutorial material not found: " + request.materialId()));
+            return existing.getId();
+        }
+
+        if (hasYoutube) {
+            String url = request.youtubeUrl().trim();
+            if (!isSupportedYoutubeUrl(url)) {
+                throw new BadRequestException("youtubeUrl must be a valid YouTube link");
+            }
+            Tutorial tutorial = new Tutorial(null, url, null, "video/youtube");
+            return this.tutorialRepository.save(tutorial).getId();
+        }
+
+        // objectKey: reuse existing uploaded material if present, otherwise create a new one.
+        String objectKey = request.objectKey().trim();
+        var existingByKey = this.tutorialRepository.findByObjectKey(objectKey);
+        if (existingByKey.isPresent()) {
+            return existingByKey.get().getId();
+        }
+
+        if (request.sizeBytes() == null || request.sizeBytes() < 1) {
+            throw new BadRequestException("sizeBytes is required when objectKey is provided for a new upload");
+        }
         Tutorial tutorial = new Tutorial(
-                request.objectKey(),
-                buildPublicUrl(request.objectKey()),
+                objectKey,
+                buildPublicUrl(objectKey),
                 request.sizeBytes(),
                 request.contentType());
         return this.tutorialRepository.save(tutorial).getId();
     }
 
+    private boolean isSupportedYoutubeUrl(String url) {
+        String u = url.toLowerCase();
+        return u.startsWith("https://www.youtube.com/") || u.startsWith("https://youtube.com/")
+                || u.startsWith("https://youtu.be/") || u.startsWith("https://m.youtube.com/");
+    }
+
     private String createAttachment(CreateLessonFromUploadRequest request) {
+        requireUploadedObject(request, "ATTACHMENT");
         Attachment attachment = new Attachment(
-                request.objectKey(),
-                buildPublicUrl(request.objectKey()),
+                request.objectKey().trim(),
+                buildPublicUrl(request.objectKey().trim()),
                 request.sizeBytes(),
                 request.contentType());
         return this.attachmentRepository.save(attachment).getId();
     }
 
     private String createHomework(CreateLessonFromUploadRequest request) {
+        requireUploadedObject(request, "HOMEWORK");
         Homework homework = new Homework(
-                request.objectKey(),
-                buildPublicUrl(request.objectKey()),
+                request.objectKey().trim(),
+                buildPublicUrl(request.objectKey().trim()),
                 request.sizeBytes(),
                 request.contentType());
         return this.homeworkRepository.save(homework).getId();
+    }
+
+    private void requireUploadedObject(CreateLessonFromUploadRequest request, String type) {
+        if (StringUtils.hasText(request.youtubeUrl()) || StringUtils.hasText(request.materialId())) {
+            throw new BadRequestException(type + " lessons do not support youtubeUrl or materialId");
+        }
+        if (!StringUtils.hasText(request.objectKey())) {
+            throw new BadRequestException("objectKey is required for " + type + " lessons");
+        }
+        if (request.sizeBytes() == null || request.sizeBytes() < 1) {
+            throw new BadRequestException("sizeBytes is required when objectKey is provided");
+        }
     }
 
     private String buildPublicUrl(String objectKey) {

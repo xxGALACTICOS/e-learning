@@ -14,10 +14,19 @@ import e_learning.demo.Lesson.Types.Quiz.dto.QuizMaterialResponse;
 import e_learning.demo.auth.AuthenticatedUser;
 import e_learning.demo.auth.CurrentUser;
 import e_learning.demo.user.Role;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/v1/courses/{courseId}/quizzes")
+@Tag(name = "Quizzes", description = "Quiz creation and quiz-taking endpoints.")
 public class QuizController {
 
     private final QuizService quizService;
@@ -27,9 +36,19 @@ public class QuizController {
     }
 
     @PostMapping
+    @Operation(summary = "Create a quiz lesson",
+            description = "Protected: ADMIN or TEACHER (cookieAuth). Creates a QUIZ lesson with questions (optionally including imageObjectKey per question).",
+            security = @SecurityRequirement(name = "cookieAuth"))
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Quiz created", content = @Content(schema = @Schema(implementation = QuizMaterialResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Invalid request", content = @Content),
+            @ApiResponse(responseCode = "401", description = "Not authenticated", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Not ADMIN/TEACHER", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Course not found", content = @Content)
+    })
     public ResponseEntity<QuizMaterialResponse> createQuiz(
-            @PathVariable String courseId,
-            @CurrentUser AuthenticatedUser currentUser,
+            @Parameter(description = "Course ID", required = true) @PathVariable String courseId,
+            @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser,
             @Valid @RequestBody CreateQuizRequest request) {
         currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
         QuizMaterialResponse response = this.quizService.createQuiz(courseId, request);

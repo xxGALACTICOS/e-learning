@@ -47,6 +47,7 @@ public class SecurityConfig {
                 .requestMatchers(
                     "/api/auth/register",
                     "/api/auth/login",
+                    "/api/auth/logout",
                     "/api/auth/reset-password",
                     "/api/auth/otp/**"
                 ).permitAll()
@@ -114,7 +115,7 @@ public class SecurityConfig {
         configuration.setAllowedHeaders(List.of(
             "Authorization", "Content-Type", "Idempotency-Key", "Accept", "Origin", "X-Requested-With"
         ));
-        configuration.setAllowCredentials(false);
+        configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

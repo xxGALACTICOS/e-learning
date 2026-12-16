@@ -6,7 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
-@Schema(description = "Request body for creating a lesson from an already-uploaded S3 object. The upload must be completed (and normally confirmed by the S3 webhook) before/around lesson creation in the production flow.")
+@Schema(description = "Request body for creating a lesson. For TUTORIAL: provide either youtubeUrl, materialId (reuse existing uploaded material), or objectKey+sizeBytes (new uploaded S3 object). For ATTACHMENT/HOMEWORK: provide objectKey+sizeBytes.")
 public record CreateLessonFromUploadRequest(
         @Schema(description = "Lesson title.", example = "Introduction to Algebra", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotBlank String name,
@@ -23,12 +23,18 @@ public record CreateLessonFromUploadRequest(
         @Schema(description = "Lesson position/order within the course (1-based recommended). Must be unique per course+name+position.", example = "1", minimum = "1", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull @Positive Integer position,
 
-        @Schema(description = "S3 object key returned by the upload-intent endpoint. This is used to locate the uploaded file.", example = "courses/abc123/tutorials/uuid-intro.mp4", requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotBlank String objectKey,
+        @Schema(description = "S3 object key for a newly uploaded file. Required for ATTACHMENT/HOMEWORK and for TUTORIAL when using upload flow.", example = "courses/abc123/tutorials/uuid-intro.mp4")
+        String objectKey,
 
-        @Schema(description = "File size in bytes.", example = "104857600", minimum = "1", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "File size in bytes (required when objectKey is provided for a new upload).", example = "104857600", minimum = "1")
         @Positive Long sizeBytes,
 
-        @Schema(description = "MIME type of the uploaded file.", example = "video/mp4", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
-        String contentType) {
+        @Schema(description = "MIME type of the uploaded file.", example = "video/mp4")
+        String contentType,
+
+        @Schema(description = "YouTube video URL (TUTORIAL only).", example = "https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+        String youtubeUrl,
+
+        @Schema(description = "Existing material ID to reuse (TUTORIAL only, avoids re-upload).", example = "9f8e7d6c-5b4a-3210-fedc-ba0987654321")
+        String materialId) {
 }

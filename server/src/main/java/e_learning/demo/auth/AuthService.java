@@ -33,8 +33,11 @@ public class AuthService {
     private final JwtService jwtService;
     private final OtpService otpService;
 
+    public record AuthResult(String token, AuthResponse response) {
+    }
+
     @Transactional
-    public AuthResponse register(RegisterRequest request) {
+    public AuthResult register(RegisterRequest request) {
         otpService.consumeVerificationTicket(
             request.getVerificationToken(),
             request.getPhone(),
@@ -60,11 +63,11 @@ public class AuthService {
         student.setYear(request.getYear());
 
         Student savedStudent = studentService.createStudent(student);
-        return response(user, savedStudent.getId(), savedStudent);
+        return result(user, savedStudent.getId(), savedStudent);
     }
 
     @Transactional(readOnly = true)
-    public AuthResponse login(LoginRequest request) {
+    public AuthResult login(LoginRequest request) {
         String identifier = request.getIdentifier().trim();
         UserAccount user = (identifier.contains("@")
             ? userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(identifier)
@@ -78,7 +81,7 @@ public class AuthService {
         if (user.getRole() == Role.STUDENT) {
             Student student = studentService.findByPhone(user.getPhone())
                 .orElseThrow(this::invalidCredentials);
-            return response(user, student.getId(), student);
+            return result(user, student.getId(), student);
         }
 
         if (user.getRole() == Role.TEACHER) {
@@ -88,13 +91,13 @@ public class AuthService {
                     HttpStatus.FORBIDDEN,
                     "Your teacher account is pending admin approval or has been rejected."
                 ));
-            return response(user, teacher.getId(), null);
+            return result(user, teacher.getId(), null);
         }
 
         if (user.getRole() == Role.ADMIN) {
             var admin = adminRepository.findByUserAccount_Id(user.getId())
                 .orElseThrow(this::invalidCredentials);
-            return response(user, admin.getId(), null);
+            return result(user, admin.getId(), null);
         }
 
         throw invalidCredentials();
@@ -122,9 +125,9 @@ public class AuthService {
         );
     }
 
-    private AuthResponse response(UserAccount user, Long profileId, Student student) {
-        return new AuthResponse(
-            jwtService.generateToken(user.getId()),
+    private AuthResult result(UserAccount user, Long profileId, Student student) {
+        String token = jwtService.generateToken(user.getId());
+        AuthResponse response = new AuthResponse(
             profileId,
             user.getFirstName(),
             user.getLastName(),
@@ -132,5 +135,6 @@ public class AuthService {
             student == null ? null : student.getYear(),
             user.getRole()
         );
+        return new AuthResult(token, response);
     }
 }

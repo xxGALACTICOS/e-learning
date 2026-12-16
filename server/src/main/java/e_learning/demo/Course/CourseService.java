@@ -10,16 +10,44 @@ import org.springframework.util.StringUtils;
 
 import e_learning.demo.Course.dtos.CreateCourseRequest;
 import e_learning.demo.Course.dtos.UpdateCourseRequest;
+import e_learning.demo.Course.dtos.CourseLessonsResponse;
+import e_learning.demo.Course.dtos.MaterialResponse;
+import e_learning.demo.Lesson.Lesson;
+import e_learning.demo.Lesson.LessonRepository;
+import e_learning.demo.Lesson.LessonService;
+import e_learning.demo.Lesson.Types.Attachment.AttachmentRepository;
+import e_learning.demo.Lesson.Types.Homework.HomeworkRepository;
+import e_learning.demo.Lesson.Types.Tutorial.TutorialRepository;
+import e_learning.demo.Lesson.dtos.LessonDetailResponse;
 import e_learning.demo.constants.GradeEnum;
 import jakarta.persistence.EntityNotFoundException;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Service
 public class CourseService {
 
     private final CourseRepository courseRepository;
+    private final LessonRepository lessonRepository;
+    private final LessonService lessonService;
+    private final TutorialRepository tutorialRepository;
+    private final AttachmentRepository attachmentRepository;
+    private final HomeworkRepository homeworkRepository;
 
-    public CourseService(CourseRepository courseRepository) {
+    public CourseService(
+            CourseRepository courseRepository,
+            LessonRepository lessonRepository,
+            LessonService lessonService,
+            TutorialRepository tutorialRepository,
+            AttachmentRepository attachmentRepository,
+            HomeworkRepository homeworkRepository) {
         this.courseRepository = courseRepository;
+        this.lessonRepository = lessonRepository;
+        this.lessonService = lessonService;
+        this.tutorialRepository = tutorialRepository;
+        this.attachmentRepository = attachmentRepository;
+        this.homeworkRepository = homeworkRepository;
     }
 
     public Course createCourse(CreateCourseRequest request) {
@@ -86,5 +114,64 @@ public class CourseService {
             throw new EntityNotFoundException("Course not found: " + id);
         }
         this.courseRepository.deleteById(id);
+    }
+
+    @Transactional(readOnly = true)
+    public CourseLessonsResponse getCourseWithLessons(String courseId) {
+        Course course = getCourseById(courseId);
+        List<Lesson> lessons = this.lessonRepository.findByCourseIdOrderByPositionAsc(courseId);
+        List<LessonDetailResponse> details = lessons.stream()
+                .map(l -> this.lessonService.getLessonDetails(courseId, l.getId()))
+                .toList();
+        return CourseLessonsResponse.from(course, details);
+    }
+
+    @Transactional(readOnly = true)
+    public List<MaterialResponse> getCourseMaterials(String courseId) {
+        getCourseById(courseId);
+        List<Lesson> lessons = this.lessonRepository.findByCourseIdOrderByPositionAsc(courseId);
+        List<MaterialResponse> materials = new ArrayList<>();
+        for (Lesson lesson : lessons) {
+            String materialId = lesson.getMaterialId();
+            if (materialId == null || materialId.isBlank()) continue;
+            MaterialResponse resolved = resolveMaterialResponse(materialId, lesson, courseId);
+            materials.add(resolved);
+        }
+        return materials;
+    }
+
+    @Transactional(readOnly = true)
+    public List<MaterialResponse> getAllMaterials() {
+        List<Lesson> lessons = this.lessonRepository.findAll();
+        List<MaterialResponse> materials = new ArrayList<>();
+        for (Lesson lesson : lessons) {
+            String materialId = lesson.getMaterialId();
+            if (materialId == null || materialId.isBlank()) continue;
+            String courseId = lesson.getCourseId() != null ? lesson.getCourseId()
+                    : (lesson.getCourse() != null ? lesson.getCourse().getId() : null);
+            materials.add(resolveMaterialResponse(materialId, lesson, courseId));
+        }
+        return materials;
+    }
+
+    private MaterialResponse resolveMaterialResponse(String materialId, Lesson lesson, String courseId) {
+        return switch (lesson.getType()) {
+            case TUTORIAL -> this.tutorialRepository.findById(materialId)
+                    .map(t -> new MaterialResponse(fileNameFromKey(t.getObjectKey()), materialId, t.getObjectKey(), lesson.getType(), lesson.getId(), courseId))
+                    .orElse(new MaterialResponse(lesson.getName(), materialId, null, lesson.getType(), lesson.getId(), courseId));
+            case ATTACHMENT -> this.attachmentRepository.findById(materialId)
+                    .map(a -> new MaterialResponse(fileNameFromKey(a.getObjectKey()), materialId, a.getObjectKey(), lesson.getType(), lesson.getId(), courseId))
+                    .orElse(new MaterialResponse(lesson.getName(), materialId, null, lesson.getType(), lesson.getId(), courseId));
+            case HOMEWORK -> this.homeworkRepository.findById(materialId)
+                    .map(h -> new MaterialResponse(fileNameFromKey(h.getObjectKey()), materialId, h.getObjectKey(), lesson.getType(), lesson.getId(), courseId))
+                    .orElse(new MaterialResponse(lesson.getName(), materialId, null, lesson.getType(), lesson.getId(), courseId));
+            case QUIZ -> new MaterialResponse(lesson.getName(), materialId, null, lesson.getType(), lesson.getId(), courseId);
+        };
+    }
+
+    private String fileNameFromKey(String objectKey) {
+        if (objectKey == null || objectKey.isBlank()) return null;
+        int idx = objectKey.lastIndexOf('/');
+        return idx >= 0 ? objectKey.substring(idx + 1) : objectKey;
     }
 }

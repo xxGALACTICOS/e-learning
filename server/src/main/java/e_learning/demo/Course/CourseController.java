@@ -18,6 +18,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import e_learning.demo.Course.dtos.CreateCourseRequest;
 import e_learning.demo.Course.dtos.UpdateCourseRequest;
+import e_learning.demo.Course.dtos.CourseLessonsResponse;
+import e_learning.demo.Course.dtos.MaterialResponse;
+
+import java.util.List;
 import e_learning.demo.auth.AuthenticatedUser;
 import e_learning.demo.auth.CurrentUser;
 import e_learning.demo.constants.GradeEnum;
@@ -49,7 +53,7 @@ public class CourseController {
             summary = "Create a course",
             description = "Creates a new course. Requires an ADMIN or TEACHER JWT. " +
                     "The course name must be unique within the same grade (database constraint: name + grade).",
-            security = @SecurityRequirement(name = "bearerAuth"))
+            security = @SecurityRequirement(name = "cookieAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Course created",
                     content = @Content(schema = @Schema(implementation = Course.class))),
@@ -77,11 +81,13 @@ public class CourseController {
     @Operation(
             summary = "List courses (paginated)",
             description = "Returns a paginated list of courses sorted by createdAt DESC. " +
-                    "Use `grade` to filter by academic grade. `page` is 0-based. `size` is clamped to 1..100.",
-            security = @SecurityRequirement(name = "bearerAuth"))
+                    "Use `grade` to filter by academic grade. `page` is 0-based. `size` is clamped to 1..100. " +
+                    "Requires ADMIN or TEACHER JWT.",
+            security = @SecurityRequirement(name = "cookieAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Page of courses"),
-            @ApiResponse(responseCode = "401", description = "Missing or invalid JWT", content = @Content)
+            @ApiResponse(responseCode = "401", description = "Missing or invalid JWT", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Authenticated user is not ADMIN/TEACHER", content = @Content)
     })
     public ResponseEntity<Page<Course>> getCourses(
             @Parameter(description = "Optional grade filter.", example = "SEC_1")
@@ -89,25 +95,64 @@ public class CourseController {
             @Parameter(description = "0-based page index.", example = "0")
             @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size (1-100).", example = "20")
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "20") int size,
+            @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser) {
+        currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
         return ResponseEntity.ok(this.courseService.getAllCourses(grade, page, size));
+    }
+
+    @GetMapping("/materials")
+    @Operation(
+            summary = "List all course materials",
+            description = "Returns material metadata (fileName, id, objectKey, type, lessonId, courseId) for lessons across courses. Requires ADMIN or TEACHER JWT.",
+            security = @SecurityRequirement(name = "cookieAuth"))
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Materials list"),
+            @ApiResponse(responseCode = "401", description = "Missing or invalid JWT", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Authenticated user is not ADMIN/TEACHER", content = @Content)
+    })
+    public ResponseEntity<List<MaterialResponse>> getAllMaterials(
+            @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser) {
+        currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
+        return ResponseEntity.ok(this.courseService.getAllMaterials());
     }
 
     @GetMapping("/{id}")
     @Operation(
-            summary = "Get course by ID",
-            description = "Returns a single course by its UUID.",
-            security = @SecurityRequirement(name = "bearerAuth"))
+            summary = "Get course by ID with lessons",
+            description = "Returns course metadata and its lessons (ordered) with material metadata. Requires ADMIN or TEACHER JWT.",
+            security = @SecurityRequirement(name = "cookieAuth"))
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Course found",
-                    content = @Content(schema = @Schema(implementation = Course.class))),
+            @ApiResponse(responseCode = "200", description = "Course found"),
             @ApiResponse(responseCode = "401", description = "Missing or invalid JWT", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Authenticated user is not ADMIN/TEACHER", content = @Content),
             @ApiResponse(responseCode = "404", description = "Course not found", content = @Content)
     })
-    public ResponseEntity<Course> getCourse(
+    public ResponseEntity<CourseLessonsResponse> getCourse(
             @Parameter(description = "Course ID (UUID).", required = true, example = "c254bc2f-8fec-4921-bffe-3a186fc3cfce")
-            @PathVariable String id) {
-        return ResponseEntity.ok(this.courseService.getCourseById(id));
+            @PathVariable String id,
+            @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser) {
+        currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
+        return ResponseEntity.ok(this.courseService.getCourseWithLessons(id));
+    }
+
+    @GetMapping("/{id}/materials")
+    @Operation(
+            summary = "List course materials",
+            description = "Returns material metadata (fileName, material id/object key reference, type) for lessons in the course. Requires ADMIN or TEACHER JWT.",
+            security = @SecurityRequirement(name = "cookieAuth"))
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Materials list"),
+            @ApiResponse(responseCode = "401", description = "Missing or invalid JWT", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Authenticated user is not ADMIN/TEACHER", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Course not found", content = @Content)
+    })
+    public ResponseEntity<List<MaterialResponse>> getCourseMaterials(
+            @Parameter(description = "Course ID (UUID).", required = true)
+            @PathVariable String id,
+            @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser) {
+        currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
+        return ResponseEntity.ok(this.courseService.getCourseMaterials(id));
     }
 
     @PatchMapping("/{id}")
@@ -115,7 +160,7 @@ public class CourseController {
             summary = "Partially update a course",
             description = "Updates only the non-null fields of a course. Requires ADMIN or TEACHER JWT. " +
                     "Validation: name/description must not be blank when provided; price must be >= 0 when provided.",
-            security = @SecurityRequirement(name = "bearerAuth"))
+            security = @SecurityRequirement(name = "cookieAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Course updated",
                     content = @Content(schema = @Schema(implementation = Course.class))),
@@ -143,7 +188,7 @@ public class CourseController {
             summary = "Delete a course",
             description = "Deletes a course by ID. Requires ADMIN or TEACHER JWT. " +
                     "Note: deletion may fail with a conflict if related rows (lessons/enrollments/access codes/etc.) block the FK constraint.",
-            security = @SecurityRequirement(name = "bearerAuth"))
+            security = @SecurityRequirement(name = "cookieAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Course deleted", content = @Content),
             @ApiResponse(responseCode = "401", description = "Missing or invalid JWT", content = @Content),

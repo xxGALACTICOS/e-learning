@@ -18,7 +18,7 @@ public class Tutorial {
     @Column(nullable = false)
     private String url;
 
-    @Column(nullable = false)
+    @Column(name = "object_key")
     private String objectKey;
 
     @Column(name = "size_bytes")
