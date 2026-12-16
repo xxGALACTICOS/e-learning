@@ -20,7 +20,7 @@
     <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <h3 class="text-sm font-extrabold text-[#263650]">Filter courses</h3>
-        <p class="mt-1 text-xs text-gray-500">Narrow the list by year and publication status.</p>
+        <p class="mt-1 text-xs text-gray-500">Narrow the list by year.</p>
       </div>
       <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
         <div>
@@ -48,27 +48,7 @@
           </select>
         </div>
 
-        <div>
-          <label
-            for="course-status-filter"
-            class="mb-1.5 block text-[11px] font-semibold text-[#64748b]"
-          >
-            Status
-          </label>
-          <select
-            id="course-status-filter"
-            [value]="selectedStatus()"
-            (change)="updateStatusFilter($event)"
-            class="h-9 min-w-36 rounded-lg border border-gray-300 bg-white px-3 text-xs text-[#263650] outline-none focus:border-[#4378ea]"
-          >
-            <option value="All">All statuses</option>
-            <option value="Published">Published</option>
-            <option value="Draft">Draft</option>
-            <option value="Archived">Archived</option>
-          </select>
-        </div>
-
-        @if (selectedYear() || selectedStatus() !== 'All') {
+        @if (selectedYear()) {
           <button
             type="button"
             class="h-9 cursor-pointer rounded-lg px-3 text-xs font-semibold text-[#4378ea] hover:bg-[#f5f7ff]"
@@ -83,16 +63,15 @@
 
   <div id="course-list" class="overflow-hidden rounded-xl border border-gray-200 bg-white">
     <div
-      class="hidden grid-cols-[minmax(0,1.7fr)_minmax(110px,0.65fr)_minmax(110px,0.65fr)_minmax(210px,1fr)] items-center gap-4 border-b border-gray-100 bg-[#f9fafc] px-4 py-3 text-[10px] font-bold uppercase tracking-wide text-gray-500 lg:grid"
+      class="hidden grid-cols-[minmax(0,1.7fr)_minmax(110px,0.65fr)_minmax(210px,1fr)] items-center gap-4 border-b border-gray-100 bg-[#f9fafc] px-4 py-3 text-[10px] font-bold uppercase tracking-wide text-gray-500 lg:grid"
     >
       <span>Course</span>
       <span>Year</span>
-      <span>Status</span>
       <span class="text-right">Actions</span>
     </div>
     @for (course of filteredCourses(); track course.id) {
       <article
-        class="flex flex-col gap-3 border-b border-gray-100 bg-white p-4 last:border-b-0 transition-colors hover:bg-[#fafbfe] lg:grid lg:grid-cols-[minmax(0,1.7fr)_minmax(110px,0.65fr)_minmax(110px,0.65fr)_minmax(210px,1fr)] lg:items-center lg:gap-4"
+        class="flex flex-col gap-3 border-b border-gray-100 bg-white p-4 last:border-b-0 transition-colors hover:bg-[#fafbfe] lg:grid lg:grid-cols-[minmax(0,1.7fr)_minmax(110px,0.65fr)_minmax(210px,1fr)] lg:items-center lg:gap-4"
       >
         <div class="flex min-w-0 items-center gap-3">
           <img
@@ -117,22 +96,6 @@
             class="inline-flex rounded-full bg-[#f5f7ff] px-2.5 py-1 text-[10px] font-bold text-[#4378ea]"
           >
             {{ course.year }}
-          </span>
-        </div>
-
-        <div class="flex items-center justify-between gap-2 lg:block">
-          <span class="text-xs font-medium text-gray-500 lg:hidden">Status</span>
-          <span
-            class="rounded-full px-2.5 py-1 text-[10px] font-bold"
-            [class]="
-              course.status === 'Draft'
-                ? 'bg-amber-50 text-amber-700'
-                : course.status === 'Archived'
-                  ? 'bg-gray-100 text-gray-600'
-                  : 'bg-emerald-50 text-emerald-700'
-            "
-          >
-            {{ course.status ?? 'Published' }}
           </span>
         </div>
 

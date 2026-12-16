@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DomSanitizer } from '@angular/platform-browser';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -13,11 +13,14 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../../auth/services/auth.service';
 import { findCourseLesson, studentSections } from '../../../courses/services/course-lessons';
+import { CourseApiService } from '../../../courses/services/course-api.service';
 import { CourseService } from '../../../courses/services/course.service';
+import { StudentApiService } from '../../../profile/services/student-api.service';
 import { QuizService } from '../../../quiz/services/quiz.service';
 import { QuizSessionService } from '../../../quiz/services/quiz-session.service';
 import { LessonNav } from '../../components/lesson-nav/lesson-nav';
 import { HomeworkService } from '../../services/homework.service';
+import { LessonItem } from '../../models/lesson.model';
 
 const MAX_HOMEWORK_BYTES = 10 * 1024 * 1024;
 
@@ -53,16 +56,25 @@ function formatFileSize(bytes: number): string {
 export class LessonPage {
   private readonly route = inject(ActivatedRoute);
   private readonly courseService = inject(CourseService);
+  private readonly courseApi = inject(CourseApiService);
+  private readonly studentApi = inject(StudentApiService);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly quizService = inject(QuizService);
   private readonly quizSession = inject(QuizSessionService);
   private readonly auth = inject(AuthService);
   private readonly homework = inject(HomeworkService);
 
+  private lastSyncedLessonId = '';
+  readonly watchUrl = signal<string | null>(null);
+
   readonly quizSubmitted = this.quizSession.submitted;
-  readonly quizScore = computed(
-    () => `${this.quizService.correctCount()} / ${this.quizService.questions().length}`,
-  );
+  readonly quizResult = this.quizSession.result;
+  readonly quizScore = computed(() => {
+    const result = this.quizResult();
+    return result
+      ? `${result.score} / ${result.totalQuestions}`
+      : `${this.quizService.correctCount()} / ${this.quizService.questions().length}`;
+  });
 
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
@@ -91,8 +103,50 @@ export class LessonPage {
     return data?.lesson?.description || data?.lecture?.description || '';
   });
 
-  readonly fileUrl = computed(() => this.pageData()?.lesson?.fileUrl ?? '');
+  readonly fileUrl = computed(
+    () => this.watchUrl() || this.pageData()?.lesson?.fileUrl || '',
+  );
   readonly fileSize = computed(() => this.pageData()?.lesson?.fileSize ?? '');
+  readonly videoSrc = computed(
+    () => this.watchUrl() || this.pageData()?.lesson?.videoUrl || '',
+  );
+
+  constructor() {
+    effect(() => {
+      const data = this.pageData();
+      const user = this.auth.user();
+      if (!data?.course || !data.lesson || user?.role !== 'STUDENT') return;
+      if (this.lastSyncedLessonId === data.lesson.id) return;
+      this.lastSyncedLessonId = data.lesson.id;
+      this.watchUrl.set(null);
+      void this.syncStudentLesson(data.course.id, data.lesson);
+    });
+  }
+
+  private async syncStudentLesson(courseId: string, lesson: LessonItem): Promise<void> {
+    try {
+      const progress = await this.studentApi.getCourseProgress(courseId);
+      this.courseService.applyCourseProgress(courseId, progress.completedLessonIds, true);
+    } catch {
+      // Progress sync is best-effort when offline or not yet enrolled.
+    }
+
+    if (lesson.type === 'video' || lesson.type === 'pdf' || lesson.uploaded) {
+      try {
+        const watch = await this.courseApi.watchLesson(courseId, lesson.id);
+        if (watch.url) this.watchUrl.set(watch.url);
+      } catch {
+        // External/YouTube lessons do not need a presigned URL.
+      }
+    }
+
+    if (lesson.type === 'quiz') {
+      const result = await this.quizSession.restoreResult(lesson.id);
+      if (result) {
+        this.courseService.setLessonCompleted(courseId, lesson.id, true);
+      }
+    }
+  }
 
   readonly articleText = computed(() => {
     const data = this.pageData();
@@ -118,15 +172,19 @@ export class LessonPage {
 
   readonly uploadError = signal<string | null>(null);
 
-  toggleCompleted(): void {
+  async toggleCompleted(): Promise<void> {
     const data = this.pageData();
     if (!data?.course || !data.lesson) return;
 
-    this.courseService.setLessonCompleted(
-      data.course.id,
-      data.lesson.id,
-      !data.lesson.completed,
-    );
+    const next = !data.lesson.completed;
+    this.courseService.setLessonCompleted(data.course.id, data.lesson.id, next);
+    if (!next) return;
+
+    try {
+      await this.studentApi.completeLesson(data.lesson.id);
+    } catch {
+      this.courseService.setLessonCompleted(data.course.id, data.lesson.id, false);
+    }
   }
 
   readonly videoUrl = computed(() => {

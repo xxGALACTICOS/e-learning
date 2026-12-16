@@ -69,10 +69,13 @@ const DISPLAY_YEARS: Record<string, string> = {
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly session = signal<AuthUser | null>(this.readSession());
+  private readonly serverVerified = signal(false);
   private verifiedAt = 0;
 
   readonly user = this.session.asReadonly();
   readonly isLoggedIn = computed(() => this.session() !== null);
+  /** True only when the current session has been confirmed by the server. */
+  readonly isVerified = computed(() => this.serverVerified() && this.session() !== null);
   readonly role = computed<UserRole | null>(() => this.session()?.role ?? null);
   readonly isAdmin = computed(() => this.role() === 'ADMIN');
   readonly isInstructor = computed(() => this.role() === 'TEACHER');
@@ -128,8 +131,14 @@ export class AuthService {
     );
   }
 
+  /**
+   * Clears the local session and asks the backend to clear the HttpOnly auth
+   * cookie (`POST /api/auth/logout`).
+   */
   logout(): void {
+    void firstValueFrom(this.http.post<void>(`${API}/logout`, null)).catch(() => undefined);
     this.session.set(null);
+    this.serverVerified.set(false);
     this.verifiedAt = 0;
     localStorage.removeItem(SESSION_KEY);
     localStorage.removeItem(TOKEN_KEY);
@@ -160,6 +169,7 @@ export class AuthService {
       const response = await firstValueFrom(this.http.get<SessionUserResponse>(`${API}/me`));
       const user = this.toUser(response);
       this.session.set(user);
+      this.serverVerified.set(true);
       localStorage.setItem(SESSION_KEY, JSON.stringify(user));
       this.verifiedAt = Date.now();
       return user;
@@ -172,6 +182,7 @@ export class AuthService {
   private setSession(response: AuthResponse): void {
     const user = this.toUser(response);
     this.session.set(user);
+    this.serverVerified.set(true);
     localStorage.setItem(SESSION_KEY, JSON.stringify(user));
     localStorage.setItem(TOKEN_KEY, response.token);
   }

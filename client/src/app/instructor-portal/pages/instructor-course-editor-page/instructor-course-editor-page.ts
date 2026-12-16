@@ -7,6 +7,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   heroArrowLeftMicro,
   heroArrowRightMicro,
+  heroArrowUpTrayMicro,
   heroChevronDownMicro,
   heroClipboardDocumentCheckMicro,
   heroDocumentTextMicro,
@@ -24,7 +25,7 @@ import { Course, CourseStatus } from '../../../courses/models/course.model';
 import { CourseApiService } from '../../../courses/services/course-api.service';
 import { SUBJECT_OPTIONS } from '../../../courses/services/course-api.adapter';
 import { CourseService, CreateCourseInput } from '../../../courses/services/course.service';
-import { ACADEMIC_YEARS, COURSE_COVER_PRESETS } from '../../../data/mock-data';
+import { ACADEMIC_YEARS } from '../../../data/mock-data';
 import { Lecture, LectureSection } from '../../../lectures/models/lecture.model';
 import { LessonEditorType, LessonItem } from '../../../lessons/models/lesson.model';
 import { PortalBreadcrumbs } from '../../components/portal-breadcrumbs/portal-breadcrumbs';
@@ -51,6 +52,7 @@ type LectureBlock = {
     provideIcons({
       heroArrowLeftMicro,
       heroArrowRightMicro,
+      heroArrowUpTrayMicro,
       heroChevronDownMicro,
       heroClipboardDocumentCheckMicro,
       heroDocumentTextMicro,
@@ -116,6 +118,7 @@ export class InstructorCourseEditorPage implements OnInit {
     ].sort(),
   );
   readonly statusMessage = signal<string | null>(null);
+  readonly imageUploadError = signal<string | null>(null);
 
   readonly courseForm = new FormGroup({
     title: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -125,11 +128,14 @@ export class InstructorCourseEditorPage implements OnInit {
       validators: [Validators.required],
     }),
     instructor: new FormControl('', { nonNullable: true }),
-    image: new FormControl(COURSE_COVER_PRESETS[0].url, {
+    image: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required],
     }),
     description: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    price: new FormControl('150', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(0)],
+    }),
     status: new FormControl<CourseStatus>('Published', { nonNullable: true }),
   });
 
@@ -235,6 +241,7 @@ export class InstructorCourseEditorPage implements OnInit {
           instructor: course.instructor,
           image: course.image,
           description: course.description,
+          price: String(course.price ?? 150),
           status: course.status ?? 'Published',
         });
       } else if (!id) {
@@ -244,8 +251,9 @@ export class InstructorCourseEditorPage implements OnInit {
           subject: '',
           year: queryYear && this.years().includes(queryYear) ? queryYear : '3rd Secondary',
           instructor: this.portalService.instructor().name,
-          image: COURSE_COVER_PRESETS[0].url,
+          image: '',
           description: '',
+          price: '150',
           status: 'Published',
         });
       }
@@ -269,7 +277,7 @@ export class InstructorCourseEditorPage implements OnInit {
     if (requestedAction === 'import-sections') this.showReusableSections.set(true);
     this.openRequestedSection();
     if (this.isAdminStudio()) {
-      void this.portalService.loadInstructorCourses();
+      void this.portalService.loadAllCourses();
     }
     const id = this.courseId();
     if (!id || this.course()) return;
@@ -305,7 +313,12 @@ export class InstructorCourseEditorPage implements OnInit {
       return;
     }
 
-    const input: CreateCourseInput = this.courseForm.getRawValue();
+    const { price, ...rest } = this.courseForm.getRawValue();
+    const parsedPrice = Number(price);
+    const input: CreateCourseInput = {
+      ...rest,
+      price: Number.isFinite(parsedPrice) && parsedPrice >= 0 ? Math.round(parsedPrice) : 150,
+    };
     const id = this.courseId();
     if (id && !this.isRemote()) {
       if (!this.course()) return;
@@ -768,21 +781,37 @@ export class InstructorCourseEditorPage implements OnInit {
     );
   }
 
-  async toggleItemStatus(lectureId: string, itemId: string): Promise<void> {
-    const course = this.course();
-    if (!course) return;
-    if (this.isRemote()) {
-      const item = this.findLecture(lectureId)?.items.find((entry) => entry.id === itemId);
-      if (!item) return;
-      try {
-        await this.api.updateLesson(course.id, itemId, { published: item.status !== 'Published' });
-        await this.refreshCurrentCourse();
-      } catch {
-        this.notify('Could not update the lesson status.');
-      }
+  onCourseImageSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      this.imageUploadError.set('Choose an image file from your device.');
       return;
     }
-    this.courseService.toggleLessonItemStatus(course.id, lectureId, itemId);
+
+    if (file.size > 5 * 1024 * 1024) {
+      this.imageUploadError.set('The course image must be 5 MB or smaller.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') {
+        this.imageUploadError.set('Could not read that image. Try another file.');
+        return;
+      }
+      this.imageUploadError.set(null);
+      this.courseForm.controls.image.setValue(reader.result);
+      this.courseForm.controls.image.markAsDirty();
+      this.courseForm.controls.image.markAsTouched();
+    };
+    reader.onerror = () => {
+      this.imageUploadError.set('Could not read that image. Try another file.');
+    };
+    reader.readAsDataURL(file);
   }
 
   async moveItem(lectureId: string, itemId: string, direction: 'up' | 'down'): Promise<void> {

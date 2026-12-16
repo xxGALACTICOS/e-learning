@@ -15,6 +15,9 @@ export class InstructorPortalPage {
 
   constructor() {
     void this.portalService.loadInstructorCourses();
+    void this.portalService.loadTeacherProfile();
+    void this.portalService.loadGrades();
+    void this.portalService.loadAllMaterials();
   }
 
   readonly tabs: InstructorTabItem[] = [

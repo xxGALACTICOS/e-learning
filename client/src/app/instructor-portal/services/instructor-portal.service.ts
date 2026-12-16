@@ -1,7 +1,9 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { AuthService } from '../../auth/services/auth.service';
+import { ApiGradeOption, ApiMaterial } from '../../courses/models/course-api.model';
 import { Course } from '../../courses/models/course.model';
 import { CourseApiService } from '../../courses/services/course-api.service';
+import { TeacherApiService } from './teacher-api.service';
 import {
   adaptApiCourse,
   apiStatusFromUi,
@@ -63,6 +65,7 @@ export class InstructorPortalService {
   private readonly courseService = inject(CourseService);
   private readonly homeworkService = inject(HomeworkService);
   private readonly api = inject(CourseApiService);
+  private readonly teacherApi = inject(TeacherApiService);
   private readonly auth = inject(AuthService);
 
   readonly coursesLoading = signal(false);
@@ -85,9 +88,10 @@ export class InstructorPortalService {
       }
       const courses = await this.api.listMyCourses();
       const adapted = await Promise.all(
-        courses.map(async (course) =>
-          adaptApiCourse(course, await this.api.listLessons(course.id)),
-        ),
+        courses.map(async (course) => {
+          const full = await this.api.getCourse(course.id).catch(() => null);
+          return adaptApiCourse(full ?? course, full?.lessons ?? []);
+        }),
       );
       this.courseService.setApiCourses(adapted);
     } catch {
@@ -97,18 +101,79 @@ export class InstructorPortalService {
     }
   }
 
-  /** Fetches one course + its lessons from the backend and updates the store. */
+  /** Admin view: loads every course across all instructors (with lessons) into the store. */
+  async loadAllCourses(): Promise<void> {
+    this.coursesLoading.set(true);
+    this.coursesError.set(null);
+    try {
+      const courses = await this.api.listAllCourses();
+      const adapted = await Promise.all(
+        courses.map(async (course) => {
+          const full = await this.api.getCourse(course.id).catch(() => null);
+          return adaptApiCourse(full ?? course, full?.lessons ?? []);
+        }),
+      );
+      this.courseService.setApiCourses(adapted);
+    } catch {
+      this.coursesError.set('Could not load courses. Please check your connection and retry.');
+    } finally {
+      this.coursesLoading.set(false);
+    }
+  }
+
+  /** Fetches one course + its lessons + materials from the backend and updates the store. */
   async loadCourse(courseId: string): Promise<Course | null> {
     try {
-      const [course, lessons] = await Promise.all([
+      const [course, materials] = await Promise.all([
         this.api.getCourse(courseId),
-        this.api.listLessons(courseId),
+        this.api.listCourseMaterials(courseId).catch(() => []),
       ]);
-      const adapted = adaptApiCourse(course, lessons);
+      this.materialsState.set(materials);
+      const adapted = adaptApiCourse(course, course.lessons ?? []);
       this.courseService.upsertApiCourse(adapted);
       return adapted;
     } catch {
       return null;
+    }
+  }
+
+  /** Loads the signed-in teacher profile (`GET /api/v1/teachers/me`) into the portal state. */
+  async loadTeacherProfile(): Promise<void> {
+    try {
+      const profile = await this.teacherApi.getMyProfile();
+      const name = `${profile.firstName} ${profile.lastName}`.trim();
+      this.instructorState.update((instructor) => ({
+        ...instructor,
+        name: name || instructor.name,
+        bio: profile.bio ?? instructor.bio,
+      }));
+    } catch {
+      // Keep the locally seeded profile when the teacher endpoint is unavailable.
+    }
+  }
+
+  private readonly apiGradesState = signal<ApiGradeOption[]>([]);
+  readonly apiGrades = this.apiGradesState.asReadonly();
+  private readonly materialsState = signal<ApiMaterial[]>([]);
+  readonly materials = this.materialsState.asReadonly();
+
+  /** Loads grades that currently have courses from the backend. */
+  async loadGrades(): Promise<ApiGradeOption[]> {
+    try {
+      const grades = await this.api.listGrades();
+      this.apiGradesState.set(grades);
+      return grades;
+    } catch {
+      return [];
+    }
+  }
+
+  /** Loads backend course materials metadata for the teacher/admin catalogs. */
+  async loadAllMaterials(): Promise<void> {
+    try {
+      this.materialsState.set(await this.api.listAllMaterials());
+    } catch {
+      // Metadata only; ignore failures to keep the editor usable.
     }
   }
 

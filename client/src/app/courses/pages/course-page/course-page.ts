@@ -1,8 +1,10 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { heroBookmarkMicro } from '@ng-icons/heroicons/micro';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { AuthService } from '../../../auth/services/auth.service';
+import { StudentApiService } from '../../../profile/services/student-api.service';
 import { AccessCodeDialog } from '../../components/access-code-dialog/access-code-dialog';
 import { CourseSection } from '../../components/course-section/course-section';
 import { courseLessons } from '../../services/course-lessons';
@@ -18,6 +20,8 @@ import { CourseService } from '../../services/course.service';
 export class CoursePage {
   private readonly route = inject(ActivatedRoute);
   private readonly courseService = inject(CourseService);
+  private readonly auth = inject(AuthService);
+  private readonly studentApi = inject(StudentApiService);
 
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
@@ -41,6 +45,30 @@ export class CoursePage {
     return { completed, total, percent };
   });
 
+  private lastSyncedCourseId = '';
+
+  constructor() {
+    effect(() => {
+      const course = this.course();
+      if (!course || !this.auth.isStudent()) return;
+      if (this.lastSyncedCourseId === course.id) return;
+      this.lastSyncedCourseId = course.id;
+      void this.syncEnrollment(course.id);
+    });
+  }
+
+  private async syncEnrollment(courseId: string): Promise<void> {
+    try {
+      const enrollments = await this.studentApi.listEnrollments();
+      if (!enrollments.some((entry) => entry.courseId === courseId)) return;
+      this.courseService.purchaseCourse(courseId);
+      const progress = await this.studentApi.getCourseProgress(courseId);
+      this.courseService.applyCourseProgress(courseId, progress.completedLessonIds, true);
+    } catch {
+      // Guests/offline sessions keep the local store state.
+    }
+  }
+
   onAction(): void {
     const course = this.course();
     if (!course) return;
@@ -59,5 +87,6 @@ export class CoursePage {
     if (!course) return;
 
     this.courseService.purchaseCourse(course.id);
+    void this.syncEnrollment(course.id);
   }
 }

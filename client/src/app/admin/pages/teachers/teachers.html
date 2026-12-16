@@ -4,8 +4,8 @@
       <h1 class="text-2xl font-bold">Teachers</h1>
       <p class="text-gray-500 mt-1">Manage teacher accounts</p>
     </div>
-    <button class="primary-btn" (click)="openAddDialog()">
-      <ng-icon name="heroPlus" size="20" /> Add Teacher
+    <button class="primary-btn" (click)="createInstructor()">
+      <ng-icon name="heroPlus" size="20" /> Create Instructor
     </button>
   </div>
   <div class="max-w-[280px] rounded-2xl border border-gray-200 bg-white p-5 shadow-sm mb-5">
@@ -47,7 +47,8 @@
       </div>
     }
   </div>
-  <p-dialog [header]="selectedTeacher ? 'Edit Teacher' : 'Add Teacher'"
+
+  <p-dialog header="Edit Teacher"
     [(visible)]="showFormDialog" [modal]="true" styleClass="admin-dialog" maskStyleClass="admin-mask" [draggable]="false"
     [style]="{ width: '480px', maxWidth: '95vw', border: '1px solid #dce3ed', borderRadius: '20px', background: 'white', overflow: 'hidden' }" (onHide)="teacherForm.reset()">
     <form [formGroup]="teacherForm" (ngSubmit)="saveTeacher()" class="flex flex-col gap-4">
@@ -69,28 +70,58 @@
         }
       </div>
       <div class="form-field">
-        <label for="teacher-phone">Phone (Optional)</label>
-        <input id="teacher-phone" type="tel" formControlName="phone" placeholder="Phone number" />
+        <label for="teacher-phone">Phone *</label>
+        <input id="teacher-phone" type="tel" formControlName="phone" placeholder="01012345678" />
+        @if (teacherForm.controls.phone.invalid && teacherForm.controls.phone.touched) {
+          <small class="text-red-500">Enter a valid 11-digit Egyptian mobile number.</small>
+        }
       </div>
-@if (!selectedTeacher) {
-        <div class="form-field">
-          <label for="teacher-password">Password *</label>
-          <input id="teacher-password" type="password" formControlName="password" autocomplete="new-password" placeholder="Password" />
-        </div>
-        <div class="form-field">
-          <label for="teacher-confirm">Confirm Password *</label>
-          <input id="teacher-confirm" type="password" formControlName="confirmPassword" autocomplete="new-password" placeholder="Confirm password" />
-        </div>
-      }
+      <div class="form-field">
+        <label for="teacher-subject">Subject *</label>
+        <select id="teacher-subject" formControlName="subject">
+          @for (option of subjectOptions; track option.value) {
+            <option [value]="option.value">{{ option.label }}</option>
+          }
+        </select>
+      </div>
       @if (error) {
         <p class="text-sm text-red-600">{{ error }}</p>
       }
       <div class="flex justify-end gap-3 mt-3">
         <button type="button" class="secondary-btn" (click)="showFormDialog = false">Cancel</button>
-        <button type="submit" class="primary-btn">{{ selectedTeacher ? 'Save Changes' : 'Add Teacher' }}</button>
+        <button type="submit" class="primary-btn">Save Changes</button>
       </div>
     </form>
   </p-dialog>
+
+  <p-dialog header="Instructor Invitation Link" [(visible)]="showInviteDialog" [modal]="true"
+    styleClass="admin-dialog" maskStyleClass="admin-mask" [draggable]="false"
+    [style]="{ width: '540px', maxWidth: '95vw', border: '1px solid #dce3ed', borderRadius: '20px', background: 'white', overflow: 'hidden' }">
+    <div class="flex flex-col gap-4">
+      <p class="text-sm text-gray-600">
+        Share this invitation link with the instructor. When they open it, they will be taken to
+        the instructor registration form to create their account.
+      </p>
+      <div class="form-field">
+        <label for="instructor-invite-link">Registration link</label>
+        <input
+          id="instructor-invite-link"
+          type="text"
+          readonly
+          [value]="inviteLink()"
+          (focus)="$any($event.target).select()"
+          class="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm text-[#263650] outline-none"
+        />
+      </div>
+      <div class="flex justify-end gap-3 mt-1">
+        <button type="button" class="secondary-btn" (click)="showInviteDialog = false">Close</button>
+        <button type="button" class="primary-btn" (click)="copyInviteLink()">
+          {{ copied() ? 'Copied!' : 'Copy Link' }}
+        </button>
+      </div>
+    </div>
+  </p-dialog>
+
   <p-dialog header="Delete Teacher" [(visible)]="showDeleteDialog" [modal]="true" styleClass="admin-dialog" maskStyleClass="admin-mask"
     [draggable]="false" [style]="{ width: '400px', maxWidth: '95vw', border: '1px solid #dce3ed', borderRadius: '20px', background: 'white', overflow: 'hidden' }">
     <p class="text-gray-600">Are you sure you want to delete

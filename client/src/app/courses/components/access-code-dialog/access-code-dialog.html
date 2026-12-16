@@ -87,9 +87,10 @@
         </button>
         <button
           type="submit"
-          class="h-11 flex-1 cursor-pointer rounded-full bg-[#4378ea] text-sm font-bold text-white transition-opacity hover:opacity-90"
+          [disabled]="submitting()"
+          class="h-11 flex-1 cursor-pointer rounded-full bg-[#4378ea] text-sm font-bold text-white transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-60"
         >
-          Check Code
+          {{ submitting() ? 'Checking…' : 'Check Code' }}
         </button>
       </div>
     </form>

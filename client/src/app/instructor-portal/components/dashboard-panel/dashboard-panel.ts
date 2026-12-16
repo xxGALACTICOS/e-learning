@@ -37,14 +37,11 @@ export class InstructorDashboard {
   readonly publishedAssessmentCount = this.portal.publishedAssessmentsCount;
   readonly submissions = this.portal.homeworkSubmissions;
   readonly recentSubmissions = computed(() => this.submissions().slice(0, 3));
-  readonly draftCourses = computed(
-    () => this.courses().filter((course) => course.status === 'Draft').length,
+  readonly coursesWithFoldersCount = computed(
+    () => this.courses().filter((course) => course.sections.length > 0).length,
   );
   readonly activeTrackCount = computed(
     () => this.grades().filter((grade) => grade.courseCount > 0).length,
-  );
-  readonly publishedCourseCount = computed(
-    () => this.courses().filter((course) => (course.status ?? 'Published') === 'Published').length,
   );
 
   assessmentTitle(submission: { assessmentId: string; lessonTitle?: string }): string {

@@ -75,32 +75,32 @@ describe('Instructor portal routes', () => {
     expect(harness.routeNativeElement?.textContent).toContain('Curriculum');
   });
 
-  it('filters course rows by year and publication status', async () => {
+  it('filters course rows by year without publication status controls', async () => {
     const harness = await RouterTestingHarness.create();
     const portal = TestBed.inject(InstructorPortalService);
-    const draftCourse = portal.courses().find((course) => course.status === 'Draft');
-    if (!draftCourse) throw new Error('Expected a draft course in the test data.');
+    const targetCourse = portal.courses().find((course) => course.status === 'Draft');
+    if (!targetCourse) throw new Error('Expected a draft course in the test data.');
 
     await harness.navigateByUrl('/instructor-portal/courses');
     expect(harness.routeNativeElement?.textContent).not.toContain('Curriculum builder');
 
     const yearFilter =
       harness.routeNativeElement?.querySelector<HTMLSelectElement>('#course-year-filter');
-    const statusFilter =
-      harness.routeNativeElement?.querySelector<HTMLSelectElement>('#course-status-filter');
     expect(yearFilter).not.toBeNull();
-    expect(statusFilter).not.toBeNull();
-    if (!yearFilter || !statusFilter) return;
+    expect(
+      harness.routeNativeElement?.querySelector('#course-status-filter'),
+    ).toBeNull();
+    if (!yearFilter) return;
 
-    yearFilter.value = draftCourse.year;
+    yearFilter.value = targetCourse.year;
     yearFilter.dispatchEvent(new Event('change', { bubbles: true }));
-    statusFilter.value = 'Draft';
-    statusFilter.dispatchEvent(new Event('change', { bubbles: true }));
     harness.detectChanges();
 
     const courseList = harness.routeNativeElement?.querySelector('#course-list');
-    expect(courseList?.querySelectorAll('article')).toHaveLength(1);
-    expect(courseList?.textContent).toContain(draftCourse.title);
+    const expectedCount = portal.courses().filter((course) => course.year === targetCourse.year).length;
+    expect(courseList?.querySelectorAll('article')).toHaveLength(expectedCount);
+    expect(courseList?.textContent).toContain(targetCourse.title);
+    expect(courseList?.textContent).not.toMatch(/\b(Published|Draft)\b/);
   });
 
   it('places Add Course in the page header and removes duplicate summary cards', async () => {
@@ -122,14 +122,27 @@ describe('Instructor portal routes', () => {
       harness.routeNativeElement?.querySelector<HTMLSelectElement>('#editor-course-subject');
     expect(subjectSelect?.tagName).toBe('SELECT');
     expect(subjectSelect?.options.length).toBeGreaterThan(1);
-    const imagePreview = harness.routeNativeElement?.querySelector('#course-image-preview');
-    expect(imagePreview).not.toBeNull();
-    expect(imagePreview?.classList.contains('aspect-video')).toBe(true);
-    expect(
-      harness.routeNativeElement
-        ?.querySelector('#course-image-preview-container')
-        ?.classList.contains('md:w-1/4'),
-    ).toBe(true);
+    const imagePreviewContainer =
+      harness.routeNativeElement?.querySelector('#course-image-preview-container');
+    expect(imagePreviewContainer?.classList.contains('md:w-1/4')).toBe(true);
+    expect(harness.routeNativeElement?.querySelector('#course-image-preview')).toBeNull();
+    expect(harness.routeNativeElement?.querySelector('#editor-course-status')).toBeNull();
+
+    const imageInput =
+      harness.routeNativeElement?.querySelector<HTMLInputElement>('#editor-course-image');
+    expect(imageInput?.type).toBe('file');
+    expect(imageInput?.accept).toBe('image/*');
+    if (!imageInput) return;
+
+    const file = new File(['cover-bytes'], 'cover.png', { type: 'image/png' });
+    Object.defineProperty(imageInput, 'files', { value: [file], configurable: true });
+    imageInput.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    harness.detectChanges();
+
+    const preview = harness.routeNativeElement?.querySelector('#course-image-preview');
+    expect(preview).not.toBeNull();
+    expect(preview?.getAttribute('src')).toMatch(/^data:image\/png/);
     expect(harness.routeNativeElement?.querySelector('#course-image-field button')).toBeNull();
   });
 
@@ -165,28 +178,27 @@ describe('Instructor portal routes', () => {
     expect(page?.querySelector('#import-lessons-title')?.textContent).toContain('Import lessons');
   });
 
-  it('allows archiving a course from its management page', async () => {
+  it('removes publication status from the course management page and uploads images from device', async () => {
     const harness = await RouterTestingHarness.create();
     const portal = TestBed.inject(InstructorPortalService);
     const course = portal.courses().find((item) => item.status === 'Published');
     if (!course) throw new Error('Expected a published course in the test data.');
 
     await harness.navigateByUrl(`/instructor-portal/courses/${course.id}`);
-
     const page = harness.routeNativeElement;
-    const statusSelect = page?.querySelector<HTMLSelectElement>('#editor-course-status');
-    expect(statusSelect).not.toBeNull();
-    if (!statusSelect) return;
 
-    expect(Array.from(statusSelect.options).map((option) => option.value)).toContain('Archived');
-    statusSelect.value = 'Archived';
-    statusSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(page?.querySelector('#editor-course-status')).toBeNull();
+    expect(page?.textContent).not.toMatch(/\b(Publication status|Published|Draft)\b/);
+
     page
-      ?.querySelector('form')
-      ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      ?.querySelector<HTMLButtonElement>('button[aria-expanded]')
+      ?.click();
     harness.detectChanges();
 
-    expect(portal.courses().find((item) => item.id === course.id)?.status).toBe('Archived');
+    const editImageInput = page?.querySelector<HTMLInputElement>('#edit-course-image');
+    expect(editImageInput?.type).toBe('file');
+    expect(editImageInput?.accept).toBe('image/*');
+    expect(page?.querySelector<HTMLInputElement>('input[type="url"]')).toBeNull();
   });
 
   it('updates the student-facing instructor profile from settings', async () => {

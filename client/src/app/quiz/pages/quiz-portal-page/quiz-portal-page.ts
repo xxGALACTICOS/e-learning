@@ -46,6 +46,7 @@ export class QuizPortalPage {
   readonly saved = signal(false);
 
   readonly timerCircumference = TIMER_CIRCUMFERENCE;
+  private remoteLoadedLessonId = '';
   private readonly queryParams = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
   });
@@ -91,15 +92,50 @@ export class QuizPortalPage {
       if (!courseId || !lessonId) return;
 
       const course = this.courseService.getCourseById(courseId);
-      const storedQuiz = findCourseLesson(course, lessonId)?.lesson.quiz;
-      if (!storedQuiz) return;
-      if (this.quizService.quiz().id === storedQuiz.id) return;
+      const lesson = findCourseLesson(course, lessonId)?.lesson;
+      const storedQuiz = lesson?.quiz;
 
-      this.quizService.loadQuiz({
-        ...structuredClone(storedQuiz),
-        courseTitle: course?.title ?? storedQuiz.courseTitle,
-      });
+      this.session.configure(courseId, lessonId);
+
+      if (storedQuiz) {
+        if (this.quizService.quiz().id === storedQuiz.id) return;
+        this.quizService.loadQuiz({
+          ...structuredClone(storedQuiz),
+          courseTitle: course?.title ?? storedQuiz.courseTitle,
+        });
+        return;
+      }
+
+      // Backend-backed lessons don't embed quiz questions in the course store;
+      // load them from GET /api/v1/lessons/{lessonId}/quiz on demand.
+      const isApiCourse = !course || course.source === 'api' || !!lesson;
+      if (isApiCourse && this.remoteLoadedLessonId !== lessonId) {
+        this.remoteLoadedLessonId = lessonId;
+        void this.loadRemoteQuiz(courseId, lessonId, lesson?.title, course?.title, lesson?.duration);
+      }
     });
+  }
+
+  private async loadRemoteQuiz(
+    courseId: string,
+    lessonId: string,
+    title?: string,
+    courseTitle?: string,
+    durationMinutes?: number,
+  ): Promise<void> {
+    try {
+      await this.quizService.loadRemoteQuiz(lessonId, {
+        title: title ? `${title}` : undefined,
+        courseTitle,
+        durationSeconds: durationMinutes ? Math.max(1, durationMinutes) * 60 : undefined,
+      });
+      if (this.mode() === 'student') {
+        const result = await this.session.restoreResult(lessonId);
+        if (result) this.courseService.setLessonCompleted(courseId, lessonId, true);
+      }
+    } catch {
+      // Keep the seeded quiz when the backend quiz cannot be loaded.
+    }
   }
 
   modeTabClass(target: QuizMode): string {

@@ -347,7 +347,7 @@
               <div>
                 <p class="text-[11px] font-semibold text-emerald-700">Quiz complete</p>
                 <p class="mt-0.5 text-lg font-extrabold text-[#263650]">
-                  {{ correctCount() }} / {{ questions().length }} correct
+                  {{ displayCorrect() }} / {{ displayTotal() }} correct
                   <span class="text-xs font-bold text-[#7b8799]">· {{ scorePercent() }}%</span>
                 </p>
               </div>
@@ -370,15 +370,20 @@
                   {{ questions().length - answeredCount() }} left
                 }
               </p>
-              <button
-                type="button"
-                class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#4378ea] px-5 py-2.5 text-xs font-bold text-white shadow-[0_10px_24px_-12px_rgba(67,120,234,0.9)] transition-colors hover:bg-[#2f60ca] disabled:cursor-not-allowed disabled:opacity-40"
-                [disabled]="!allAnswered()"
-                [attr.title]="allAnswered() ? null : 'Answer every question before submitting'"
-                (click)="submitQuiz()"
-              >
-                Submit quiz
-              </button>
+              <div class="flex flex-col items-end gap-1">
+                @if (error(); as message) {
+                  <p class="text-[11px] font-semibold text-rose-600" role="alert">{{ message }}</p>
+                }
+                <button
+                  type="button"
+                  class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#4378ea] px-5 py-2.5 text-xs font-bold text-white shadow-[0_10px_24px_-12px_rgba(67,120,234,0.9)] transition-colors hover:bg-[#2f60ca] disabled:cursor-not-allowed disabled:opacity-40"
+                  [disabled]="!allAnswered() || submitting()"
+                  [attr.title]="allAnswered() ? null : 'Answer every question before submitting'"
+                  (click)="submitQuiz()"
+                >
+                  {{ submitting() ? 'Submitting…' : 'Submit quiz' }}
+                </button>
+              </div>
             </div>
           }
         </div>

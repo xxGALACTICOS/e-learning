@@ -17,6 +17,14 @@ export type ApiCourseStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 
 export type ApiLessonType = 'TUTORIAL' | 'ATTACHMENT' | 'QUIZ' | 'HOMEWORK';
 
+export interface ApiPage<T> {
+  content: T[];
+  totalElements?: number;
+  totalPages?: number;
+  number?: number;
+  size?: number;
+}
+
 export interface ApiCourse {
   id: string;
   name: string;
@@ -24,14 +32,14 @@ export interface ApiCourse {
   grade: ApiGrade;
   price: number;
   coverImage: string | null;
-  subject: ApiSubject | null;
-  status: ApiCourseStatus;
-  code: string | null;
-  teacherId: number | null;
-  instructorName: string | null;
-  lessonCount: number;
-  createdAt: string;
-  updatedAt: string;
+  subject?: ApiSubject | null;
+  status?: ApiCourseStatus;
+  code?: string | null;
+  teacherId?: number | null;
+  instructorName?: string | null;
+  lessonCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface ApiLesson {
@@ -43,9 +51,40 @@ export interface ApiLesson {
   position: number;
   materialId: string | null;
   courseId: string;
-  externalUrl: string | null;
-  content: string | null;
-  published: boolean;
+  externalUrl?: string | null;
+  content?: string | null;
+  published?: boolean;
+  objectKey?: string | null;
+  url?: string | null;
+  contentType?: string | null;
+  sizeBytes?: number | null;
+}
+
+export interface ApiCourseWithLessons {
+  id: string;
+  name: string;
+  description: string;
+  grade: ApiGrade;
+  price: number;
+  coverImage: string | null;
+  lessons?: ApiLesson[];
+  subject?: ApiSubject | null;
+  status?: ApiCourseStatus;
+  code?: string | null;
+  teacherId?: number | null;
+  instructorName?: string | null;
+  lessonCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ApiMaterial {
+  fileName: string;
+  id: string;
+  objectKey: string;
+  type: ApiLessonType;
+  lessonId: string;
+  courseId: string;
 }
 
 export interface ApiCreateCoursePayload {
@@ -69,6 +108,28 @@ export interface ApiCreateLessonLinkPayload {
   position: number;
   externalUrl?: string;
   content?: string;
+  published?: boolean;
+  youtubeUrl?: string;
+  materialId?: string;
+  objectKey?: string;
+  sizeBytes?: number;
+  contentType?: string;
+}
+
+export interface ApiCreateLessonPayload {
+  name: string;
+  description: string;
+  type: Exclude<ApiLessonType, 'QUIZ'>;
+  sectionName: string;
+  position: number;
+  objectKey?: string;
+  sizeBytes?: number;
+  contentType?: string;
+  youtubeUrl?: string;
+  materialId?: string;
+  /** Not part of the backend DTO yet; tolerated/ignored by the server. */
+  content?: string;
+  externalUrl?: string;
   published?: boolean;
 }
 
@@ -130,4 +191,38 @@ export interface ApiQuizMaterialResponse {
   courseId: string;
   name: string;
   questions: unknown[];
+}
+
+export interface ApiLessonWatchResponse {
+  lessonId: string;
+  materialId: string | null;
+  objectKey: string | null;
+  url: string;
+  contentType: string | null;
+  sizeBytes: number | null;
+  expiresInSeconds: number;
+}
+
+export interface ApiQuizQuestion {
+  question: string;
+  choices: string[];
+  imageUrl?: string | null;
+}
+
+export interface ApiQuizResponse {
+  lessonId: string;
+  questions: ApiQuizQuestion[];
+}
+
+export interface ApiQuizResult {
+  id: number;
+  lessonId: string;
+  score: number;
+  totalQuestions: number;
+  submittedAt: string;
+}
+
+export interface ApiGradeOption {
+  code: ApiGrade;
+  displayName: string;
 }

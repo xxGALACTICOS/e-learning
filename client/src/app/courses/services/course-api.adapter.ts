@@ -5,6 +5,7 @@ import { LessonItem } from '../../lessons/models/lesson.model';
 import {
   ApiCourse,
   ApiCourseStatus,
+  ApiCourseWithLessons,
   ApiGrade,
   ApiLesson,
   ApiSubject,
@@ -114,7 +115,7 @@ function fileNameFromUrl(url: string | undefined): string | undefined {
   }
 }
 
-export function adaptApiLesson(lesson: ApiLesson): LessonItem {
+function adaptApiLesson(lesson: ApiLesson): LessonItem {
   const base = {
     id: lesson.id,
     title: lesson.name,
@@ -131,9 +132,19 @@ export function adaptApiLesson(lesson: ApiLesson): LessonItem {
     };
   }
 
+  // Backend detail responses expose `url`/`objectKey`; older fixtures and
+  // fallbacks may still carry `externalUrl`/`content`.
+  const resolvedUrl = lesson.url ?? lesson.externalUrl ?? undefined;
+
   if (lesson.type === 'HOMEWORK') {
     let metadata: { instructions?: string; dueDate?: string; maxScore?: number } = {};
-    try { metadata = lesson.content ? JSON.parse(lesson.content) as typeof metadata : {}; } catch { metadata = { instructions: lesson.content ?? undefined }; }
+    try {
+      metadata = lesson.content
+        ? (JSON.parse(lesson.content) as typeof metadata)
+        : {};
+    } catch {
+      metadata = { instructions: lesson.content ?? undefined };
+    }
     return {
       ...base,
       type: 'homework',
@@ -148,35 +159,42 @@ export function adaptApiLesson(lesson: ApiLesson): LessonItem {
   const uploaded = !!lesson.materialId;
 
   if (lesson.type === 'TUTORIAL') {
-    const videoUrl = lesson.externalUrl ?? undefined;
+    const videoUrl = resolvedUrl;
     return {
       ...base,
       type: 'video',
       duration: 10,
       videoUrl,
       videoId: parseYouTubeId(videoUrl),
+      fileUrl: resolvedUrl,
+      contentType: lesson.contentType ?? undefined,
       uploaded,
     };
   }
 
   // ATTACHMENT: either an article (text content), a PDF material link, or an
-  // uploaded PDF whose material URL is not part of the list response.
-  const fileUrl = lesson.externalUrl ?? undefined;
+  // uploaded PDF whose material URL is resolved from the detail response.
+  const fileUrl = resolvedUrl;
   const content = lesson.content ?? undefined;
   const isPdfLink = !!fileUrl && /\.pdf(\?|#|$)/i.test(fileUrl);
-  const isPdf = isPdfLink || (uploaded && !content);
+  const isPdfContent = (lesson.contentType ?? '').toLowerCase().includes('pdf');
+  const isPdf = isPdfLink || isPdfContent || (uploaded && !content);
   return {
     ...base,
     type: isPdf ? 'pdf' : 'article',
     duration: 8,
     fileUrl,
     fileName: fileNameFromUrl(fileUrl),
+    fileSize: lesson.sizeBytes ? `${lesson.sizeBytes}` : undefined,
     articleContent: content,
     uploaded,
   };
 }
 
-export function adaptApiCourse(course: ApiCourse, lessons: ApiLesson[]): Course {
+export function adaptApiCourse(
+  course: ApiCourse | ApiCourseWithLessons,
+  lessons: ApiLesson[],
+): Course {
   const ordered = [...lessons].sort(
     (a, b) => (a.position ?? 0) - (b.position ?? 0) || a.name.localeCompare(b.name),
   );

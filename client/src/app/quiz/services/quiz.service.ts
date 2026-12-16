@@ -1,4 +1,6 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { ApiQuizResponse } from '../../courses/models/course-api.model';
+import { CourseApiService } from '../../courses/services/course-api.service';
 import { MOCK_QUIZ } from '../data/mock-quiz';
 import { Quiz, QuizAnswers, QuizQuestion } from '../models/quiz.model';
 
@@ -34,6 +36,7 @@ function buildBlankQuestion(): QuizQuestion {
   providedIn: 'root',
 })
 export class QuizService {
+  private readonly courseApi = inject(CourseApiService);
   private readonly quizState = signal<Quiz>(structuredClone(MOCK_QUIZ));
   private readonly answersState = signal<QuizAnswers>({});
 
@@ -66,6 +69,48 @@ export class QuizService {
   loadQuiz(quiz: Quiz): void {
     this.quizState.set(structuredClone(quiz));
     this.answersState.set({});
+  }
+
+  /**
+   * Loads a student quiz from `GET /api/v1/lessons/{lessonId}/quiz` and maps it
+   * into the shared Quiz UI model. The backend hides correct answers, so
+   * `correctChoiceId` stays null and grading comes from the submit response.
+   */
+  async loadRemoteQuiz(
+    lessonId: string,
+    meta?: { title?: string; courseTitle?: string; durationSeconds?: number },
+  ): Promise<ApiQuizResponse> {
+    const response = await this.courseApi.getQuiz(lessonId);
+    const quiz: Quiz = {
+      id: `api-quiz-${lessonId}`,
+      title: meta?.title?.trim() || 'Quiz',
+      courseTitle: meta?.courseTitle ?? '',
+      durationSeconds: meta?.durationSeconds ?? 30 * 60,
+      questions: (response.questions ?? []).map((question, questionIndex) => ({
+        id: `api-${lessonId}-q-${questionIndex}`,
+        prompt: question.question,
+        imageUrl: question.imageUrl ?? null,
+        points: 1,
+        choices: (question.choices ?? []).map((text, choiceIndex) => ({
+          id: `api-${lessonId}-q-${questionIndex}-c-${choiceIndex}`,
+          label: CHOICE_LABELS[choiceIndex] ?? String(choiceIndex + 1),
+          text,
+        })),
+        correctChoiceId: null,
+      })),
+    };
+    this.loadQuiz(quiz);
+    return response;
+  }
+
+  /** Answer texts in question order, matching the backend `answers: string[]` contract. */
+  answerTexts(): string[] {
+    const answers = this.answersState();
+    return this.quizState().questions.map((question) => {
+      const selectedId = answers[question.id];
+      const choice = question.choices.find((entry) => entry.id === selectedId);
+      return choice?.text ?? '';
+    });
   }
 
   startNewQuiz(title: string, courseTitle = '', durationMinutes = 30): void {

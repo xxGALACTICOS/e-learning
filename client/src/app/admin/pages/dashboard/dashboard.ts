@@ -1,7 +1,12 @@
-﻿import { Component, computed, inject } from '@angular/core';
+﻿import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { heroAcademicCap, heroUsers, heroBookOpen } from '@ng-icons/heroicons/outline';
-import { AdminService } from '../../services/admin.service';
+import {
+  AdminApiService,
+  ApiAdminStats,
+  ApiAdminStudent,
+  ApiAdminTeacher,
+} from '../../services/admin-api.service';
 
 @Component({
   selector: 'app-admin-dashboard',
@@ -9,20 +14,49 @@ import { AdminService } from '../../services/admin.service';
   viewProviders: [provideIcons({ heroAcademicCap, heroUsers, heroBookOpen })],
   templateUrl: './dashboard.html',
 })
-export class Dashboard {
-  private readonly adminService = inject(AdminService);
+export class Dashboard implements OnInit {
+  private readonly adminApi = inject(AdminApiService);
 
-  readonly stats = computed(() => [
-    { label: 'Total Students', value: this.adminService.totalStudents(), icon: 'heroAcademicCap' },
-    { label: 'Total Teachers', value: this.adminService.totalTeachers(), icon: 'heroUsers' },
-    { label: 'Total Courses', value: this.adminService.totalCourses(), icon: 'heroBookOpen' },
-  ]);
+  readonly loading = signal(false);
+  readonly error = signal<string | null>(null);
+  readonly apiStats = signal<ApiAdminStats | null>(null);
+  readonly students = signal<ApiAdminStudent[]>([]);
+  readonly teachers = signal<ApiAdminTeacher[]>([]);
 
-  readonly recentStudents = computed(() =>
-    [...this.adminService.students()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5)
-  );
+  readonly stats = computed(() => {
+    const stats = this.apiStats();
+    return [
+      { label: 'Total Students', value: stats?.totalStudents ?? 0, icon: 'heroAcademicCap' },
+      { label: 'Total Teachers', value: stats?.totalTeachers ?? 0, icon: 'heroUsers' },
+      { label: 'Total Courses', value: stats?.totalCourses ?? 0, icon: 'heroBookOpen' },
+    ];
+  });
 
-  readonly recentTeachers = computed(() =>
-    [...this.adminService.teachers()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5)
-  );
+  readonly recentStudents = computed(() => this.students().slice(0, 5));
+  readonly recentTeachers = computed(() => this.teachers().slice(0, 5));
+
+  ngOnInit(): void {
+    void this.load();
+  }
+
+  async load(): Promise<void> {
+    this.loading.set(true);
+    this.error.set(null);
+    try {
+      const [stats, students, teachers] = await Promise.all([
+        this.adminApi.getStats(),
+        this.adminApi.listStudents(),
+        this.adminApi.listTeachers(),
+      ]);
+      this.apiStats.set(stats);
+      this.students.set(students);
+      this.teachers.set(teachers);
+    } catch {
+      this.error.set(
+        'Could not load dashboard data from the server. Check your connection and try again.',
+      );
+    } finally {
+      this.loading.set(false);
+    }
+  }
 }

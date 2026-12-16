@@ -20,11 +20,7 @@ import { nextLessonPosition } from '../../../courses/services/course-api.adapter
 import { CourseService, CreateLessonItemInput } from '../../../courses/services/course.service';
 import { Lecture } from '../../../lectures/models/lecture.model';
 import { InstructorPortalService } from '../../services/instructor-portal.service';
-import {
-  ContentPublishStatus,
-  LessonEditorType,
-  LessonItem,
-} from '../../../lessons/models/lesson.model';
+import { LessonEditorType, LessonItem } from '../../../lessons/models/lesson.model';
 import { QuizDurationControl } from '../../../quiz/components/quiz-duration-control/quiz-duration-control';
 import { QuizWorkspace } from '../../../quiz/components/quiz-workspace/quiz-workspace';
 import { QuizService } from '../../../quiz/services/quiz.service';
@@ -228,7 +224,6 @@ export class LessonItemEditorPage implements OnInit {
       nonNullable: true,
       validators: [Validators.min(0), Validators.max(100)],
     }),
-    status: new FormControl<ContentPublishStatus>('Published', { nonNullable: true }),
   });
   readonly formError = signal<string | null>(null);
 
@@ -296,7 +291,6 @@ export class LessonItemEditorPage implements OnInit {
       dueDate: item?.dueDate ?? '',
       maxScore: item?.maxScore ?? 20,
       passScore: item?.passScore ?? 70,
-      status: item?.status ?? 'Published',
     });
   }
 
@@ -446,7 +440,7 @@ export class LessonItemEditorPage implements OnInit {
         duration: Math.max(1, Math.round(quiz.durationSeconds / 60)),
         questionCount: quiz.questions.length,
         passScore: this.form.controls.passScore.value,
-        status: this.form.controls.status.value,
+        status: 'Published',
         quiz,
       });
       return;
@@ -467,7 +461,7 @@ export class LessonItemEditorPage implements OnInit {
         videoUrl: video.videoUrl,
         fileName: video.fileName,
         fileSize: video.fileSize,
-        status: this.form.controls.status.value,
+        status: 'Published',
       });
       return;
     }
@@ -483,7 +477,7 @@ export class LessonItemEditorPage implements OnInit {
         instructions: instructions || undefined,
         dueDate: dueDate || undefined,
         maxScore: Math.max(1, Math.round(this.form.controls.maxScore.value || 20)),
-        status: this.form.controls.status.value,
+        status: 'Published',
       });
       return;
     }
@@ -503,7 +497,7 @@ export class LessonItemEditorPage implements OnInit {
       fileUrl: pdfUrl || '',
       fileName: pdfUrl ? this.articleFileName() || undefined : undefined,
       fileSize: pdfUrl ? this.articleFileSize() || undefined : undefined,
-      status: this.form.controls.status.value,
+      status: 'Published',
     });
   }
 
@@ -582,7 +576,7 @@ export class LessonItemEditorPage implements OnInit {
     this.saving.set(true);
     const courseId = course.id;
     const sectionName = lecture.title;
-    const published = this.form.controls.status.value === 'Published';
+    const published = true;
     const existing = this.existingItem();
     const description = existing?.description?.trim() || `${title}`;
     const position = existing ? this.positionOf(course, existing.id) : nextLessonPosition(course);

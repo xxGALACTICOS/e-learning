@@ -31,7 +31,7 @@ export class Courses implements OnInit {
 
   ngOnInit(): void {
     this.loading.set(true);
-    void this.portal.loadInstructorCourses().finally(() => {
+    void this.portal.loadAllCourses().finally(() => {
       this.loading.set(false);
       this.error.set(this.portal.coursesError());
     });

@@ -32,6 +32,14 @@ export const routes: Routes = [
     title: 'Create account',
   },
   {
+    path: 'signup_ins/:token',
+    loadComponent: () =>
+      import('./auth/pages/instructor-signup/instructor-signup').then(
+        (m) => m.InstructorSignup,
+      ),
+    title: 'Instructor registration',
+  },
+  {
     path: 'otp',
     loadComponent: () => import('./auth/pages/otp/otp').then((m) => m.Otp),
   },

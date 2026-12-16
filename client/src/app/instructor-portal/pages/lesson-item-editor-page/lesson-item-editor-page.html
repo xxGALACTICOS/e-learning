@@ -110,20 +110,6 @@
           </div>
         }
 
-        <div>
-          <label for="lesson-item-status" class="mb-1.5 block text-xs font-semibold text-[#263650]"
-            >Status</label
-          >
-          <select
-            id="lesson-item-status"
-            formControlName="status"
-            class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-[#263650] outline-none focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
-          >
-            <option value="Published">Published</option>
-            <option value="Draft">Draft</option>
-          </select>
-        </div>
-
         @if (editorType() === 'video') {
           <div class="sm:col-span-2">
             <div class="mb-1.5 flex items-center justify-between gap-3">

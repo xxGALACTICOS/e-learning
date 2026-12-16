@@ -596,6 +596,33 @@ export class CourseService {
     );
   }
 
+  /**
+   * Applies server progress/enrollment for a student: marks the course purchased
+   * and syncs completed flags for the returned completed lesson ids.
+   */
+  applyCourseProgress(courseId: string, completedLessonIds: string[], enrolled = true): void {
+    const completed = new Set(completedLessonIds);
+    this.coursesState.update((list) =>
+      list.map((course) => {
+        if (course.id !== courseId) return course;
+        return {
+          ...course,
+          isPurchased: enrolled ? true : course.isPurchased,
+          sections: course.sections.map((section) => ({
+            ...section,
+            lectures: section.lectures.map((lecture) => ({
+              ...lecture,
+              items: lecture.items.map((item) =>
+                completed.has(item.id) && !item.completed ? { ...item, completed: true } : item,
+              ),
+            })),
+          })),
+          updatedAt: 'Just now',
+        };
+      }),
+    );
+  }
+
   /** Marks a lesson as completed/not completed for the student lesson page. */
   setLessonCompleted(courseId: string, lessonId: string, completed: boolean): void {
     this.coursesState.update((list) =>

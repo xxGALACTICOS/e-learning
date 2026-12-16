@@ -29,4 +29,6 @@ export interface LessonItem {
   completed?: boolean;
   /** True when the lesson's content is backed by an uploaded S3 material. */
   uploaded?: boolean;
+  /** MIME type of the backend lesson material, when known. */
+  contentType?: string;
 }

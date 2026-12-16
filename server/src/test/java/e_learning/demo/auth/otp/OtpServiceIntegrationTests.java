@@ -5,7 +5,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import e_learning.demo.auth.otp.dto.OtpPurpose;
-import e_learning.demo.auth.otp.provider.AuthevoOtpService;
+import e_learning.demo.auth.otp.provider.SmsMessageService;
 import e_learning.demo.user.UserAccountRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -34,7 +34,7 @@ class OtpServiceIntegrationTests {
 
     @Test
     void verificationAndTicketAreBothSingleUse() {
-        OtpService service = createService(true);
+        OtpService service = createService();
         service.send(PHONE_SUCCESS, OtpPurpose.SIGNUP);
 
         String ticket = service.verify(PHONE_SUCCESS, "SIGNUP", "123456");
@@ -52,7 +52,7 @@ class OtpServiceIntegrationTests {
 
     @Test
     void fiveWrongCodesInvalidateTheOtp() {
-        OtpService service = createService(false);
+        OtpService service = createService();
         service.send(PHONE_ATTEMPTS, OtpPurpose.SIGNUP);
 
         for (int attempt = 0; attempt < 5; attempt++) {
@@ -68,19 +68,23 @@ class OtpServiceIntegrationTests {
         );
     }
 
-    private OtpService createService(boolean verificationResult) {
+    private OtpService createService() {
         UserAccountRepository users = mock(UserAccountRepository.class);
         when(users.existsByPhone(PHONE_SUCCESS)).thenReturn(false);
         when(users.existsByPhone(PHONE_ATTEMPTS)).thenReturn(false);
         when(users.existsByPhoneAndDeletedAtIsNull(PHONE_SUCCESS)).thenReturn(false);
         when(users.existsByPhoneAndDeletedAtIsNull(PHONE_ATTEMPTS)).thenReturn(false);
 
-        AuthevoOtpService authevo = mock(AuthevoOtpService.class);
-        when(authevo.send(PHONE_SUCCESS, "en")).thenReturn(600);
-        when(authevo.send(PHONE_ATTEMPTS, "en")).thenReturn(600);
-        when(authevo.verify(PHONE_SUCCESS, "123456")).thenReturn(verificationResult);
-        when(authevo.verify(PHONE_ATTEMPTS, "000000")).thenReturn(verificationResult);
+        SmsMessageService smsMessageService = mock(SmsMessageService.class);
+        OtpCodeGenerator codeGenerator = mock(OtpCodeGenerator.class);
+        when(codeGenerator.generate()).thenReturn("123456");
 
-        return new OtpService(redis, users, authevo);
+        return new OtpService(
+            redis,
+            users,
+            smsMessageService,
+            codeGenerator,
+            "test-otp-secret-that-is-long-enough"
+        );
     }
 }

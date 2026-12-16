@@ -37,16 +37,10 @@ export class CoursesPanel {
     return id ? (this.portalService.getGradeById(id)?.label ?? '') : '';
   });
   readonly selectedYear = signal('');
-  readonly selectedStatus = signal<'All' | 'Published' | 'Draft' | 'Archived'>('All');
   readonly filteredCourses = computed(() => {
     const year = this.gradeId() ? '' : this.selectedYear();
-    const status = this.selectedStatus();
 
-    return this.visibleCourses().filter(
-      (course) =>
-        (!year || course.year === year) &&
-        (status === 'All' || (course.status ?? 'Published') === status),
-    );
+    return this.visibleCourses().filter((course) => !year || course.year === year);
   });
   readonly years = computed(() => [
     ...new Set([...ACADEMIC_YEARS, ...this.portalService.grades().map((grade) => grade.label)]),
@@ -58,16 +52,8 @@ export class CoursesPanel {
     if (year === '' || this.years().includes(year)) this.selectedYear.set(year);
   }
 
-  updateStatusFilter(event: Event): void {
-    const status = (event.target as HTMLSelectElement).value;
-    if (status === 'All' || status === 'Published' || status === 'Draft' || status === 'Archived') {
-      this.selectedStatus.set(status);
-    }
-  }
-
   clearFilters(): void {
     this.selectedYear.set('');
-    this.selectedStatus.set('All');
   }
 
   async deleteCourse(course: Course): Promise<void> {

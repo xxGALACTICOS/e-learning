@@ -49,6 +49,7 @@ export class AccessCodeDialog {
 
   readonly code = signal('');
   readonly error = signal<string | null>(null);
+  readonly submitting = signal(false);
   readonly demoCode = computed(() => this.accessCodes.demoCodeFor(this.courseId));
 
   constructor() {
@@ -78,7 +79,7 @@ export class AccessCodeDialog {
     this.codeInput()?.nativeElement.focus();
   }
 
-  submit(): void {
+  async submit(): Promise<void> {
     const value = this.code().trim();
 
     if (!value) {
@@ -86,17 +87,40 @@ export class AccessCodeDialog {
       return;
     }
 
-    if (!this.accessCodes.isValid(value, this.courseId)) {
-      this.error.set(
-        this.accessCodes.isKnown(value)
-          ? 'This code belongs to a different course.'
-          : "This code isn't valid. Check the code and try again.",
-      );
-      return;
-    }
-
+    if (this.submitting()) return;
+    this.submitting.set(true);
     this.error.set(null);
-    this.unlocked.emit();
+    try {
+      await this.accessCodes.redeem(value, this.courseId);
+      this.unlocked.emit();
+    } catch (error) {
+      this.error.set(this.redeemErrorMessage(error));
+    } finally {
+      this.submitting.set(false);
+    }
+  }
+
+  private redeemErrorMessage(error: unknown): string {
+    const payload =
+      typeof error === 'object' && error !== null
+        ? (error as { error?: unknown }).error
+        : null;
+    if (typeof payload === 'string' && payload.trim()) return payload;
+    if (payload && typeof payload === 'object') {
+      const message = (payload as Record<string, unknown>)['message'];
+      if (typeof message === 'string' && message.trim()) return message;
+    }
+    const status =
+      typeof error === 'object' && error !== null
+        ? (error as { status?: number }).status
+        : undefined;
+    if (status === 400 || status === 404 || status === 409) {
+      return "This code isn't valid for this course or has already been used.";
+    }
+    if (status === 0) {
+      return 'Could not reach the server. Check your connection and try again.';
+    }
+    return 'This code could not be redeemed. Check the code and try again.';
   }
 
   close(): void {

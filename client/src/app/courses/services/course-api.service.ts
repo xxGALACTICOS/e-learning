@@ -3,11 +3,20 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import {
   ApiCourse,
+  ApiCourseWithLessons,
   ApiCreateCoursePayload,
   ApiCreateLessonLinkPayload,
+  ApiCreateLessonPayload,
   ApiCreateQuizPayload,
+  ApiGrade,
+  ApiGradeOption,
   ApiLesson,
+  ApiLessonWatchResponse,
+  ApiMaterial,
+  ApiPage,
   ApiQuizMaterialResponse,
+  ApiQuizResponse,
+  ApiQuizResult,
   ApiUpdateCoursePayload,
   ApiUpdateLessonPayload,
   ApiUploadIntentPayload,
@@ -28,12 +37,40 @@ function newIdempotencyKey(): string {
 export class CourseApiService {
   private readonly http = inject(HttpClient);
 
+  /**
+   * Instructor listing. The backend has no per-instructor filter endpoint, so the
+   * catalog listing is used and the UI filters to the signed-in instructor.
+   */
   listMyCourses(): Promise<ApiCourse[]> {
-    return firstValueFrom(this.http.get<ApiCourse[]>(`${API}/courses/mine`));
+    return this.listAllCourses();
   }
 
-  getCourse(courseId: string): Promise<ApiCourse> {
-    return firstValueFrom(this.http.get<ApiCourse>(`${API}/courses/${courseId}`));
+  /** Catalog listing used by admins/teachers: every course, flattened from the paged response. */
+  async listAllCourses(grade?: ApiGrade): Promise<ApiCourse[]> {
+    const params = new URLSearchParams({ page: '0', size: '100' });
+    if (grade) params.set('grade', grade);
+    const response = await firstValueFrom(
+      this.http.get<ApiPage<ApiCourse> | ApiCourse[]>(`${API}/courses?${params.toString()}`),
+    );
+    return Array.isArray(response) ? response : (response.content ?? []);
+  }
+
+  getCourse(courseId: string): Promise<ApiCourseWithLessons> {
+    return firstValueFrom(this.http.get<ApiCourseWithLessons>(`${API}/courses/${courseId}`));
+  }
+
+  listAllMaterials(): Promise<ApiMaterial[]> {
+    return firstValueFrom(this.http.get<ApiMaterial[]>(`${API}/courses/materials`));
+  }
+
+  listCourseMaterials(courseId: string): Promise<ApiMaterial[]> {
+    return firstValueFrom(
+      this.http.get<ApiMaterial[]>(`${API}/courses/${courseId}/materials`),
+    );
+  }
+
+  listGrades(): Promise<ApiGradeOption[]> {
+    return firstValueFrom(this.http.get<ApiGradeOption[]>(`${API}/grades`));
   }
 
   createCourse(payload: ApiCreateCoursePayload): Promise<ApiCourse> {
@@ -52,22 +89,58 @@ export class CourseApiService {
     return firstValueFrom(this.http.get<ApiLesson[]>(`${API}/courses/${courseId}/lessons`));
   }
 
+  getLesson(courseId: string, lessonId: string): Promise<ApiLesson> {
+    return firstValueFrom(
+      this.http.get<ApiLesson>(`${API}/courses/${courseId}/lessons/${lessonId}`),
+    );
+  }
+
+  watchLesson(courseId: string, lessonId: string): Promise<ApiLessonWatchResponse> {
+    return firstValueFrom(
+      this.http.get<ApiLessonWatchResponse>(
+        `${API}/courses/${courseId}/lessons/${lessonId}/watch`,
+      ),
+    );
+  }
+
+  createLesson(courseId: string, payload: ApiCreateLessonPayload): Promise<ApiLesson> {
+    return firstValueFrom(
+      this.http.post<ApiLesson>(`${API}/courses/${courseId}/lessons`, payload),
+    );
+  }
+
   createLinkLesson(
     courseId: string,
     payload: ApiCreateLessonLinkPayload,
   ): Promise<ApiLesson> {
-    return firstValueFrom(
-      this.http.post<ApiLesson>(`${API}/courses/${courseId}/lessons/link`, payload),
-    );
+    return this.createLesson(courseId, {
+      name: payload.name,
+      description: payload.description,
+      type: payload.type,
+      sectionName: payload.sectionName,
+      position: payload.position,
+      youtubeUrl: payload.youtubeUrl ?? payload.externalUrl,
+      materialId: payload.materialId,
+      objectKey: payload.objectKey,
+      sizeBytes: payload.sizeBytes,
+      contentType: payload.contentType,
+      content: payload.content,
+      published: payload.published,
+    });
   }
 
   reuseLesson(
     courseId: string,
     payload: { sourceCourseId: string; sourceLessonId: string; sectionName: string; position: number },
   ): Promise<ApiLesson> {
-    return firstValueFrom(
-      this.http.post<ApiLesson>(`${API}/courses/${courseId}/lessons/reuse`, payload),
-    );
+    return this.createLesson(courseId, {
+      name: payload.sourceLessonId,
+      description: payload.sourceLessonId,
+      type: 'TUTORIAL',
+      sectionName: payload.sectionName,
+      position: payload.position,
+      materialId: payload.sourceLessonId,
+    });
   }
 
   updateLesson(
@@ -75,8 +148,15 @@ export class CourseApiService {
     lessonId: string,
     payload: ApiUpdateLessonPayload,
   ): Promise<ApiLesson> {
+    // The backend UpdateLessonRequest only accepts metadata fields; strip any
+    // content/published/externalUrl keys the UI keeps locally.
+    const body: ApiUpdateLessonPayload = {};
+    if (payload.name !== undefined) body.name = payload.name;
+    if (payload.description !== undefined) body.description = payload.description;
+    if (payload.sectionName !== undefined) body.sectionName = payload.sectionName;
+    if (payload.position !== undefined) body.position = payload.position;
     return firstValueFrom(
-      this.http.patch<ApiLesson>(`${API}/courses/${courseId}/lessons/${lessonId}`, payload),
+      this.http.patch<ApiLesson>(`${API}/courses/${courseId}/lessons/${lessonId}`, body),
     );
   }
 
@@ -89,6 +169,22 @@ export class CourseApiService {
   createQuiz(courseId: string, payload: ApiCreateQuizPayload): Promise<ApiQuizMaterialResponse> {
     return firstValueFrom(
       this.http.post<ApiQuizMaterialResponse>(`${API}/courses/${courseId}/quizzes`, payload),
+    );
+  }
+
+  getQuiz(lessonId: string): Promise<ApiQuizResponse> {
+    return firstValueFrom(this.http.get<ApiQuizResponse>(`${API}/lessons/${lessonId}/quiz`));
+  }
+
+  submitQuiz(lessonId: string, answers: string[]): Promise<ApiQuizResult> {
+    return firstValueFrom(
+      this.http.post<ApiQuizResult>(`${API}/lessons/${lessonId}/quiz/submit`, { answers }),
+    );
+  }
+
+  getQuizResults(lessonId: string): Promise<ApiQuizResult> {
+    return firstValueFrom(
+      this.http.get<ApiQuizResult>(`${API}/lessons/${lessonId}/quiz/results`),
     );
   }
 

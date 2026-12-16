@@ -22,10 +22,10 @@
             <div class="p-5">
               @if (data.lesson.type === 'video') {
                 <div class="aspect-video w-full overflow-hidden rounded-xl bg-black">
-                  @if (data.lesson.videoUrl) {
+                  @if (videoSrc()) {
                     <video
                       class="h-full w-full"
-                      [src]="data.lesson.videoUrl"
+                      [src]="videoSrc()"
                       controls
                       playsinline
                     ></video>

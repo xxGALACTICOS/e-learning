@@ -31,7 +31,7 @@
         /></span>
       </div>
       <p class="mt-3 text-2xl font-extrabold tracking-tight text-[#263650]">{{ courseCount() }}</p>
-      <p class="mt-1 text-[11px] text-[#9aa6b8]">{{ draftCourses() }} drafts in progress</p>
+      <p class="mt-1 text-[11px] text-[#9aa6b8]">Across all course years</p>
     </article>
 
     <article
@@ -59,7 +59,7 @@
       <p class="mt-3 text-2xl font-extrabold tracking-tight text-[#263650]">
         {{ studentCount() | number }}
       </p>
-      <p class="mt-1 text-[11px] text-[#9aa6b8]">Across published courses</p>
+      <p class="mt-1 text-[11px] text-[#9aa6b8]">Across all courses</p>
     </article>
 
     <article
@@ -84,21 +84,21 @@
           <p class="mt-1 text-xs text-[#9aa6b8]">A quick snapshot of your content library.</p>
         </div>
         <span class="rounded-lg bg-[#f5f7fc] px-2.5 py-1.5 text-[10px] font-bold text-[#718096]"
-          >{{ publishedAssessmentCount() }} published assessments</span
+          >{{ publishedAssessmentCount() }} assessments</span
         >
       </div>
       <div class="mt-5 space-y-4">
         <div>
           <div class="mb-2 flex justify-between text-xs">
-            <span class="font-semibold text-[#64748b]">Published courses</span
+            <span class="font-semibold text-[#64748b]">Courses with folders</span
             ><span class="font-bold text-[#263650]"
-              >{{ publishedCourseCount() }} / {{ courseCount() }}</span
+              >{{ coursesWithFoldersCount() }} / {{ courseCount() }}</span
             >
           </div>
           <div class="h-2 overflow-hidden rounded-full bg-[#edf1f7]">
             <div
               class="h-full rounded-full bg-[#4378ea]"
-              [style.width.%]="courseCount() ? (publishedCourseCount() / courseCount()) * 100 : 0"
+              [style.width.%]="courseCount() ? (coursesWithFoldersCount() / courseCount()) * 100 : 0"
             ></div>
           </div>
         </div>

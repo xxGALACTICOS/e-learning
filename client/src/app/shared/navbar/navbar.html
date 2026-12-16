@@ -11,11 +11,6 @@
         Admin
       </a>
     }
-    @if (role() === 'STUDENT') {
-      <a routerLink="/profile" class="hover:text-[#4378ea] transform-all duration-200 text-xs">
-        Profile
-      </a>
-    }
     @if (user()) {
       <a
         [routerLink]="role() === 'STUDENT' ? '/profile' : homeLink()"
