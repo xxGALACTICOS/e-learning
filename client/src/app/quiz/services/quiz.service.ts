@@ -1,7 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { ApiQuizResponse } from '../../courses/models/course-api.model';
+import { ApiQuizMaterialResponse, ApiQuizResponse } from '../../courses/models/course-api.model';
 import { CourseApiService } from '../../courses/services/course-api.service';
-import { MOCK_QUIZ } from '../data/mock-quiz';
 import { Quiz, QuizAnswers, QuizQuestion } from '../models/quiz.model';
 
 const CHOICE_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -32,12 +31,22 @@ function buildBlankQuestion(): QuizQuestion {
   };
 }
 
+function createEmptyQuiz(): Quiz {
+  return {
+    id: '',
+    title: '',
+    courseTitle: '',
+    durationSeconds: 30 * 60,
+    questions: [],
+  };
+}
+
 @Injectable({
   providedIn: 'root',
 })
 export class QuizService {
   private readonly courseApi = inject(CourseApiService);
-  private readonly quizState = signal<Quiz>(structuredClone(MOCK_QUIZ));
+  private readonly quizState = signal<Quiz>(createEmptyQuiz());
   private readonly answersState = signal<QuizAnswers>({});
 
   readonly quiz = this.quizState.asReadonly();
@@ -98,6 +107,46 @@ export class QuizService {
         })),
         correctChoiceId: null,
       })),
+    };
+    this.loadQuiz(quiz);
+    return response;
+  }
+
+  /**
+   * Loads a quiz lesson with its answer key for the instructor editor from
+   * `GET /api/v1/courses/{courseId}/quizzes/{lessonId}`.
+   */
+  async loadRemoteQuizForEdit(
+    courseId: string,
+    lessonId: string,
+    meta?: { title?: string; courseTitle?: string; durationSeconds?: number },
+  ): Promise<ApiQuizMaterialResponse> {
+    const response = await this.courseApi.getQuizForEdit(courseId, lessonId);
+    const quiz: Quiz = {
+      id: `api-quiz-${lessonId}`,
+      title: meta?.title?.trim() || response.name?.trim() || 'Quiz',
+      courseTitle: meta?.courseTitle ?? '',
+      durationSeconds: meta?.durationSeconds ?? 30 * 60,
+      questions: (response.questions ?? []).map((question, questionIndex) => {
+        const choiceIds = (question.choices ?? []).map(
+          (_, choiceIndex) => `api-${lessonId}-q-${questionIndex}-c-${choiceIndex}`,
+        );
+        const correctIndex = (question.choices ?? []).findIndex(
+          (choice) => choice === question.correctAnswer,
+        );
+        return {
+          id: `api-${lessonId}-q-${questionIndex}`,
+          prompt: question.question,
+          imageUrl: null,
+          points: 1,
+          choices: (question.choices ?? []).map((text, choiceIndex) => ({
+            id: choiceIds[choiceIndex],
+            label: CHOICE_LABELS[choiceIndex] ?? String(choiceIndex + 1),
+            text,
+          })),
+          correctChoiceId: correctIndex >= 0 ? choiceIds[correctIndex] : null,
+        };
+      }),
     };
     this.loadQuiz(quiz);
     return response;

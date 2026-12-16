@@ -63,4 +63,23 @@ describe('StudentApiService', () => {
     redeemReq.flush({ id: 1, courseId: 'c1', courseName: 'Math' });
     expect((await redeemPending).courseId).toBe('c1');
   });
+  it('updates the signed-in student profile', async () => {
+    const pending = service.updateProfile({
+      firstName: 'Sara',
+      lastName: 'Ali',
+      phone: '01000000009',
+      year: 'SEC_2',
+    });
+    const req = http.expectOne('/api/v1/students/me');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({
+      firstName: 'Sara',
+      lastName: 'Ali',
+      phone: '01000000009',
+      year: 'SEC_2',
+    });
+    req.flush({ id: 1, firstName: 'Sara', lastName: 'Ali', phone: '01000000009', year: 'SEC_2' });
+    expect((await pending).year).toBe('SEC_2');
+  });
+
 });

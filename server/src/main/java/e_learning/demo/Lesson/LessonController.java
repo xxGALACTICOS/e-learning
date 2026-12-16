@@ -20,6 +20,7 @@ import e_learning.demo.Lesson.dtos.LessonWatchResponse;
 import e_learning.demo.Lesson.dtos.UpdateLessonRequest;
 import e_learning.demo.auth.AuthenticatedUser;
 import e_learning.demo.auth.CurrentUser;
+import e_learning.demo.enrollment.EnrollmentService;
 import e_learning.demo.user.Role;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -39,9 +40,22 @@ import jakarta.validation.Valid;
 public class LessonController {
 
     private final LessonService lessonService;
+    private final EnrollmentService enrollmentService;
 
-    public LessonController(LessonService lessonService) {
+    public LessonController(LessonService lessonService, EnrollmentService enrollmentService) {
         this.lessonService = lessonService;
+        this.enrollmentService = enrollmentService;
+    }
+
+    private void requireCourseAccess(AuthenticatedUser currentUser, String courseId) {
+        if (currentUser.role() == Role.ADMIN || currentUser.role() == Role.TEACHER) {
+            return;
+        }
+        if (currentUser.role() == Role.STUDENT) {
+            this.enrollmentService.requireEnrollment(currentUser.phone(), courseId);
+            return;
+        }
+        currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
     }
 
     @PostMapping
@@ -93,7 +107,9 @@ public class LessonController {
     })
     public ResponseEntity<List<LessonResponse>> getLessons(
             @Parameter(description = "Course ID (UUID).", required = true, example = "c254bc2f-8fec-4921-bffe-3a186fc3cfce")
-            @PathVariable String courseId) {
+            @PathVariable String courseId,
+            @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser) {
+        requireCourseAccess(currentUser, courseId);
         List<LessonResponse> lessons = this.lessonService.getLessonsByCourse(courseId).stream()
                 .map(LessonResponse::from)
                 .toList();
@@ -116,7 +132,9 @@ public class LessonController {
             @Parameter(description = "Course ID (UUID).", required = true, example = "c254bc2f-8fec-4921-bffe-3a186fc3cfce")
             @PathVariable String courseId,
             @Parameter(description = "Lesson ID (UUID).", required = true, example = "a1b2c3d4-e5f6-7890-abcd-ef1234567890")
-            @PathVariable String lessonId) {
+            @PathVariable String lessonId,
+            @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser) {
+        requireCourseAccess(currentUser, courseId);
         return ResponseEntity.ok(this.lessonService.getLessonDetails(courseId, lessonId));
     }
 
@@ -195,6 +213,6 @@ public class LessonController {
             @Parameter(description = "Lesson ID (UUID).", required = true, example = "a1b2c3d4-e5f6-7890-abcd-ef1234567890")
             @PathVariable String lessonId,
             @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser) {
-        return ResponseEntity.ok(this.lessonService.getLessonWatch(courseId, lessonId, currentUser.id()));
+        return ResponseEntity.ok(this.lessonService.getLessonWatch(courseId, lessonId, currentUser.phone()));
     }
 }

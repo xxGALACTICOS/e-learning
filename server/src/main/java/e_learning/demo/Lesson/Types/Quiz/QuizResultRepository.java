@@ -9,4 +9,8 @@ public interface QuizResultRepository extends JpaRepository<QuizResult, Long> {
     Optional<QuizResult> findByStudent_IdAndLesson_Id(Long studentId, String lessonId);
     List<QuizResult> findAllByStudent_Id(Long studentId);
     List<QuizResult> findAllByStudent_IdAndLesson_Course_Id(Long studentId, String courseId);
+
+    void deleteAllByLesson_Id(String lessonId);
+
+    void deleteAllByLesson_Course_Id(String courseId);
 }

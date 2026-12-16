@@ -71,7 +71,7 @@ public class UploadConfirmationService {
             return ConfirmationOutcome.alreadyConfirmed(pending.getLessonId(), pending.getMaterialId());
         }
 
-        Course course = this.courseRepository.findById(pending.getCourseId())
+        Course course = this.courseRepository.findByIdAndDeletedAtIsNull(pending.getCourseId())
                 .orElseThrow(() -> new EntityNotFoundException("Course not found: " + pending.getCourseId()));
 
         String materialId = createMaterial(pending, event);

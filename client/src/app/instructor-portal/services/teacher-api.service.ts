@@ -12,6 +12,19 @@ export interface ApiTeacherProfile {
   specialization: string | null;
   bio: string | null;
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  subject?: ApiSubject | null;
+  image?: string | null;
+}
+
+export interface ApiUpdateTeacherProfilePayload {
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  email?: string;
+  password?: string;
+  subject?: ApiSubject;
+  bio?: string;
+  image?: string;
 }
 
 export interface ApiTeacherRegisterPayload {
@@ -104,6 +117,12 @@ export class TeacherApiService {
 
   getMyProfile(): Promise<ApiTeacherProfile> {
     return firstValueFrom(this.http.get<ApiTeacherProfile>(`${API}/teachers/me`));
+  }
+
+  updateMyProfile(payload: ApiUpdateTeacherProfilePayload): Promise<ApiTeacherProfile> {
+    return firstValueFrom(
+      this.http.patch<ApiTeacherProfile>(`${API}/teachers/me`, payload),
+    );
   }
 
   register(payload: ApiTeacherRegisterPayload): Promise<ApiTeacherRegistrationResponse> {

@@ -5,7 +5,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { heroBookOpen, heroPlus, heroTrash, heroMagnifyingGlass, heroFolder, heroArrowDownTray } from '@ng-icons/heroicons/outline';
 import { CourseService } from '../../../courses/services/course.service';
 import { InstructorPortalService } from '../../../instructor-portal/services/instructor-portal.service';
-import { ACADEMIC_YEARS } from '../../../data/mock-data';
+import { ACADEMIC_YEARS } from '../../../shared/constants/catalog.constants';
 
 @Component({
   selector: 'app-admin-courses',
@@ -60,7 +60,7 @@ export class Courses implements OnInit {
     try {
       await this.portal.deleteCourse(courseId);
     } catch {
-      this.error.set('Could not delete this course. It may still have enrolled students or related records.');
+      this.error.set('Could not delete this course. Please try again.');
     } finally {
       this.deletingId.set(null);
     }

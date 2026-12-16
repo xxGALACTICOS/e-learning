@@ -14,5 +14,14 @@ public record UpdateLessonRequest(
         String sectionName,
 
         @Schema(description = "New lesson position/order. If provided, must be >= 1.", example = "2", minimum = "1", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
-        Integer position) {
+        Integer position,
+
+        @Schema(description = "External URL for link-based lessons.", example = "https://www.youtube.com/watch?v=dQw4w9WgXcQ", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        String externalUrl,
+
+        @Schema(description = "Article/lesson text content or homework metadata JSON.", example = "Lesson notes...", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        String content,
+
+        @Schema(description = "Whether the lesson is visible to students.", example = "true", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        Boolean published) {
 }

@@ -27,14 +27,29 @@
               [overallProgress]="overallProgress()"
             />
           }
+          @case ('courses') {
+            <app-my-courses-panel class="block" [courses]="courseProgress()" />
+          }
           @case ('grades') {
-            <app-grades-panel class="block" [rows]="gradeRows" [averageGrade]="averageGrade()" />
+            <app-grades-panel class="block" [rows]="gradeRows()" [averageGrade]="averageGrade()" />
           }
           @case ('personal') {
+            @if (savedMessage(); as message) {
+              <p class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700" role="status">
+                {{ message }}
+              </p>
+            }
+            @if (saveError(); as error) {
+              <p class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700" role="alert">
+                {{ error }}
+              </p>
+            }
             <app-personal-panel
               class="block"
               [fields]="personalFields()"
               [isLoggedIn]="isLoggedIn()"
+              [editableProfile]="editableProfile()"
+              (save)="savePersonalProfile($event)"
             />
           }
         }

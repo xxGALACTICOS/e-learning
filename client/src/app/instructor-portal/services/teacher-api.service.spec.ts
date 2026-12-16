@@ -89,4 +89,32 @@ describe('TeacherApiService', () => {
     completeReq.flush({ valid: false, phone: '01111111111', subject: 'MATHEMATICS' });
     expect((await completePending).phone).toBe('01111111111');
   });
+  it('updates the signed-in teacher profile', async () => {
+    const pending = service.updateMyProfile({
+      firstName: 'Maya',
+      lastName: 'Updated',
+      subject: 'SCIENCE',
+      bio: 'New bio',
+      image: 'https://example.com/maya.jpg',
+    });
+    const req = http.expectOne('/api/v1/teachers/me');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body.subject).toBe('SCIENCE');
+    req.flush({
+      id: 2,
+      firstName: 'Maya',
+      lastName: 'Updated',
+      phone: '01111111111',
+      email: null,
+      specialization: 'SCIENCE',
+      bio: 'New bio',
+      status: 'APPROVED',
+      subject: 'SCIENCE',
+      image: 'https://example.com/maya.jpg',
+    });
+    const updated = await pending;
+    expect(updated.lastName).toBe('Updated');
+    expect(updated.image).toBe('https://example.com/maya.jpg');
+  });
+
 });

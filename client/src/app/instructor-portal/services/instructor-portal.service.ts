@@ -3,24 +3,25 @@ import { AuthService } from '../../auth/services/auth.service';
 import { ApiGradeOption, ApiMaterial } from '../../courses/models/course-api.model';
 import { Course } from '../../courses/models/course.model';
 import { CourseApiService } from '../../courses/services/course-api.service';
-import { TeacherApiService } from './teacher-api.service';
+import {
+  ApiTeacherProfile,
+  ApiUpdateTeacherProfilePayload,
+  TeacherApiService,
+} from './teacher-api.service';
 import {
   adaptApiCourse,
   apiStatusFromUi,
+  GRADE_TO_YEAR,
   gradeFromYear,
   subjectFromDisplay,
 } from '../../courses/services/course-api.adapter';
+import { ApiHomeworkSubmission, ApiSubject } from '../../courses/models/course-api.model';
 import { CourseService, CreateCourseInput } from '../../courses/services/course.service';
 import {
   INSTRUCTOR_DETAILS,
-  INSTRUCTORS,
-  MOCK_INSTRUCTOR_ASSESSMENTS,
-  MOCK_STUDENT_PROGRESS,
-  MOCK_STUDENT_SUBMISSIONS,
   STUDIO_GRADES,
-  Instructor,
-  InstructorDetailGroup,
-} from '../../data/mock-data';
+} from '../../shared/constants/catalog.constants';
+import type { Instructor, InstructorDetailGroup } from '../../instructors/models/instructor.model';
 import { HomeworkService } from '../../lessons/services/homework.service';
 import {
   AssessmentQuestion,
@@ -31,6 +32,60 @@ import {
   StudentSubmission,
   StudioGrade,
 } from '../models/instructor-portal.model';
+
+const API_SUBJECT_TO_INSTRUCTOR: Record<ApiSubject, Instructor['subject']> = {
+  MATHEMATICS: 'math',
+  SCIENCE: 'science',
+  ENGLISH: 'english',
+  ARABIC: 'arabic',
+  SOCIAL_STUDIES: 'history',
+};
+
+function usernameFromName(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function formatSubmittedAt(value: string | null): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const day = date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: '2-digit',
+    year: 'numeric',
+  });
+  const time = date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  return `${day} · ${time}`;
+}
+
+function adaptHomeworkSubmission(item: ApiHomeworkSubmission): StudentSubmission {
+  const maxScore = item.maxScore ?? 20;
+  return {
+    id: item.id,
+    assessmentId: item.lessonId,
+    courseId: item.courseId,
+    studentName: item.studentName || 'Student',
+    studentYear: GRADE_TO_YEAR[item.studentYear as keyof typeof GRADE_TO_YEAR] ?? item.studentYear ?? '',
+    submittedAt: formatSubmittedAt(item.submittedAt),
+    status: item.status,
+    score: item.score,
+    maxScore,
+    feedback: item.feedback ?? '',
+    answerSummary: item.fileName
+      ? `Uploaded ${item.fileName}`
+      : item.content?.trim() || 'Submitted homework',
+    lessonTitle: item.lessonTitle,
+    lectureTitle: item.lectureTitle,
+    courseTitle: item.courseTitle,
+    fileUrl: item.fileUrl ?? undefined,
+    fileName: item.fileName ?? undefined,
+    fileSize: item.fileSize ?? undefined,
+  };
+}
 
 export interface GradeSummary extends StudioGrade {
   courseCount: number;
@@ -82,8 +137,11 @@ export class InstructorPortalService {
       const session = this.auth.user();
       if (session) {
         const name = `${session.firstName} ${session.lastName}`.trim();
+        const username = usernameFromName(name);
         this.instructorState.update((instructor) =>
-          instructor.name === name ? instructor : { ...instructor, name },
+          instructor.name === name && instructor.username === username
+            ? instructor
+            : { ...instructor, name, username },
         );
       }
       const courses = await this.api.listMyCourses();
@@ -141,14 +199,73 @@ export class InstructorPortalService {
   async loadTeacherProfile(): Promise<void> {
     try {
       const profile = await this.teacherApi.getMyProfile();
-      const name = `${profile.firstName} ${profile.lastName}`.trim();
-      this.instructorState.update((instructor) => ({
-        ...instructor,
-        name: name || instructor.name,
-        bio: profile.bio ?? instructor.bio,
-      }));
+      this.applyTeacherProfile(profile);
     } catch {
-      // Keep the locally seeded profile when the teacher endpoint is unavailable.
+      // Leave the signed-in session details in place when the endpoint is unavailable.
+    }
+  }
+
+  private applyTeacherProfile(profile: ApiTeacherProfile): void {
+    const name = `${profile.firstName ?? ''} ${profile.lastName ?? ''}`.trim();
+    this.instructorState.update((instructor) => {
+      const nextName = name || instructor.name;
+      const username = usernameFromName(nextName);
+      return {
+        ...instructor,
+        name: nextName,
+        username: username || instructor.username,
+        bio: profile.bio ?? instructor.bio,
+        image: profile.image?.trim() || instructor.image,
+        subject: profile.subject
+          ? (API_SUBJECT_TO_INSTRUCTOR[profile.subject] ?? instructor.subject)
+          : instructor.subject,
+      };
+    });
+  }
+
+  /** Persists the signed-in teacher's profile via `PATCH /api/v1/teachers/me`. */
+  async saveInstructorProfile(
+    payload: ApiUpdateTeacherProfilePayload,
+  ): Promise<ApiTeacherProfile> {
+    const profile = await this.teacherApi.updateMyProfile(payload);
+    this.applyTeacherProfile(profile);
+    return profile;
+  }
+
+  /** Loads homework submissions for grading from the backend. */
+  async loadSubmissions(courseId?: string): Promise<void> {
+    try {
+      const submissions = courseId
+        ? await this.api.listCourseHomeworkSubmissions(courseId)
+        : await this.api.listAllHomeworkSubmissions();
+      this.backendSubmissionsState.set(submissions.map(adaptHomeworkSubmission));
+    } catch {
+      this.backendSubmissionsState.set([]);
+    }
+  }
+
+  /** Loads student progress rows for the instructor progress dashboard. */
+  async loadProgress(courseId?: string): Promise<void> {
+    try {
+      const rows = await this.api.getInstructorProgress(courseId);
+      this.progressState.set(
+        rows.map((row) => ({
+          id: String(row.id),
+          studentName: row.studentName,
+          studentYear: GRADE_TO_YEAR[row.studentYear] ?? row.studentYear,
+          courseId: row.courseId,
+          courseTitle: row.courseTitle,
+          completedLessons: row.completedLessons,
+          totalLessons: row.totalLessons,
+          completionPercent: row.completionPercent,
+          averageScore: row.averageScore,
+          timeSpentHours: 0,
+          lastActive: '',
+          engagement: row.engagement,
+        })),
+      );
+    } catch {
+      this.progressState.set([]);
     }
   }
 
@@ -206,20 +323,18 @@ export class InstructorPortalService {
     this.courseService.removeCourseById(courseId);
   }
 
-  private readonly instructorState = signal<Instructor>(structuredClone(INSTRUCTORS[0]));
+  private readonly instructorState = signal<Instructor>({
+    username: '',
+    name: '',
+    image: '',
+    bio: '',
+    subject: 'math',
+  });
   private readonly instructorDetailsState = signal<InstructorDetailGroup[]>(
-    structuredClone(INSTRUCTOR_DETAILS),
+    INSTRUCTOR_DETAILS.map((group) => ({ title: group.title, badges: [] })),
   );
-  private readonly assessmentsState = signal<InstructorAssessment[]>(
-    structuredClone(MOCK_INSTRUCTOR_ASSESSMENTS),
-  );
-  private readonly submissionsState = signal<StudentSubmission[]>(
-    structuredClone(MOCK_STUDENT_SUBMISSIONS),
-  );
-  private readonly progressState = signal<StudentCourseProgress[]>(
-    structuredClone(MOCK_STUDENT_PROGRESS),
-  );
-  private readonly extraGradesState = signal<StudioGrade[]>([]);
+  private readonly backendSubmissionsState = signal<StudentSubmission[] | null>(null);
+  private readonly progressState = signal<StudentCourseProgress[]>([]);
 
   /** Homework lessons surface as graded assessments, so their uploads land here. */
   private readonly homeworkAssessments = computed<InstructorAssessment[]>(() =>
@@ -246,8 +361,10 @@ export class InstructorPortalService {
     ),
   );
 
-  private readonly homeworkSubmissionRows = computed<StudentSubmission[]>(() =>
-    this.homeworkService.submissions().map((item) => ({
+  private readonly homeworkSubmissionRows = computed<StudentSubmission[]>(() => {
+    const remote = this.backendSubmissionsState();
+    if (remote !== null) return remote;
+    return this.homeworkService.submissions().map((item) => ({
       id: item.id,
       assessmentId: item.lessonId,
       courseId: item.courseId,
@@ -265,8 +382,8 @@ export class InstructorPortalService {
       fileUrl: item.fileUrl,
       fileName: item.fileName,
       fileSize: item.fileSize,
-    })),
-  );
+    }));
+  });
 
   /** Uploaded homework PDFs waiting on the instructor's grading queue. */
   readonly homeworkSubmissions = this.homeworkSubmissionRows;
@@ -279,11 +396,9 @@ export class InstructorPortalService {
   readonly courses = this.courseService.courses;
   readonly assessments = computed<InstructorAssessment[]>(() => [
     ...this.homeworkAssessments(),
-    ...this.assessmentsState(),
   ]);
   readonly submissions = computed<StudentSubmission[]>(() => [
     ...this.homeworkSubmissionRows(),
-    ...this.submissionsState(),
   ]);
   readonly studentProgress = this.progressState.asReadonly();
 
@@ -298,10 +413,9 @@ export class InstructorPortalService {
   }
 
   readonly grades = computed<GradeSummary[]>(() => {
-    const allGrades = [...STUDIO_GRADES, ...this.extraGradesState()];
     const courses = this.courses();
 
-    return allGrades.map((grade) => {
+    return STUDIO_GRADES.map((grade) => {
       const gradeCourses = courses.filter((course) => course.year === grade.label);
       const publishedCount = gradeCourses.filter(
         (course) => (course.status ?? 'Published') === 'Published',
@@ -419,137 +533,30 @@ export class InstructorPortalService {
     return this.courses().filter((course) => course.year === grade.label);
   }
 
-  addGradeTrack(input: {
-    label: string;
-    code: string;
-    stage: 'Preparatory' | 'Secondary';
-    description: string;
-  }): StudioGrade | null {
-    const cleanLabel = input.label.trim();
-    if (!cleanLabel) return null;
-
-    const id = cleanLabel
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '');
-    if (
-      this.grades().some((g) => g.id === id || g.label.toLowerCase() === cleanLabel.toLowerCase())
-    ) {
-      return null;
+  async gradeSubmission(
+    submissionId: string,
+    score: number,
+    feedback: string,
+  ): Promise<boolean> {
+    try {
+      const updated = await this.api.gradeHomework(submissionId, {
+        score: Math.max(0, Math.round(score)),
+        feedback: feedback.trim(),
+      });
+      const mapped = adaptHomeworkSubmission(updated);
+      this.backendSubmissionsState.update((list) =>
+        (list ?? []).map((item) => (item.id === mapped.id ? mapped : item)),
+      );
+      return true;
+    } catch {
+      return false;
     }
-
-    const grade: StudioGrade = {
-      id: id || `grade-${Date.now()}`,
-      code: input.code.trim().toUpperCase() || 'TRK-01',
-      label: cleanLabel,
-      stage: input.stage,
-      description:
-        input.description.trim() || `Structured curriculum and assessments for ${cleanLabel}.`,
-      icon: 'heroBookOpenMicro',
-      accentColor: 'blue',
-    };
-
-    this.extraGradesState.update((list) => [...list, grade]);
-    return grade;
-  }
-
-  createAssessment(input: CreateAssessmentInput): InstructorAssessment | null {
-    const course = this.courseService.getCourseById(input.courseId);
-    const cleanTitle = input.title.trim();
-
-    if (!course || !cleanTitle) return null;
-
-    const assessment: InstructorAssessment = {
-      id: `assess-${Date.now()}-${Math.floor(Math.random() * 100)}`,
-      courseId: course.id,
-      courseTitle: course.title,
-      title: cleanTitle,
-      type: input.type,
-      dueDate: input.dueDate.trim() || 'Dec 30, 2026',
-      durationMinutes: Math.max(5, Math.round(input.durationMinutes || 30)),
-      maxScore: Math.max(1, Math.round(input.maxScore || 20)),
-      status: input.status,
-      questions: [],
-    };
-
-    this.assessmentsState.update((list) => [assessment, ...list]);
-    return assessment;
-  }
-
-  setAssessmentStatus(assessmentId: string, status: AssessmentStatus): void {
-    this.assessmentsState.update((list) =>
-      list.map((item) => (item.id === assessmentId ? { ...item, status } : item)),
-    );
-  }
-
-  addQuestion(assessmentId: string, input: CreateQuestionInput): AssessmentQuestion | null {
-    const cleanPrompt = input.prompt.trim();
-    const cleanOptions = input.options.map((opt) => opt.trim()).filter(Boolean);
-
-    if (!cleanPrompt || cleanOptions.length < 2) return null;
-
-    const question: AssessmentQuestion = {
-      id: `q-${Date.now()}-${Math.floor(Math.random() * 100)}`,
-      prompt: cleanPrompt,
-      points: Math.max(1, Math.round(input.points || 10)),
-      options: cleanOptions,
-      correctOptionIndex: Math.min(Math.max(0, input.correctOptionIndex), cleanOptions.length - 1),
-    };
-
-    this.assessmentsState.update((list) =>
-      list.map((item) =>
-        item.id === assessmentId ? { ...item, questions: [...item.questions, question] } : item,
-      ),
-    );
-
-    return question;
-  }
-
-  gradeSubmission(submissionId: string, score: number, feedback: string): boolean {
-    if (this.homeworkService.submissions().some((item) => item.id === submissionId)) {
-      return this.homeworkService.grade(submissionId, score, feedback);
-    }
-
-    const target = this.submissionsState().find((item) => item.id === submissionId);
-    if (!target) return false;
-
-    const boundedScore = Math.min(target.maxScore, Math.max(0, Math.round(score)));
-    const cleanFeedback = feedback.trim();
-
-    this.submissionsState.update((list) =>
-      list.map((item) =>
-        item.id === submissionId
-          ? {
-              ...item,
-              score: boundedScore,
-              feedback: cleanFeedback,
-              status: 'Graded',
-            }
-          : item,
-      ),
-    );
-
-    return true;
-  }
-
-  saveStudentNote(progressId: string, note: string): void {
-    const cleanNote = note.trim();
-    this.progressState.update((list) =>
-      list.map((row) =>
-        row.id === progressId ? { ...row, instructorNote: cleanNote || undefined } : row,
-      ),
-    );
   }
 
   syncCourseTitle(courseId: string, title: string): void {
     const cleanTitle = title.trim();
     if (!cleanTitle) return;
 
-    this.assessmentsState.update((list) =>
-      list.map((item) =>
-        item.courseId === courseId ? { ...item, courseTitle: cleanTitle } : item,
-      ),
-    );
     this.progressState.update((list) =>
       list.map((item) =>
         item.courseId === courseId ? { ...item, courseTitle: cleanTitle } : item,

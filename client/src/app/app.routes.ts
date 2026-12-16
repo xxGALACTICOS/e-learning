@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import {
   adminGuard,
+  enrolledStudentGuard,
   instructorGuard,
   verifiedStudentGuard,
 } from './auth/guards/role.guard';
@@ -170,7 +171,7 @@ export const routes: Routes = [
   },
   {
     path: 'quiz/student',
-    canActivate: [verifiedStudentGuard],
+    canActivate: [enrolledStudentGuard],
     loadComponent: () =>
       import('./quiz/pages/quiz-portal-page/quiz-portal-page').then((m) => m.QuizPortalPage),
     data: { mode: 'student' },
@@ -188,7 +189,7 @@ export const routes: Routes = [
     path: 'course/:courseID/lesson/:lesson_id',
     loadComponent: () =>
       import('./lessons/pages/lesson-page/lesson-page').then((m) => m.LessonPage),
-    canActivate: [verifiedStudentGuard],
+    canActivate: [enrolledStudentGuard],
     title: lessonPageTitle,
   },
   {

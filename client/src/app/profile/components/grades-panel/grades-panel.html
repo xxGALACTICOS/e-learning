@@ -5,20 +5,23 @@
       <p class="mt-1 text-sm text-gray-500">Assessment results from your enrolled courses.</p>
     </div>
 
-    <div class="flex items-center gap-3 rounded-xl border border-[#dce3ed] bg-[#f5f7ff] px-4 py-3">
-      <ng-icon name="heroTrophyMicro" class="size-6 shrink-0 text-[#4378ea]" />
-      <div>
-        <p class="text-[11px] font-semibold text-gray-500">Overall average</p>
-        <p class="text-lg font-extrabold text-[#263650]">
-          {{ averageGrade }}%
-          <span class="text-xs font-bold text-[#4378ea]">
-            Grade {{ gradeLetter(averageGrade) }}
-          </span>
-        </p>
+    @if (rows.length) {
+      <div class="flex items-center gap-3 rounded-xl border border-[#dce3ed] bg-[#f5f7ff] px-4 py-3">
+        <ng-icon name="heroTrophyMicro" class="size-6 shrink-0 text-[#4378ea]" />
+        <div>
+          <p class="text-[11px] font-semibold text-gray-500">Overall average</p>
+          <p class="text-lg font-extrabold text-[#263650]">
+            {{ averageGrade }}%
+            <span class="text-xs font-bold text-[#4378ea]">
+              Grade {{ gradeLetter(averageGrade) }}
+            </span>
+          </p>
+        </div>
       </div>
-    </div>
+    }
   </div>
 
+  @if (rows.length) {
   <div class="overflow-hidden rounded-xl border border-gray-200">
     <div
       class="hidden grid-cols-[minmax(0,1fr)_100px_80px_100px] gap-3 bg-[#f9fafc] px-4 py-3 text-[11px] font-bold uppercase tracking-wide text-gray-500 sm:grid"
@@ -36,7 +39,7 @@
         <div class="col-span-2 min-w-0 sm:col-span-1">
           <p class="truncate text-sm font-semibold text-[#263650]">{{ row.assessment }}</p>
           <p class="mt-0.5 truncate text-xs text-gray-500">
-            {{ row.course }} · {{ row.date }}
+            {{ row.course }}@if (row.date) { · {{ row.date }} }
           </p>
         </div>
 
@@ -63,4 +66,12 @@
       </div>
     }
   </div>
+  } @else {
+    <div class="rounded-xl border border-dashed border-gray-300 bg-[#f9fafc] px-6 py-12 text-center">
+      <h3 class="text-sm font-bold text-[#263650]">No grades yet</h3>
+      <p class="mt-1 text-sm text-gray-500">
+        Your quiz and assessment results will appear here once they are graded.
+      </p>
+    </div>
+  }
 </div>

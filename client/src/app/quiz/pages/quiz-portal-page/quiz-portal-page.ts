@@ -4,8 +4,11 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { heroCheckMicro, heroClockMicro, heroPencilSquareMicro } from '@ng-icons/heroicons/micro';
 import { map } from 'rxjs';
+import { CourseApiService } from '../../../courses/services/course-api.service';
 import { findCourseLesson } from '../../../courses/services/course-lessons';
 import { CourseService } from '../../../courses/services/course.service';
+import { adaptApiCourse } from '../../../courses/services/course-api.adapter';
+import { Course } from '../../../courses/models/course.model';
 import { QuizWorkspace } from '../../components/quiz-workspace/quiz-workspace';
 import { QuizMode } from '../../models/quiz.model';
 import { QuizService } from '../../services/quiz.service';
@@ -30,6 +33,7 @@ export class QuizPortalPage {
   private readonly quizService = inject(QuizService);
   private readonly session = inject(QuizSessionService);
   private readonly courseService = inject(CourseService);
+  private readonly courseApi = inject(CourseApiService);
 
   readonly mode = toSignal(
     this.route.data.pipe(map((data) => (data['mode'] as QuizMode | undefined) ?? 'instructor')),
@@ -44,9 +48,13 @@ export class QuizPortalPage {
   readonly started = this.session.started;
   readonly submitted = this.session.submitted;
   readonly saved = signal(false);
+  readonly saving = signal(false);
+  readonly saveError = signal<string | null>(null);
+  readonly loading = signal(false);
+  readonly loadError = signal<string | null>(null);
 
   readonly timerCircumference = TIMER_CIRCUMFERENCE;
-  private remoteLoadedLessonId = '';
+  private remoteLoadedKey = '';
   private readonly queryParams = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
   });
@@ -89,7 +97,11 @@ export class QuizPortalPage {
       const params = this.queryParams();
       const courseId = params.get('courseId');
       const lessonId = params.get('lessonId');
-      if (!courseId || !lessonId) return;
+      if (!courseId || !lessonId) {
+        this.loading.set(false);
+        this.loadError.set(null);
+        return;
+      }
 
       const course = this.courseService.getCourseById(courseId);
       const lesson = findCourseLesson(course, lessonId)?.lesson;
@@ -106,35 +118,59 @@ export class QuizPortalPage {
         return;
       }
 
-      // Backend-backed lessons don't embed quiz questions in the course store;
-      // load them from GET /api/v1/lessons/{lessonId}/quiz on demand.
-      const isApiCourse = !course || course.source === 'api' || !!lesson;
-      if (isApiCourse && this.remoteLoadedLessonId !== lessonId) {
-        this.remoteLoadedLessonId = lessonId;
-        void this.loadRemoteQuiz(courseId, lessonId, lesson?.title, course?.title, lesson?.duration);
-      }
+      const key = `${courseId}:${lessonId}`;
+      if (this.remoteLoadedKey === key) return;
+      this.remoteLoadedKey = key;
+      void this.loadRemoteLesson(courseId, lessonId, course);
     });
   }
 
-  private async loadRemoteQuiz(
+  private async loadRemoteLesson(
     courseId: string,
     lessonId: string,
-    title?: string,
-    courseTitle?: string,
-    durationMinutes?: number,
+    existingCourse: Course | undefined,
   ): Promise<void> {
+    this.loading.set(true);
+    this.loadError.set(null);
     try {
-      await this.quizService.loadRemoteQuiz(lessonId, {
-        title: title ? `${title}` : undefined,
-        courseTitle,
-        durationSeconds: durationMinutes ? Math.max(1, durationMinutes) * 60 : undefined,
-      });
-      if (this.mode() === 'student') {
+      let course = existingCourse;
+      if (!course || !findCourseLesson(course, lessonId)) {
+        const detail = await this.courseApi.getCourse(courseId);
+        course = adaptApiCourse(detail, detail.lessons ?? []);
+        this.courseService.upsertApiCourse(course);
+      }
+
+      const lesson = findCourseLesson(course, lessonId)?.lesson;
+      if (!lesson) {
+        this.loadError.set('This quiz lesson could not be found in the course.');
+        return;
+      }
+
+      const meta = {
+        title: lesson.title,
+        courseTitle: course.title,
+        durationSeconds: Math.max(1, lesson.duration) * 60,
+      };
+
+      if (this.mode() === 'instructor') {
+        await this.quizService.loadRemoteQuizForEdit(courseId, lessonId, meta);
+      } else {
+        await this.quizService.loadRemoteQuiz(lessonId, meta);
         const result = await this.session.restoreResult(lessonId);
         if (result) this.courseService.setLessonCompleted(courseId, lessonId, true);
       }
-    } catch {
-      // Keep the seeded quiz when the backend quiz cannot be loaded.
+    } catch (error) {
+      const status =
+        typeof error === 'object' && error !== null
+          ? (error as { status?: number }).status
+          : undefined;
+      this.loadError.set(
+        status === 403
+          ? 'You need to be enrolled in this course to open this quiz.'
+          : 'Could not load this quiz. Please check your connection and try again.',
+      );
+    } finally {
+      this.loading.set(false);
     }
   }
 
@@ -151,9 +187,44 @@ export class QuizPortalPage {
     this.quizService.setDurationMinutes(parsed);
   }
 
-  saveQuiz(): void {
-    this.saved.set(true);
-    window.setTimeout(() => this.saved.set(false), 2400);
+  async saveQuiz(): Promise<void> {
+    if (this.saving()) return;
+    const params = this.queryParams();
+    const courseId = params.get('courseId');
+    const lessonId = params.get('lessonId');
+    this.saveError.set(null);
+    if (!courseId || !lessonId) {
+      this.saveError.set('Open this quiz from a course lesson to save it.');
+      return;
+    }
+    const quiz = this.quizService.quiz();
+    const questions = quiz.questions.map((question) => ({
+      question: question.prompt.trim(),
+      choices: question.choices.map((choice) => choice.text.trim()).filter(Boolean),
+      correctAnswer:
+        question.choices.find((choice) => choice.id === question.correctChoiceId)?.text.trim() ?? '',
+    }));
+    if (
+      !questions.length ||
+      questions.some((question) => !question.question || question.choices.length < 2 || !question.correctAnswer)
+    ) {
+      this.saveError.set('Complete every question, its choices, and the correct answer before saving.');
+      return;
+    }
+    this.saving.set(true);
+    try {
+      await this.courseApi.updateQuiz(courseId, lessonId, {
+        name: quiz.title.trim() || undefined,
+        questions,
+      });
+      this.saveError.set(null);
+      this.saved.set(true);
+      window.setTimeout(() => this.saved.set(false), 2400);
+    } catch {
+      this.saveError.set('Could not save the quiz. Please check your answers and try again.');
+    } finally {
+      this.saving.set(false);
+    }
   }
 
   private formatTime(totalSeconds: number): string {

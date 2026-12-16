@@ -1,186 +1,212 @@
 # Edumate Frontend ↔ Backend API Integration Report
 
-> Frontend-only integration pass. No files under `server/` were modified by the frontend integration.
-> Pre-existing server edits (`EnrollmentService.java`, `OtpServiceIntegrationTests.java`) were left untouched.
+> Frontend integration pass + matching backend additions. Pre-existing uncommitted server edits
+> (`EnrollmentService.java`, `OtpServiceIntegrationTests.java`) were preserved.
 >
-> **Upstream updates (after `git pull`):**
-> - Merged `origin/main` commit `8ffa27c` *"fix auth access issues"* in merge commit `5b90a2a`. It added the missing auth `/me` endpoint and opened the previously denied grades/materials routes (see §3).
-> - Merged `origin/main` commit `f227e66` *"another patch"* in merge commit `c35429b`. It added admin teacher list/update/delete, admin student list, admin stats, access-code generation/list, and teacher invite create/validate/complete endpoints (see §3). Frontend pages that were previously mock-only were wired to these endpoints in this follow-up pass.
+> Upstream changes already merged before this pass: `8ffa27c` *"fix auth access issues"* (added
+> `GET /api/auth/me`, opened grades/materials) and `f227e66` *"another patch"* (admin teacher
+> list/update/delete, admin student list, admin stats, access-code generate/list, teacher invites).
+> This pass wires those endpoints and adds the remaining backend capabilities the UI needed.
 
 ## 1. Summary
 
 | Item | Result |
 | --- | --- |
-| Backend endpoints wired or consumed from frontend | 50 (all currently permitted by backend) |
-| Backend endpoints blocked by missing/denied server rules | 0 (3 previously blocked; all resolved by upstream `8ffa27c`) |
-| Existing admin/auth endpoints available but not called by UI | 2 (`GET /api/v1/admin/teachers/pending`, `POST /api/v1/teachers/register`) |
-| Server-to-server / test-only endpoints not callable or not needed | 3 |
-| Client unit tests | 27 files / 65 tests passed |
-| Client production build | Passed |
-| Backend compile check | Passed (`./mvnw -q -DskipTests compile`) |
+| UI-relevant backend endpoints wired | All explicitly permitted endpoints are consumed by the client; see §2 |
+| Backend endpoints added in this pass | Admin students PATCH/DELETE, admin enrollments GET/POST/DELETE, teacher approve/reject, `PATCH /teachers/me`, `PATCH /students/me`, course fields + `mine=true`, lesson `externalUrl`/`content`/`published`, quiz GET/PATCH for instructors, S3 lesson upload confirm (`/uploads/confirm`), student homework upload intent (`/uploads/homework`) + homework submission/grading module, instructor progress, public catalog (`/api/v1/public/**`) |
+| S3 video/PDF & homework upload | Browser uploads directly to S3/MinIO with presigned PUT URLs; backend signs and confirms. See §4 |
+| Client unit tests | 26 test files / 66 tests passed |
+| Client production build | Succeeded (one pre-existing component-style budget warning, see §6) |
+| Backend compile | Passed (`./mvnw -q -DskipTests compile`) |
 
 ## 2. Connected Backend Endpoints
 
-### Auth & OTP
+### Auth, Student & Profile
 
-| Method | Endpoint | Frontend service / method | UI usage & notes | Status |
-| --- | --- | --- | --- | --- |
-| POST | `/api/auth/otp/send` | `AuthService.sendOtp` | Signup and OTP pages | Connected (pre-existing) |
-| POST | `/api/auth/otp/verify` | `AuthService.verifyOtp` | OTP verification page | Connected (pre-existing) |
-| POST | `/api/auth/register` | `AuthService` register flow | Student signup | Connected (pre-existing) |
-| POST | `/api/auth/login` | `AuthService` login flow | Login page | Connected (pre-existing) |
-| POST | `/api/auth/logout` | `AuthService.logout` | Logout calls the backend before clearing local session | **Connected in this pass** |
-| POST | `/api/auth/reset-password` | `AuthService` reset flow | Reset-password page | Connected (pre-existing) |
-| GET | `/api/auth/me` | `AuthService.verifySession` | Server-side session confirmation for async route guards | **Connected (endpoint added upstream in `8ffa27c`; `authenticated()`)** |
-
-### Student
-
-| Method | Endpoint | Frontend service / method | UI usage & notes | Status |
-| --- | --- | --- | --- | --- |
-| GET | `/api/v1/students/me` | `StudentApiService.getProfile` | Profile page; falls back to mock on failure | **Connected in this pass** |
-| GET | `/api/v1/students/me/dashboard` | `StudentApiService.getDashboard` | Profile dashboard stats; falls back to mock | **Connected in this pass** |
-| GET | `/api/v1/enrollments/me` | `StudentApiService.listEnrollments` | Profile page and course page enrollment sync | **Connected in this pass** |
-| GET | `/api/v1/courses/{courseId}/progress` | `StudentApiService.getCourseProgress` | Profile, course, and lesson pages; applied via `CourseService.applyCourseProgress` | **Connected in this pass** |
-| PUT | `/api/v1/lessons/{lessonId}/complete` | `StudentApiService.completeLesson` | Lesson page completion toggle with rollback on failure | **Connected in this pass** |
-| POST | `/api/v1/access-codes/redeem` | `StudentApiService.redeemAccessCode` | Access-code dialog with loading/error states | **Connected in this pass** |
-| GET | `/api/v1/lessons/{lessonId}/quiz` | `QuizService.loadRemoteQuiz` / `CourseApiService.getQuiz` | Student quiz page for API-backed lessons; answer key stays hidden | **Connected in this pass** |
-| POST | `/api/v1/lessons/{lessonId}/quiz/submit` | `QuizSessionService.submit` / `CourseApiService.submitQuiz` | Student quiz submit with selected choice texts; server-returned score | **Connected in this pass** |
-| GET | `/api/v1/lessons/{lessonId}/quiz/results` | `QuizSessionService.restoreResult` / `CourseApiService.getQuizResults` | Restores prior submission; also used on 409 conflict | **Connected in this pass** |
+| Method | Endpoint | Frontend service / method | UI usage & notes |
+| --- | --- | --- | --- |
+| POST | `/api/auth/otp/send` | `AuthService.sendOtp` | Signup and OTP pages |
+| POST | `/api/auth/otp/verify` | `AuthService.verifyOtp` | OTP verification page |
+| POST | `/api/auth/register` | `AuthService.signup` | Student signup |
+| POST | `/api/auth/login` | `AuthService.login` | Login page |
+| POST | `/api/auth/logout` | `AuthService.logout` | Logout calls the backend before clearing the local session |
+| POST | `/api/auth/reset-password` | `AuthService.resetPassword` | Reset-password page |
+| GET | `/api/auth/me` | `AuthService.verifySession` | Server-side session confirmation for async route guards |
+| GET | `/api/v1/students/me` | `StudentApiService.getProfile` | Profile page (server data; empty state/error if unavailable) |
+| PATCH | `/api/v1/students/me` | `StudentApiService.updateProfile` | Profile edit modal; updates `AuthService` session via `updateSession` |
+| GET | `/api/v1/students/me/dashboard` | `StudentApiService.getDashboard` | Profile dashboard course averages/progress |
+| GET | `/api/v1/enrollments/me` | `StudentApiService.listEnrollments` | Profile page and course page enrollment sync |
+| GET | `/api/v1/courses/{courseId}/progress` | `StudentApiService.getCourseProgress` | Profile, course, and lesson pages; applied via `CourseService.applyCourseProgress` |
+| PUT | `/api/v1/lessons/{lessonId}/complete` | `StudentApiService.completeLesson` | Lesson page completion toggle with rollback on failure |
+| POST | `/api/v1/access-codes/redeem` | `StudentApiService.redeemAccessCode` | Access-code dialog with loading/error states |
+| GET | `/api/v1/lessons/{lessonId}/quiz` | `QuizService.loadRemoteQuiz` / `CourseApiService.getQuiz` | Student quiz page; answer key hidden by server |
+| POST | `/api/v1/lessons/{lessonId}/quiz/submit` | `QuizSessionService.submit` / `CourseApiService.submitQuiz` | Student quiz submit with selected answer texts |
+| GET | `/api/v1/lessons/{lessonId}/quiz/results` | `QuizSessionService.restoreResult` / `CourseApiService.getQuizResults` | Restores prior submission; also used on 409 conflict |
 
 ### Teachers, Admin, Invites & Access Codes
 
-| Method | Endpoint | Frontend service / method | UI usage & notes | Status |
-| --- | --- | --- | --- | --- |
-| GET | `/api/v1/teachers/me` | `TeacherApiService.getMyProfile` via `InstructorPortalService.loadTeacherProfile` | Instructor portal profile loading on init | **Connected in this pass** |
-| POST | `/api/v1/teachers/register` | `TeacherApiService.register` | Public legacy teacher registration; UI now uses the admin invite completion flow instead | **Service method only** |
-| POST | `/api/v1/admin/teachers` | `TeacherApiService.createTeacher` | Legacy manual admin teacher creation; Admin Teachers page switched to invite links | **Service method only** |
-| POST | `/api/v1/admin/teachers/invites` | `TeacherApiService.createInvite` | Admin Teachers → "Create Instructor" generates a server one-time invite token and shows `/signup_ins/:token` link in a copyable modal | **Connected in this pass** |
-| GET | `/api/v1/teachers/invites/{token}` | `TeacherApiService.getInvite` | Public `/signup_ins/:token` page validates the invite and prefills invited fields | **Connected in this pass** |
-| POST | `/api/v1/teachers/invites/{token}/complete` | `TeacherApiService.completeInvite` | Instructor signup form creates the approved teacher account and consumes the one-time token | **Connected in this pass** |
-| GET | `/api/v1/admin/teachers` | `AdminApiService.listTeachers` | Admin Teachers table now loads from backend; includes teacher status fields | **Connected in this pass** |
-| GET | `/api/v1/admin/teachers/pending` | — | Available backend endpoint; Teachers page lists all teachers (status included), so no separate pending view is used | **Not called** |
-| PATCH | `/api/v1/admin/teachers/{teacherId}` | `AdminApiService.updateTeacher` | Admin Teachers edit dialog persists name/email/phone/subject to backend | **Connected in this pass** |
-| DELETE | `/api/v1/admin/teachers/{teacherId}` | `AdminApiService.deleteTeacher` | Admin Teachers delete confirmation removes teacher + user account | **Connected in this pass** |
-| GET | `/api/v1/admin/students` | `AdminApiService.listStudents` | Admin Students table loads from backend; reports list, search/filter, total count | **Connected in this pass** |
-| GET | `/api/v1/admin/stats` | `AdminApiService.getStats` | Admin Dashboard metric cards (students/teachers/courses) load from backend | **Connected in this pass** |
-| POST | `/api/v1/access-codes/generate` | `AdminApiService.generateAccessCodes` | Admin Access Codes "Generate Batch" creates real backend batches | **Connected in this pass** |
-| GET | `/api/v1/access-codes?courseId=` | `AdminApiService.listAccessCodeBatches` | Admin Access Codes loads generated batches/codes for each loaded course | **Connected in this pass** |
+| Method | Endpoint | Frontend service / method | UI usage & notes |
+| --- | --- | --- | --- |
+| GET | `/api/v1/teachers/me` | `TeacherApiService.getMyProfile` / `InstructorPortalService.loadTeacherProfile` | Instructor portal + settings profile load |
+| PATCH | `/api/v1/teachers/me` | `TeacherApiService.updateMyProfile` / `InstructorPortalService.saveInstructorProfile` | Instructor settings save (name, phone, email, subject, bio, image, optional password); local UI updates immediately |
+| POST | `/api/v1/teachers/register` | `TeacherApiService.register` | Legacy service method only; UI uses admin invite completion |
+| POST | `/api/v1/admin/teachers` | `TeacherApiService.createTeacher` | Legacy service method only; UI uses invite links |
+| POST | `/api/v1/admin/teachers/invites` | `TeacherApiService.createInvite` | Admin Teachers → "Create Instructor" generates a one-time invite token and shows `/signup_ins/:token` link in a copyable modal |
+| GET | `/api/v1/teachers/invites/{token}` | `TeacherApiService.getInvite` | Public `/signup_ins/:token` page validates the invite and prefills invited fields |
+| POST | `/api/v1/teachers/invites/{token}/complete` | `TeacherApiService.completeInvite` | Instructor signup creates an approved teacher account and consumes the token |
+| GET | `/api/v1/admin/teachers` | `AdminApiService.listTeachers` | Admin Teachers table (includes status fields) |
+| GET | `/api/v1/admin/teachers/pending` | — | Available backend endpoint; not called (all-teachers view includes status) |
+| PATCH | `/api/v1/admin/teachers/{teacherId}` | `AdminApiService.updateTeacher` | Admin Teachers edit dialog persists name/email/phone/subject |
+| POST | `/api/v1/admin/teachers/{teacherId}/approve` | `AdminApiService.approveTeacher` | Admin Teachers approve action for pending teachers |
+| POST | `/api/v1/admin/teachers/{teacherId}/reject` | `AdminApiService.rejectTeacher` | Admin Teachers reject action for pending teachers |
+| DELETE | `/api/v1/admin/teachers/{teacherId}` | `AdminApiService.deleteTeacher` | Admin Teachers delete confirmation removes teacher + linked user |
+| GET | `/api/v1/admin/students` | `AdminApiService.listStudents` | Admin Students table loads from backend |
+| PATCH | `/api/v1/admin/students/{studentId}` | `AdminApiService.updateStudent` | Admin Students edit dialog (name/phone/email/year/optional password) |
+| DELETE | `/api/v1/admin/students/{studentId}` | `AdminApiService.deleteStudent` | Admin Students delete confirmation |
+| GET | `/api/v1/admin/enrollments` | `AdminApiService.listEnrollments` | Admin Students loads current enrollments for badges/removal |
+| POST | `/api/v1/admin/enrollments` | `AdminApiService.createEnrollment` | Admin Students enroll action |
+| DELETE | `/api/v1/admin/enrollments/{enrollmentId}` | `AdminApiService.deleteEnrollment` | Admin Students remove-enrollment action |
+| GET | `/api/v1/admin/stats` | `AdminApiService.getStats` | Admin Dashboard metric cards |
+| POST | `/api/v1/access-codes/generate` | `AdminApiService.generateAccessCodes` | Admin Access Codes "Generate Batch" |
+| GET | `/api/v1/access-codes?courseId=` | `AdminApiService.listAccessCodeBatches` | Admin Access Codes batch/code listing |
 
-### Courses, Lessons, Materials & Grades
+### Courses, Lessons, Materials, Quizzes & Homework
 
-| Method | Endpoint | Frontend service / method | UI usage & notes | Status |
-| --- | --- | --- | --- | --- |
-| GET | `/api/v1/courses?page=0&size=100[&grade=]` | `CourseApiService.listAllCourses` / `listMyCourses` | Admin courses and instructor portal listings | **Connected in this pass** |
-| POST | `/api/v1/courses` | `CourseApiService.createCourse` | Instructor/Admin course creation | Connected (pre-existing, path verified) |
-| GET | `/api/v1/courses/{id}` | `CourseApiService.getCourse` | `InstructorPortalService.loadCourse` and list enrichment (includes lessons) | **Connected in this pass** |
-| PATCH | `/api/v1/courses/{id}` | `CourseApiService.updateCourse` | Course editor updates | Connected (pre-existing, path verified) |
-| DELETE | `/api/v1/courses/{id}` | `CourseApiService.deleteCourse` | Course deletion | Connected (pre-existing, path verified) |
-| GET | `/api/v1/courses/materials` | `CourseApiService.listAllMaterials` | Portal materials metadata; explicit authenticated matcher added upstream | **Connected** |
-| GET | `/api/v1/courses/{id}/materials` | `CourseApiService.listCourseMaterials` | `loadCourse` fetches per-course materials | **Connected (unblocked upstream in `8ffa27c`)** |
-| GET | `/api/v1/grades` | `CourseApiService.listGrades` | Portal grade options (`apiGrades` signal) | **Connected (unblocked upstream in `8ffa27c`, ADMIN/TEACHER)** |
-| POST | `/api/v1/courses/{courseId}/lessons` | `CourseApiService.createLesson` / `createLinkLesson` | Lesson item editor (videos, PDFs, homework, articles) | **Connected in this pass** |
-| GET | `/api/v1/courses/{courseId}/lessons` | `CourseApiService.listLessons` | Available in service; covered by unit test | **Connected in service** |
-| GET | `/api/v1/courses/{courseId}/lessons/{lessonId}` | `CourseApiService.getLesson` | Available in service; covered by unit test | **Connected in service** |
-| GET | `/api/v1/courses/{courseId}/lessons/{lessonId}/watch` | `CourseApiService.watchLesson` | Lesson page resolves presigned playback URL | **Connected in this pass** |
-| PATCH | `/api/v1/courses/{courseId}/lessons/{lessonId}` | `CourseApiService.updateLesson` | Section rename, reorder, metadata edits; strips unsupported fields before sending | **Connected in this pass** |
-| DELETE | `/api/v1/courses/{courseId}/lessons/{lessonId}` | `CourseApiService.deleteLesson` | Lesson/lecture deletion in editor | **Connected in this pass** |
-| POST | `/api/v1/courses/{courseId}/quizzes` | `CourseApiService.createQuiz` | Lesson item editor saves quiz lesson via `CreateQuizRequest` | **Connected in this pass** |
-| POST | `/api/v1/uploads` | `CourseApiService.createUploadIntent` | Upload intent step with `Idempotency-Key` | Connected (pre-existing, verified) |
+| Method | Endpoint | Frontend service / method | UI usage & notes |
+| --- | --- | --- | --- |
+| GET | `/api/v1/courses?mine=true&page=0&size=100` | `CourseApiService.listMyCourses` | Instructor portal course scope (owned by signed-in teacher) |
+| GET | `/api/v1/courses?page=0&size=100[&grade=]` | `CourseApiService.listAllCourses` | Admin catalog listing |
+| POST | `/api/v1/courses` | `CourseApiService.createCourse` | Instructor/Admin course creation |
+| GET | `/api/v1/courses/{id}` | `CourseApiService.getCourse` | Course editor / list enrichment (includes lessons) |
+| PATCH | `/api/v1/courses/{id}` | `CourseApiService.updateCourse` | Course editor updates |
+| DELETE | `/api/v1/courses/{id}` | `CourseApiService.deleteCourse` | Course deletion (admin + instructor) |
+| GET | `/api/v1/courses/materials` | `CourseApiService.listAllMaterials` | Portal materials metadata |
+| GET | `/api/v1/courses/{id}/materials` | `CourseApiService.listCourseMaterials` | `loadCourse` fetches per-course materials |
+| GET | `/api/v1/grades` | `CourseApiService.listGrades` | Portal grade options (`apiGrades` signal) |
+| POST | `/api/v1/courses/{courseId}/lessons` | `CourseApiService.createLesson` / `createLinkLesson` | Lesson item editor (video/PDF/article/homework/quiz link creation) |
+| GET | `/api/v1/courses/{courseId}/lessons` | `CourseApiService.listLessons` | Available in service; covered by unit test |
+| GET | `/api/v1/courses/{courseId}/lessons/{lessonId}` | `CourseApiService.getLesson` | Available in service; covered by unit test |
+| GET | `/api/v1/courses/{courseId}/lessons/{lessonId}/watch` | `CourseApiService.watchLesson` | Lesson page resolves presigned playback URL |
+| PATCH | `/api/v1/courses/{courseId}/lessons/{lessonId}` | `CourseApiService.updateLesson` | Section rename, reorder, metadata, `externalUrl`, `content`, `published` |
+| DELETE | `/api/v1/courses/{courseId}/lessons/{lessonId}` | `CourseApiService.deleteLesson` | Lesson/lecture deletion in editor |
+| POST | `/api/v1/courses/{courseId}/quizzes` | `CourseApiService.createQuiz` | Lesson item editor saves quiz lesson via `CreateQuizRequest` |
+| GET | `/api/v1/courses/{courseId}/quizzes/{lessonId}` | `CourseApiService.getQuizForEdit` | Instructor quiz editing with answer key |
+| PATCH | `/api/v1/courses/{courseId}/quizzes/{lessonId}` | `CourseApiService.updateQuiz` | Lesson editor quiz edit (name/description/position/published/questions incl. `correctAnswer`) and quiz portal "Save quiz" (name/questions); quiz portal requires `courseId` + `lessonId` query params |
+| GET | `/api/v1/instructor/progress[?courseId=]` | `CourseApiService.getInstructorProgress` | Instructor progress panel; loaded on portal init |
+| GET | `/api/v1/courses/{courseId}/homework/submissions` | `CourseApiService.listCourseHomeworkSubmissions` | Instructor assessments panel (course-scoped homework) |
+| GET | `/api/v1/homework/submissions` | `CourseApiService.listAllHomeworkSubmissions` | Instructor assessments panel (all homework submissions) |
+| PATCH | `/api/v1/homework/submissions/{submissionId}` | `CourseApiService.gradeHomework` | Instructor grading action (score + feedback) |
+
+### S3 Uploads & Homework Submission
+
+| Method | Endpoint | Frontend service / method | UI usage & notes |
+| --- | --- | --- | --- |
+| POST | `/api/v1/uploads` | `CourseApiService.createUploadIntent` | Lesson editor upload step 1: authenticated `ADMIN/TEACHER`, requires `Idempotency-Key`, returns presigned S3 PUT URL + `objectKey` + `requiredHeaders` |
+| PUT | *(presigned S3 URL)* | `CourseApiService.uploadFileToPresignedUrl` | Lesson editor upload step 2: browser uploads file bytes directly to S3/MinIO with `requiredHeaders`; no JWT header sent to S3; captures `ETag` if exposed |
+| POST | `/api/v1/uploads/confirm` | `CourseApiService.confirmUpload` | Lesson editor upload step 3: authenticated `ADMIN/TEACHER`; confirms pending upload and materializes material + lesson (webhook equivalent for local/dev) |
+| POST | `/api/v1/uploads/homework` | `CourseApiService.createHomeworkUploadIntent` | Student homework upload step 1: `STUDENT`; returns presigned PUT URL for `homework-submissions/{uuid}/{file}` |
+| POST | `/api/v1/lessons/{lessonId}/homework` | `CourseApiService.submitHomework` / `HomeworkService.uploadRemote` | Student homework step 3: submits `objectKey`, file metadata, `maxScore`; backend builds public URL |
+| GET | `/api/v1/lessons/{lessonId}/homework/me` | `CourseApiService.getMyHomework` / `HomeworkService.loadMySubmission` | Student lesson page loads own submission |
+| GET | `/api/v1/homework/me` | `CourseApiService.listMyHomework` / `HomeworkService.loadMySubmissions` | Service method for a full student homework list (current lesson page uses the per-lesson endpoint above) |
+| DELETE | `/api/v1/lessons/{lessonId}/homework/me` | `CourseApiService.deleteMyHomework` / `HomeworkService.removeRemote` | Student removes an ungraded submission |
+
+### Public Catalog
+
+| Method | Endpoint | Frontend service / method | UI usage & notes |
+| --- | --- | --- | --- |
+| GET | `/api/v1/public/courses[?grade=&subject=&search=]` | `CourseApiService.listPublicCourses` | Home "Latest Courses" section; unauthenticated; shows empty state on failure |
+| GET | `/api/v1/public/courses/{courseId}` | `CourseApiService.getPublicCourse` | Public course page loads published course + published lessons |
+| GET | `/api/v1/public/instructors` | `CourseApiService.listPublicInstructors` | Home instructor carousel; shows empty list on failure |
+| GET | `/api/v1/public/instructors/{username}` | `CourseApiService.getPublicInstructor` | Public instructor profile page + published courses; loading/error state on failure |
 
 ### Webhook & E2E Test Endpoints
 
-| Method | Endpoint | Frontend service / method | UI usage & notes | Status |
-| --- | --- | --- | --- | --- |
-| POST | `/api/v1/webhooks/s3` | — | Server-to-server S3 confirmation; not callable from browser | Server-side only |
-| POST | `/api/v1/e2e/courses/mock` | inline in `UploadVideoTest` | Manual upload test page | Connected (pre-existing) |
-| POST | `/api/v1/e2e/uploads` | inline in `UploadVideoTest` | Manual upload test page | Connected (pre-existing) |
-| POST | `/api/v1/e2e/uploads/confirm` | `CourseApiService.confirmUpload` + `UploadVideoTest` | Local upload confirmation replacing S3 webhook | Connected (pre-existing) |
-| POST | `/api/v1/e2e/uploads/confirm/{*objectKey}` | — | Server variant of confirm | Not needed by browser |
-| GET | `/api/v1/e2e/courses/{courseId}/lessons` | inline in `WatchVideoTest` | Manual watch test page | Connected (pre-existing) |
-| GET | `/api/v1/e2e/courses/{courseId}/lessons/{lessonId}` | — | Available for tests | Not called |
-| GET | `/api/v1/e2e/courses/{courseId}/lessons/{lessonId}/watch` | inline in `WatchVideoTest` | Manual watch test page | Connected (pre-existing) |
-
-## 3. Previously Backend-Blocked Endpoints (Resolved by Upstream Pulls)
-
-### Resolved by `8ffa27c` *"fix auth access issues"*
-
-| Method | Endpoint | Previous blocker | Upstream change in `8ffa27c` | Current status |
-| --- | --- | --- | --- | --- |
-| GET | `/api/auth/me` | Endpoint did not exist in `AuthController`; also denied by `SecurityConfig` | Added `GET /api/auth/me` in `AuthController` + `AuthService.me(...)`; added `.requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()` | Working; `AuthService.verifySession()` succeeds for authenticated sessions |
-| GET | `/api/v1/grades` | No `SecurityConfig` matcher, fell through to `denyAll()` | Added `.requestMatchers(HttpMethod.GET, "/api/v1/grades").hasAnyRole("ADMIN", "TEACHER")` | Working for instructors/admins; expected 403 for students |
-| GET | `/api/v1/courses/{id}/materials` | No matcher for `/courses/*/materials` | Added `/api/v1/courses/*/materials` to the authenticated GET matchers | Working for authenticated users |
-
-Also updated by `8ffa27c`:
-- `GET /api/v1/courses/materials` now has an explicit authenticated matcher.
-- OpenAPI access-control description updated to reflect `/api/auth/me` and grades/materials rules.
-
-### Newly available endpoints from `f227e66` *"another patch"* (now wired)
-
-| Method | Endpoint | Backend behavior | Frontend consumer |
+| Method | Endpoint | Consumer | Notes |
 | --- | --- | --- | --- |
-| GET | `/api/v1/admin/teachers` | ADMIN; lists all teachers (`PendingTeacherResponse`) | `AdminApiService.listTeachers` → Admin Teachers page |
-| GET | `/api/v1/admin/teachers/pending` | ADMIN; lists pending teachers | Not called (list-all includes status) |
-| PATCH | `/api/v1/admin/teachers/{teacherId}` | ADMIN; updates teacher/user fields (`UpdateTeacherRequest`) | `AdminApiService.updateTeacher` → Edit Teacher dialog |
-| DELETE | `/api/v1/admin/teachers/{teacherId}` | ADMIN; deletes teacher + linked user account (204) | `AdminApiService.deleteTeacher` → Delete Teacher dialog |
-| GET | `/api/v1/admin/students` | ADMIN; lists students (`AdminStudentResponse`; no creation date) | `AdminApiService.listStudents` → Admin Students page |
-| GET | `/api/v1/admin/stats` | ADMIN; returns students/teachers/courses/pending counts | `AdminApiService.getStats` → Admin Dashboard |
-| POST | `/api/v1/access-codes/generate` | ADMIN; generates 1..1000 codes for a course, returns batch | `AdminApiService.generateAccessCodes` → Access Codes page |
-| GET | `/api/v1/access-codes?courseId=` | ADMIN; returns batches for one course, newest first | `AdminApiService.listAccessCodeBatches` → Access Codes page |
-| POST | `/api/v1/admin/teachers/invites` | ADMIN; creates one-time hashed invite token + expiry (default 72h) | `TeacherApiService.createInvite` → Create Instructor modal |
-| GET | `/api/v1/teachers/invites/{token}` | Public; validates token, returns prefill fields / 404 / 409 used / 410 expired | `TeacherApiService.getInvite` → `/signup_ins/:token` |
-| POST | `/api/v1/teachers/invites/{token}/complete` | Public; validates token, creates **APPROVED** teacher account, marks invite used | `TeacherApiService.completeInvite` → instructor signup form |
+| POST | `/api/v1/webhooks/s3` | S3 event notification (server-to-server) | Not callable from browser; same confirmation service as `/api/v1/uploads/confirm` |
+| POST | `/api/v1/e2e/courses/mock` | `UploadVideoTest` manual test page | Pre-existing test helper |
+| POST | `/api/v1/e2e/uploads` | `UploadVideoTest` manual test page | Pre-existing test helper |
+| POST | `/api/v1/e2e/uploads/confirm` | `UploadVideoTest` manual test page | Legacy test helper; main lesson/homework flows use `/api/v1/uploads/confirm` |
+| POST | `/api/v1/e2e/uploads/confirm/{*objectKey}` | — | Server variant; not used by UI |
+| GET | `/api/v1/e2e/courses/{courseId}/lessons` | `WatchVideoTest` manual test page | Pre-existing test helper |
+| GET | `/api/v1/e2e/courses/{courseId}/lessons/{lessonId}` | — | Available for tests |
+| GET | `/api/v1/e2e/courses/{courseId}/lessons/{lessonId}/watch` | `WatchVideoTest` manual test page | Pre-existing test helper |
 
-Note: backend's generated `signupUrl` uses `/signup?invite=<token>`, while the client uses the requested `/signup_ins/<token>` route by combining `window.location.origin` with the returned token.
+### Backend Authorization (`SecurityConfig`)
 
-Remaining backend-blocked endpoints: **none**. `POST /api/v1/webhooks/s3` remains intentionally server-to-server.
+All new endpoints are explicitly matched before `.anyRequest().denyAll()`:
 
-## 4. Remaining Frontend Mock-Only / Local-Only Areas
+- `/api/v1/public/**` GET → `permitAll()`
+- `/api/v1/teachers/me` GET/PATCH → `TEACHER`; invite endpoints public
+- `/api/v1/admin/**` → `ADMIN` (including students, enrollments, teacher approve/reject)
+- `/api/v1/students/**`, `/api/v1/enrollments/**`, `/api/v1/lessons/*/homework`, `/homework/me`, `/uploads/homework`, `/access-codes/redeem`, lesson progress/quiz → `STUDENT`
+- `/api/v1/courses/**` authoring (POST/PATCH/DELETE lessons/courses/quizzes, `/uploads`, `/uploads/confirm`), quiz GET/PATCH for edit, homework submissions list/grade, `/instructor/**` → `ADMIN`/`TEACHER`
+- Authenticated catalog reads, materials, and `/api/auth/me` → `authenticated()`
 
-| Area | Location | Reason / missing backend capability |
-| --- | --- | --- |
-| Admin student edit/delete/enroll actions | `admin/pages/students` | `GET /api/v1/admin/students` lists real students, but backend exposes no endpoint to update/delete a student, list admin enrollments, or enroll a student from admin. Those three actions remain local-only (enroll course list is loaded from real courses). Created date is not returned by backend and renders `—`. |
-| Admin legacy pending-teacher management | `admin/pages/teachers` | `GET /api/v1/admin/teachers/pending` exists, but no approve/reject endpoint exists. New invite completion auto-approves invited teachers, so the UI does not need approval actions. |
-| Admin teacher direct creation | `admin/pages/teachers` | UI uses `POST /api/v1/admin/teachers/invites`; legacy `POST /api/v1/admin/teachers` and public `POST /api/v1/teachers/register` remain service-only. |
-| Instructor overview, progress, assessments, grading, settings | `instructor-portal` components/pages | No matching backend endpoints; panels remain mock-data backed. |
-| Instructor quiz workspace "Save" button | `quiz/components/quiz-workspace` | `saveQuiz()` only shows a local confirmation toast. Quiz persistence works only through the lesson item editor calling `POST /api/v1/courses/{courseId}/quizzes`. |
-| Public course catalog, home page, instructor directory & profiles | `courses`, `home`, `instructors` | Backend course catalog requires authentication and there are no public instructor directory endpoints; pages use local/mock data. |
-| Lesson homework submission | `lessons/pages/lesson-page` | No homework-submission endpoint; only lesson completion via `PUT /api/v1/lessons/{lessonId}/complete`. |
-| Local-only lesson fields | `courses/services/course.service.ts`, lesson editors | Backend `PATCH /lessons/{id}` accepts only `name`, `description`, `sectionName`, `position`; article content, `published`, and external URL edits stay local. |
-| Mock quiz fallback | `quiz/services/quiz.service.ts`, `quiz/pages/quiz-portal-page` | If a lesson is not API-backed or quiz loading fails, the UI falls back to the seeded `MOCK_QUIZ` or course-embedded quiz. |
-| Legacy `AdminService` mock store | `admin/services/admin.service.ts` | Still covered by its unit test; admin pages now call `AdminApiService` directly rather than this seeded mock store. |
+## 3. S3 Configuration Notes
 
-## 5. Verification
+- `AWS_S3_BUCKET` is required; upload intent endpoints return 500 when it is empty.
+- `AWS_S3_ENDPOINT` + `AWS_S3_PATH_STYLE=true` enable MinIO/LocalStack; `AWS_S3_PUBLIC_BASE_URL` overrides persisted material URLs.
+- Browser PUT requires bucket CORS from the frontend origin (`http://localhost:4200`) allowing `PUT` and `Content-Type`, optionally exposing `ETag`. See `README.md`.
+- Homework submissions build the persisted `fileUrl` from the uploaded `objectKey` (same public URL builder as lesson materials).
+- The S3 presigned upload flow is covered by client unit tests (`course-api.service.spec.ts`); end-to-end upload requires configured bucket credentials/CORS.
 
-| Check | Command | Result |
-| --- | --- | --- |
-| Client unit tests | `cd client && npx ng test --watch=false` | 27 test files, 65 tests passed |
-| Client production build | `cd client && npm run build` | Succeeded (pre-existing `instructor-hero.css` budget warning only) |
-| Backend compile | `cd server && ./mvnw -q -DskipTests compile` | Succeeded after pulling `f227e66`; local pre-existing edits preserved |
+## 4. Enrollment Enforcement & Static Catalogs
 
-## 6. Key Frontend Files Changed
+- Seeded mock files (`data/mock-data.ts`, `data/admin-mock-data.ts`, `quiz/data/mock-quiz.ts`) and
+  the legacy mock `AdminService` were deleted. Static UI catalogs (academic years, terms, subject
+  options, profile tabs, studio grade metadata, instructor detail options, home display stats)
+  live in `shared/constants/catalog.constants.ts`; they are not entity records.
+- Frontend `enrolledStudentGuard` validates a server-confirmed STUDENT session and checks
+  `GET /api/v1/enrollments/me` for the target course on `/course/:courseID/lesson/:lesson_id` and
+  `/quiz/student`. Guests go to `/login?returnUrl=...`; unenrolled students go to
+  `/course/:id?unlock=1` (the course page opens the access-code dialog for paid courses).
+- Backend enforcement: student requests for course detail/materials/lessons, lesson watch,
+  quizzes (fetch/submit/results), homework (submit/read/delete), and progress call
+  `EnrollmentService.requireEnrollment`; `CourseController`/`LessonController` permit
+  ADMIN/TEACHER authoring/preview without enrollment.
+- Direct navigation to lesson and quiz pages loads course/lesson/quiz data from the server and
+  renders loading, error, and empty states.
+- Legacy teacher creation methods (`TeacherApiService.register/createTeacher`) remain for API
+  completeness; the UI uses the admin invite flow.
+- Instructor quiz workspace without query params: saving requires `courseId` + `lessonId` query
+  params; otherwise it shows a clear validation message and a no-quiz-selected state.
+
+## 5. Key Files Changed
 
 | File | Purpose |
 | --- | --- |
-| `client/src/app/courses/services/course-api.service.ts` | Central API client: courses, materials, grades, lessons, watch, quizzes, uploads |
-| `client/src/app/courses/services/course-api.adapter.ts` | Adapts backend course/lesson payloads to UI models |
-| `client/src/app/courses/models/course-api.model.ts` | Backend DTO interfaces incl. `ApiCourseWithLessons` and quiz types |
-| `client/src/app/admin/services/admin-api.service.ts` | Admin API client: teachers list/update/delete, students list, stats, access-code generate/list |
-| `client/src/app/admin/pages/teachers/teachers.ts` + `.html` | Backend teacher table/edit/delete + backend invite creation modal with copy link |
-| `client/src/app/admin/pages/students/students.ts` + `.html` | Backend student listing; local-only edit/delete/enroll fallback |
-| `client/src/app/admin/pages/dashboard/dashboard.ts` + `.html` | Backend stats, recent students, recent teachers |
-| `client/src/app/admin/pages/access-codes/access-codes.ts` + `.html` | Backend batch generation/listing + local CSV/print card tools |
-| `client/src/app/instructor-portal/services/teacher-api.service.ts` + `.spec.ts` | Teacher profile, registration, invite create/validate/complete, admin teacher creation |
-| `client/src/app/auth/pages/instructor-signup/instructor-signup.ts` + `.html` + `.spec.ts` | Public `/signup_ins/:token` invite validation + instructor registration form |
-| `client/src/app/shared/invite-token.ts` | Lightweight URL-safe token format check before server validation |
-| `client/src/app/app.routes.ts` | Added `/signup_ins/:token` route |
-| `client/src/app/profile/services/student-api.service.ts` | Student profile, dashboard, enrollments, progress, completion, access-code API calls |
-| `client/src/app/instructor-portal/services/instructor-portal.service.ts` | Portal loading of courses, teacher profile, grades, materials |
-| `client/src/app/quiz/services/quiz.service.ts` | Remote quiz loading and answer-text mapping |
-| `client/src/app/quiz/services/quiz-session.service.ts` | Start/submit/result restoration with API grading and error handling |
-| `client/src/app/quiz/components/quiz-workspace/quiz-workspace.ts` + `.html` | Async submit, hidden-answer-key state, server score display |
-| `client/src/app/quiz/pages/quiz-portal-page/quiz-portal-page.ts` | Loads remote quiz/results for query-param lesson context |
-| `client/src/app/lessons/pages/lesson-page/lesson-page.ts` | Watch URL, progress sync, completion toggle, quiz result score |
-| `client/src/app/profile/pages/profile-page/profile-page.ts` | Loads student profile/dashboard/enrollments/progress with mock fallback |
-| `client/src/app/courses/pages/course-page/course-page.ts` | Syncs enrollment and course progress |
-| `client/src/app/courses/services/access-code.service.ts` + dialog | Redemption through backend |
-| `client/src/app/auth/services/auth.service.ts` | Backend logout call |
+| `client/src/app/courses/services/course-api.service.ts` | Central API client: courses, lessons, quizzes, S3 upload intent/PUT/confirm, homework flows, progress, public catalog |
+| `client/src/app/courses/services/course-api.adapter.ts` | Adapts backend course/lesson payloads (incl. public catalog) to UI models |
+| `client/src/app/courses/models/course-api.model.ts` | Backend DTO interfaces for all endpoints |
+| `client/src/app/admin/services/admin-api.service.ts` | Admin API client: teachers incl. approve/reject, students incl. update/delete, enrollments, stats, access codes |
+| `client/src/app/admin/pages/teachers/teachers.ts` + `.html` | Backend teacher table, edit/delete, approve/reject, invite creation modal |
+| `client/src/app/admin/pages/students/students.ts` + `.html` | Backend students CRUD, admin enrollments, course enrollment actions |
+| `client/src/app/instructor-portal/services/instructor-portal.service.ts` | Courses, teacher profile patch, submissions/grading, progress, materials |
+| `client/src/app/instructor-portal/services/teacher-api.service.ts` | Teacher profile get/patch, registration, invites |
+| `client/src/app/instructor-portal/pages/lesson-item-editor-page/lesson-item-editor-page.ts` | Real S3 lesson upload flow (intent → presigned PUT → confirm) + quiz edit/create |
+| `client/src/app/instructor-portal/pages/instructor-settings-page/instructor-settings-page.ts` + `.html` | Profile save via `PATCH /api/v1/teachers/me` |
+| `client/src/app/instructor-portal/components/assessments-panel/assessments-panel.ts` | Real homework submissions list + grading via PATCH |
+| `client/src/app/lessons/services/homework.service.ts` | Student homework load/upload/remove via S3 + backend |
+| `client/src/app/lessons/pages/lesson-page/lesson-page.ts` | Student homework upload/remove and lesson watch/progress |
+| `client/src/app/quiz/pages/quiz-portal-page/quiz-portal-page.ts` + `.html` | Quiz save via `PATCH /api/v1/courses/{courseId}/quizzes/{lessonId}` |
+| `client/src/app/profile/services/student-api.service.ts` | Student profile get/update, dashboard, enrollments, progress, completion, access-code redeem |
+| `client/src/app/profile/pages/profile-page/profile-page.ts` + personal panel | Student profile edit wired to `PATCH /api/v1/students/me` |
+| `client/src/app/courses/components/courses-section` + `courses/pages/course-page` | Public catalog loading, enrollment sync, access-code unlock flow |
+| `client/src/app/instructors/components/instructor-section` + `instructors/pages/instructor-page` | Public instructor directory/profile loading from public API |
+| `client/src/app/auth/services/auth.service.ts` | Backend logout + `GET /api/auth/me`; keeps cached user updated after profile patch |
+| `server/src/main/java/e_learning/demo/Upload/*` | Presigned PUT intent (lesson + homework) and authenticated confirm endpoint |
+| `server/src/main/java/e_learning/demo/homework/*` | Homework submission CRUD + grading |
+| `server/src/main/java/e_learning/demo/publiccatalog/*` | Public catalog endpoints |
+| `server/src/main/java/e_learning/demo/lessonprogress/InstructorProgress*` | Instructor progress endpoint |
+| `server/src/main/java/e_learning/demo/admin/*`, `Course/*`, `Lesson/*`, `student/*`, `teacher/*` | Supporting DTOs/service/controller changes for wired endpoints |
+| `server/src/main/java/e_learning/demo/config/SecurityConfig.java` | Authorization for all new endpoints |
+| `README.md` | Local run instructions + S3 env/bucket CORS/upload flow documentation |
+
+## 6. Verification
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Client unit tests | `cd client && npx ng test --watch=false` | 26 test files, 66 tests passed |
+| Client production build | `cd client && npm run build` | Succeeded; pre-existing `instructor-hero.css` style budget warning (7.13 kB vs 4 kB) |
+| Backend compile | `cd server && ./mvnw -q -DskipTests compile` | Passed |

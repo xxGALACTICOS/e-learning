@@ -8,6 +8,7 @@ import {
   ApiCourseWithLessons,
   ApiGrade,
   ApiLesson,
+  ApiPublicCourse,
   ApiSubject,
 } from '../models/course-api.model';
 
@@ -192,7 +193,7 @@ function adaptApiLesson(lesson: ApiLesson): LessonItem {
 }
 
 export function adaptApiCourse(
-  course: ApiCourse | ApiCourseWithLessons,
+  course: ApiCourse | ApiCourseWithLessons | ApiPublicCourse,
   lessons: ApiLesson[],
 ): Course {
   const ordered = [...lessons].sort(

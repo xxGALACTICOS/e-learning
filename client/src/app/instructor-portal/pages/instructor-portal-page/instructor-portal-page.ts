@@ -18,6 +18,8 @@ export class InstructorPortalPage {
     void this.portalService.loadTeacherProfile();
     void this.portalService.loadGrades();
     void this.portalService.loadAllMaterials();
+    void this.portalService.loadSubmissions();
+    void this.portalService.loadProgress();
   }
 
   readonly tabs: InstructorTabItem[] = [

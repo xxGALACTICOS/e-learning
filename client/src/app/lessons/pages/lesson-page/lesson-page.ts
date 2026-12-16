@@ -13,6 +13,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../../auth/services/auth.service';
 import { findCourseLesson, studentSections } from '../../../courses/services/course-lessons';
+import { adaptApiCourse } from '../../../courses/services/course-api.adapter';
 import { CourseApiService } from '../../../courses/services/course-api.service';
 import { CourseService } from '../../../courses/services/course.service';
 import { StudentApiService } from '../../../profile/services/student-api.service';
@@ -24,19 +25,6 @@ import { LessonItem } from '../../models/lesson.model';
 
 const MAX_HOMEWORK_BYTES = 10 * 1024 * 1024;
 
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-
-  const units = ['KB', 'MB', 'GB'];
-  let value = bytes;
-  let unit = -1;
-  do {
-    value /= 1024;
-    unit += 1;
-  } while (value >= 1024 && unit < units.length - 1);
-
-  return `${value.toFixed(value >= 10 ? 0 : 1)} ${units[unit]}`;
-}
 
 @Component({
   selector: 'app-lesson-page',
@@ -65,7 +53,10 @@ export class LessonPage {
   private readonly homework = inject(HomeworkService);
 
   private lastSyncedLessonId = '';
+  private lastCourseRequested = '';
   readonly watchUrl = signal<string | null>(null);
+  readonly loading = signal(false);
+  readonly loadError = signal<string | null>(null);
 
   readonly quizSubmitted = this.quizSession.submitted;
   readonly quizResult = this.quizSession.result;
@@ -79,6 +70,8 @@ export class LessonPage {
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
   });
+
+  readonly courseId = computed(() => this.params().get('courseID') ?? '');
 
   readonly pageData = computed(() => {
     const params = this.params();
@@ -113,6 +106,23 @@ export class LessonPage {
 
   constructor() {
     effect(() => {
+      const params = this.params();
+      const courseId = params.get('courseID');
+      const lessonId = params.get('lesson_id');
+      if (!courseId || !lessonId) return;
+
+      const course = this.courseService.getCourseById(courseId);
+      if (findCourseLesson(course, lessonId)) {
+        this.loading.set(false);
+        this.loadError.set(null);
+        return;
+      }
+      if (this.lastCourseRequested === courseId) return;
+      this.lastCourseRequested = courseId;
+      void this.loadCourse(courseId, lessonId);
+    });
+
+    effect(() => {
       const data = this.pageData();
       const user = this.auth.user();
       if (!data?.course || !data.lesson || user?.role !== 'STUDENT') return;
@@ -121,6 +131,26 @@ export class LessonPage {
       this.watchUrl.set(null);
       void this.syncStudentLesson(data.course.id, data.lesson);
     });
+  }
+
+  private async loadCourse(courseId: string, lessonId: string): Promise<void> {
+    this.loading.set(true);
+    this.loadError.set(null);
+    try {
+      const detail = await this.courseApi.getCourse(courseId);
+      const adapted = adaptApiCourse(detail, detail.lessons ?? []);
+      this.courseService.upsertApiCourse(adapted);
+      if (!findCourseLesson(adapted, lessonId)) {
+        this.loadError.set('This lesson could not be found in the course.');
+      }
+    } catch {
+      this.loadError.set(
+        'Could not load this lesson. Make sure you are enrolled in the course and try again.',
+      );
+      this.lastCourseRequested = '';
+    } finally {
+      this.loading.set(false);
+    }
   }
 
   private async syncStudentLesson(courseId: string, lesson: LessonItem): Promise<void> {
@@ -145,6 +175,10 @@ export class LessonPage {
       if (result) {
         this.courseService.setLessonCompleted(courseId, lesson.id, true);
       }
+    }
+
+    if (lesson.type === 'homework') {
+      await this.homework.loadMySubmission(lesson.id);
     }
   }
 
@@ -214,16 +248,22 @@ export class LessonPage {
     if (file) this.uploadHomework(file);
   }
 
-  removeHomeworkSubmission(): void {
-    const submission = this.homeworkSubmission();
-    if (submission) this.homework.remove(submission.id);
+  readonly uploadingHomework = signal(false);
+
+  async removeHomeworkSubmission(): Promise<void> {
+    const lesson = this.pageData()?.lesson;
+    if (!lesson) return;
     this.uploadError.set(null);
+    const removed = await this.homework.removeRemote(lesson.id);
+    if (!removed) {
+      this.uploadError.set('Could not remove your homework submission. Please try again.');
+    }
   }
 
-  uploadHomework(file: File): void {
+  async uploadHomework(file: File): Promise<void> {
     const data = this.pageData();
     const { course, section, lecture, lesson } = data ?? {};
-    if (!course || !section || !lesson) return;
+    if (!course || !section || !lesson || this.uploadingHomework()) return;
 
     const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
     if (!isPdf) {
@@ -236,18 +276,23 @@ export class LessonPage {
     }
 
     this.uploadError.set(null);
-    this.homework.upload({
-      lessonId: lesson.id,
-      lessonTitle: lesson.title,
-      lectureTitle: section.title || lecture?.title || '',
-      courseId: course.id,
-      courseTitle: course.title,
-      studentName: this.studentName(),
-      studentYear: this.studentYear(),
-      maxScore: lesson.maxScore ?? 20,
-      fileName: file.name,
-      fileSize: formatFileSize(file.size),
-      fileUrl: URL.createObjectURL(file),
-    });
+    this.uploadingHomework.set(true);
+    try {
+      await this.homework.uploadRemote({
+        lessonId: lesson.id,
+        lessonTitle: lesson.title,
+        lectureTitle: section.title || lecture?.title || '',
+        courseId: course.id,
+        courseTitle: course.title,
+        studentName: this.studentName(),
+        studentYear: this.studentYear(),
+        maxScore: lesson.maxScore ?? 20,
+        file,
+      });
+    } catch {
+      this.uploadError.set('Could not upload your homework. Please try again.');
+    } finally {
+      this.uploadingHomework.set(false);
+    }
   }
 }

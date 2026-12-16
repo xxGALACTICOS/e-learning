@@ -3,6 +3,7 @@ package e_learning.demo.teacher;
 import e_learning.demo.teacher.dto.TeacherProfileResponse;
 import e_learning.demo.teacher.dto.TeacherRegisterRequest;
 import e_learning.demo.teacher.dto.TeacherRegistrationResponse;
+import e_learning.demo.teacher.dto.UpdateTeacherProfileRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -52,5 +53,23 @@ public class TeacherController {
     public ResponseEntity<TeacherProfileResponse> getMyProfile(
             @AuthenticationPrincipal String principal) {
         return ResponseEntity.ok(teacherService.getProfile(Long.valueOf(principal)));
+    }
+
+    @PatchMapping("/me")
+    @Operation(summary = "Update my teacher profile",
+            description = "Protected: TEACHER (cookieAuth). Updates the authenticated teacher's profile fields.",
+            security = @SecurityRequirement(name = "cookieAuth"))
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Profile updated", content = @Content(schema = @Schema(implementation = TeacherProfileResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Invalid request", content = @Content),
+            @ApiResponse(responseCode = "401", description = "Not authenticated", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Not TEACHER", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Teacher not found", content = @Content),
+            @ApiResponse(responseCode = "409", description = "Phone/email already used", content = @Content)
+    })
+    public ResponseEntity<TeacherProfileResponse> updateMyProfile(
+            @AuthenticationPrincipal String principal,
+            @Valid @RequestBody UpdateTeacherProfileRequest request) {
+        return ResponseEntity.ok(teacherService.updateProfile(Long.valueOf(principal), request));
     }
 }

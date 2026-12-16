@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { InstructorPage } from './instructor-page';
 
 describe('InstructorPage', () => {
@@ -10,6 +12,9 @@ describe('InstructorPage', () => {
     await TestBed.configureTestingModule({
       imports: [InstructorPage],
       providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap: convertToParamMap({ username: 'dr-maya-hassan' }) } },
@@ -19,7 +24,26 @@ describe('InstructorPage', () => {
 
     fixture = TestBed.createComponent(InstructorPage);
     component = fixture.componentInstance;
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/public/instructors/dr-maya-hassan').flush({
+      instructor: {
+        id: 1,
+        username: 'dr-maya-hassan',
+        firstName: 'Maya',
+        lastName: 'Hassan',
+        name: 'Dr. Maya Hassan',
+        image: '/images/maya.png',
+        bio: 'Mathematics teacher',
+        subject: 'MATHEMATICS',
+        specialization: 'Mathematics',
+        status: 'APPROVED',
+        courseCount: 0,
+      },
+      courses: [],
+    });
     await fixture.whenStable();
+    fixture.detectChanges();
   });
 
   it('should create', () => {

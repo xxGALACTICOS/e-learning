@@ -19,7 +19,7 @@ export interface Course {
   isPurchased?: boolean;
   /** Backend grade enum + origin flag for API-backed courses. */
   grade?: string;
-  source?: 'mock' | 'api';
+  source?: 'api' | 'local';
   lessonCount?: number;
   sections: Section[];
 }

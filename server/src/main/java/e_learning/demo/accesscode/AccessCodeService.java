@@ -76,7 +76,7 @@ public class AccessCodeService {
                     "count must be between 1 and " + MAX_CODES_PER_BATCH + ".");
         }
         String normalizedCourseId = courseId.trim();
-        Course course = courseRepository.findById(normalizedCourseId)
+        Course course = courseRepository.findByIdAndDeletedAtIsNull(normalizedCourseId)
                 .orElseThrow(() -> new EntityNotFoundException(
                         "Course not found: " + normalizedCourseId));
 
@@ -108,7 +108,7 @@ public class AccessCodeService {
     @Transactional(readOnly = true)
     public List<AccessCodeBatchResponse> getBatchesByCourse(String courseId) {
         String normalizedCourseId = courseId.trim();
-        if (!courseRepository.existsById(normalizedCourseId)) {
+        if (!courseRepository.existsByIdAndDeletedAtIsNull(normalizedCourseId)) {
             throw new EntityNotFoundException("Course not found: " + normalizedCourseId);
         }
 

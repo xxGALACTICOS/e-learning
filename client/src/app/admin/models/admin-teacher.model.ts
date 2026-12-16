@@ -6,4 +6,5 @@
   phone?: string;
   subject?: string;
   createdAt: string;
+  status?: 'PENDING' | 'APPROVED' | 'REJECTED';
 }

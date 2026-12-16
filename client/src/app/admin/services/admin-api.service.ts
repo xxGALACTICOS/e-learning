@@ -25,6 +25,33 @@ export interface ApiAdminStudent {
   phone: string | null;
   email: string | null;
   year: ApiGrade;
+  createdAt?: string | null;
+}
+
+export interface ApiUpdateStudentPayload {
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  email?: string;
+  password?: string;
+  year?: ApiGrade;
+}
+
+export interface ApiAdminEnrollment {
+  id: number;
+  studentId: number;
+  studentName: string | null;
+  studentPhone: string | null;
+  studentYear: ApiGrade | null;
+  courseId: string;
+  courseName: string | null;
+  courseGrade: ApiGrade | null;
+  enrolledAt: string | null;
+}
+
+export interface ApiCreateEnrollmentPayload {
+  studentId: number;
+  courseId: string;
 }
 
 export interface ApiAdminStats {
@@ -82,6 +109,47 @@ export class AdminApiService {
 
   listStudents(): Promise<ApiAdminStudent[]> {
     return firstValueFrom(this.http.get<ApiAdminStudent[]>(`${API}/admin/students`));
+  }
+
+  updateStudent(
+    studentId: number,
+    payload: ApiUpdateStudentPayload,
+  ): Promise<ApiAdminStudent> {
+    return firstValueFrom(
+      this.http.patch<ApiAdminStudent>(`${API}/admin/students/${studentId}`, payload),
+    );
+  }
+
+  async deleteStudent(studentId: number): Promise<void> {
+    await firstValueFrom(this.http.delete<void>(`${API}/admin/students/${studentId}`));
+  }
+
+  listEnrollments(): Promise<ApiAdminEnrollment[]> {
+    return firstValueFrom(this.http.get<ApiAdminEnrollment[]>(`${API}/admin/enrollments`));
+  }
+
+  createEnrollment(payload: ApiCreateEnrollmentPayload): Promise<ApiAdminEnrollment> {
+    return firstValueFrom(
+      this.http.post<ApiAdminEnrollment>(`${API}/admin/enrollments`, payload),
+    );
+  }
+
+  async deleteEnrollment(enrollmentId: number): Promise<void> {
+    await firstValueFrom(
+      this.http.delete<void>(`${API}/admin/enrollments/${enrollmentId}`),
+    );
+  }
+
+  approveTeacher(teacherId: number): Promise<unknown> {
+    return firstValueFrom(
+      this.http.post<unknown>(`${API}/admin/teachers/${teacherId}/approve`, {}),
+    );
+  }
+
+  rejectTeacher(teacherId: number): Promise<unknown> {
+    return firstValueFrom(
+      this.http.post<unknown>(`${API}/admin/teachers/${teacherId}/reject`, {}),
+    );
   }
 
   getStats(): Promise<ApiAdminStats> {

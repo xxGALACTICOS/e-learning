@@ -4,7 +4,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { heroPencilSquareMicro, heroTrashMicro, heroXMarkMicro } from '@ng-icons/heroicons/micro';
 import { Course } from '../../../courses/models/course.model';
 import { CourseService } from '../../../courses/services/course.service';
-import { ACADEMIC_YEARS } from '../../../data/mock-data';
+import { ACADEMIC_YEARS } from '../../../shared/constants/catalog.constants';
 import { InstructorPortalService } from '../../services/instructor-portal.service';
 
 @Component({

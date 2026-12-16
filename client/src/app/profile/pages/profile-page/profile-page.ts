@@ -4,12 +4,20 @@ import { AuthService } from '../../../auth/services/auth.service';
 import { Course } from '../../../courses/models/course.model';
 import { CourseService } from '../../../courses/services/course.service';
 import { ApiCourseProgress, ApiEnrollment, ApiStudentDashboard, ApiStudentProfile } from '../../models/student-api.model';
-import { StudentApiService } from '../../services/student-api.service';
+import {
+  ApiUpdateStudentProfilePayload,
+  StudentApiService,
+} from '../../services/student-api.service';
+import { GRADE_TO_YEAR } from '../../../courses/services/course-api.adapter';
 import { GradesPanel } from '../../components/grades-panel/grades-panel';
-import { PersonalPanel } from '../../components/personal-panel/personal-panel';
+import {
+  EditableProfile,
+  PersonalPanel,
+} from '../../components/personal-panel/personal-panel';
 import { ProfileHeader } from '../../components/profile-header/profile-header';
 import { ProfileSidebar } from '../../components/profile-sidebar/profile-sidebar';
 import { ProgressPanel } from '../../components/progress-panel/progress-panel';
+import { MyCoursesPanel } from '../../components/my-courses-panel/my-courses-panel';
 import {
   CourseProgress,
   CourseStatus,
@@ -17,10 +25,10 @@ import {
   ProfileField,
   ProfileTab,
 } from '../../models/profile.model';
-import { ENROLLED_COURSES, GRADE_ROWS, PROFILE_TABS } from '../../../data/mock-data';
+import { PROFILE_TABS } from '../../../shared/constants/catalog.constants';
 
 @Component({
-  imports: [ProfileHeader, ProfileSidebar, ProgressPanel, GradesPanel, PersonalPanel],
+  imports: [ProfileHeader, ProfileSidebar, ProgressPanel, MyCoursesPanel, GradesPanel, PersonalPanel],
   selector: 'app-profile-page',
   styleUrl: './profile-page.css',
   templateUrl: './profile-page.html',
@@ -42,6 +50,8 @@ export class ProfilePage {
   readonly dashboard = signal<ApiStudentDashboard | null>(null);
   readonly enrollments = signal<ApiEnrollment[] | null>(null);
   readonly progressByCourse = signal<Record<string, ApiCourseProgress>>({});
+  readonly savedMessage = signal<string | null>(null);
+  readonly saveError = signal<string | null>(null);
 
   constructor() {
     if (this.auth.user()?.role === 'STUDENT') {
@@ -116,6 +126,51 @@ export class ProfilePage {
   readonly year = computed(() => this.user()?.year ?? 'Not provided');
   readonly phone = computed(() => this.studentProfile()?.phone ?? this.user()?.phone ?? 'Not provided');
 
+  readonly editableProfile = computed<EditableProfile | null>(() => {
+    const profile = this.studentProfile();
+    const user = this.user();
+    const source = profile ?? user;
+    if (!source) return null;
+    return {
+      firstName: source.firstName ?? '',
+      lastName: source.lastName ?? '',
+      phone: source.phone ?? '',
+      year: this.year(),
+    };
+  });
+
+  async savePersonalProfile(payload: ApiUpdateStudentProfilePayload): Promise<void> {
+    this.savedMessage.set(null);
+    this.saveError.set(null);
+    try {
+      const updated = await this.studentApi.updateProfile(payload);
+      this.studentProfile.set(updated);
+      this.auth.updateSession({
+        firstName: updated.firstName,
+        lastName: updated.lastName,
+        phone: updated.phone,
+        year: GRADE_TO_YEAR[updated.year] ?? this.year(),
+      });
+      this.savedMessage.set('Your personal information has been updated.');
+    } catch (error) {
+      const body =
+        typeof error === 'object' && error !== null
+          ? (error as { error?: unknown }).error
+          : null;
+      const message =
+        typeof body === 'string'
+          ? body
+          : body && typeof body === 'object'
+            ? String(
+                (body as Record<string, unknown>)['message'] ??
+                  (body as Record<string, unknown>)['detail'] ??
+                  '',
+              )
+            : '';
+      this.saveError.set(message.trim() || 'Could not update your profile. Please try again.');
+    }
+  }
+
   readonly personalFields = computed<ProfileField[]>(() => {
     const profile = this.studentProfile();
     const user = this.user();
@@ -139,7 +194,9 @@ export class ProfilePage {
             courseId: entry.courseId,
             title: entry.courseName,
             coverImage: entry.coverImage,
-            grade: 0,
+            grade:
+              dashboard?.courses.find((item) => item.courseId === entry.courseId)
+                ?.averageGrade ?? 0,
           }))
         : dashboard?.courses.length
           ? dashboard.courses.map((entry) => ({
@@ -148,10 +205,7 @@ export class ProfilePage {
               coverImage: entry.coverImage,
               grade: entry.averageGrade ?? 0,
             }))
-          : ENROLLED_COURSES.map((entry) => ({
-              courseId: entry.id,
-              grade: entry.grade,
-            }));
+          : [];
 
     return entries.flatMap((entry) => {
       const course = this.remoteCourse(entry.courseId, entry.title, entry.coverImage) ??
@@ -222,20 +276,33 @@ export class ProfilePage {
     return lessons ? Math.round((completed / lessons) * 100) : 0;
   });
 
-  readonly averageGrade = computed(() => {
-    const courses = this.courseProgress();
-    if (!courses.length) return 0;
+  readonly gradeRows = computed<GradeRow[]>(() => {
+    const dashboard = this.dashboard();
+    if (!dashboard?.courses.length) return [];
 
-    return Math.round(
-      courses.reduce((total, item) => total + item.grade, 0) /
-      courses.length,
-    );
+    return dashboard.courses.flatMap((entry) => {
+      if (entry.averageGrade == null) return [];
+      const percent = Math.max(0, Math.min(100, Math.round(entry.averageGrade)));
+      return [
+        {
+          id: `course-${entry.courseId}`,
+          course: entry.courseName,
+          assessment: 'Overall course average',
+          score: percent,
+          max: 100,
+          percent,
+          date: '',
+        },
+      ];
+    });
   });
 
-  readonly gradeRows: GradeRow[] = GRADE_ROWS.map((row) => ({
-    ...row,
-    percent: Math.round((row.score / row.max) * 100),
-  }));
+  readonly averageGrade = computed(() => {
+    const rows = this.gradeRows();
+    if (!rows.length) return 0;
+
+    return Math.round(rows.reduce((total, row) => total + row.score, 0) / rows.length);
+  });
 
   selectTab(tab: ProfileTab): void {
     this.activeTab.set(tab);

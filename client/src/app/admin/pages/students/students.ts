@@ -24,9 +24,26 @@ function mapApiStudent(student: ApiAdminStudent): AdminStudent {
     lastName: student.lastName ?? '',
     phone: student.phone ?? '',
     year: student.year,
-    // The admin students endpoint does not return a creation date.
-    createdAt: '',
+    createdAt: student.createdAt ?? '',
   };
+}
+
+function apiErrorMessage(error: unknown, fallback: string): string {
+  if (typeof error === 'object' && error !== null) {
+    const payload = (error as { error?: unknown }).error;
+    if (typeof payload === 'string' && payload.trim()) return payload.trim();
+    if (payload && typeof payload === 'object') {
+      const record = payload as Record<string, unknown>;
+      for (const key of ['message', 'detail', 'error']) {
+        const value = record[key];
+        if (typeof value === 'string' && value.trim()) return value.trim();
+      }
+    }
+    const status = (error as { status?: number }).status;
+    if (status === 409) return 'This phone number is already registered.';
+    if (status === 0) return 'Could not reach the server. Check your connection and try again.';
+  }
+  return fallback;
 }
 
 @Component({
@@ -90,8 +107,24 @@ export class Students implements OnInit {
 
   ngOnInit(): void {
     void this.loadStudents();
-    // Needed for the local-only enroll dialog; the backend has no admin course/enrollment listing.
+    void this.loadEnrollments();
     void this.portal.loadAllCourses();
+  }
+
+  async loadEnrollments(): Promise<void> {
+    try {
+      const enrollments = await this.adminApi.listEnrollments();
+      this.enrollments.set(
+        enrollments.map((entry) => ({
+          id: entry.id,
+          studentId: entry.studentId,
+          courseId: entry.courseId,
+          enrolledAt: entry.enrolledAt ?? '',
+        })),
+      );
+    } catch {
+      // Enrollment counts degrade gracefully when the endpoint is unavailable.
+    }
   }
 
   async loadStudents(): Promise<void> {
@@ -133,7 +166,7 @@ export class Students implements OnInit {
     this.showEdit = true;
   }
 
-  saveStudent() {
+  async saveStudent(): Promise<void> {
     const student = this.selected();
     const form = this.form.getRawValue();
     const data = {
@@ -157,12 +190,22 @@ export class Students implements OnInit {
       this.error = 'Phone already exists.';
       return;
     }
-    // No backend endpoint exists to update a student yet, so keep this change local.
-    this.students.update((list) =>
-      list.map((entry) => (entry.id === student.id ? { ...entry, ...data } : entry)),
-    );
-    this.page.set(0);
-    this.showEdit = false;
+    this.error = '';
+    try {
+      await this.adminApi.updateStudent(student.id, {
+        firstName: data.firstName,
+        lastName: data.lastName,
+        phone: data.phone,
+        year: data.year as ApiGrade,
+      });
+      this.students.update((list) =>
+        list.map((entry) => (entry.id === student.id ? { ...entry, ...data } : entry)),
+      );
+      this.page.set(0);
+      this.showEdit = false;
+    } catch (error) {
+      this.error = apiErrorMessage(error, 'Could not update the student. Please try again.');
+    }
   }
 
   openDelete(student: AdminStudent) {
@@ -170,17 +213,25 @@ export class Students implements OnInit {
     this.showDelete = true;
   }
 
-  deleteStudent() {
+  async deleteStudent(): Promise<void> {
     const student = this.selected();
-    if (student) {
-      // No backend endpoint exists to delete a student yet, so keep this change local.
+    if (!student) {
+      this.showDelete = false;
+      return;
+    }
+    try {
+      await this.adminApi.deleteStudent(student.id);
       this.students.update((list) => list.filter((entry) => entry.id !== student.id));
       this.enrollments.update((list) =>
         list.filter((enrollment) => enrollment.studentId !== student.id),
       );
+      this.loadError.set(null);
+      this.page.set(0);
+    } catch (error) {
+      this.loadError.set(apiErrorMessage(error, 'Could not delete the student. Please try again.'));
+    } finally {
+      this.showDelete = false;
     }
-    this.page.set(0);
-    this.showDelete = false;
   }
 
   openCourses(student: AdminStudent) {
@@ -191,7 +242,7 @@ export class Students implements OnInit {
     this.showCourses = true;
   }
 
-  enrollStudent() {
+  async enrollStudent(): Promise<void> {
     const student = this.selected();
     if (!student || this.enrollForm.invalid) {
       this.enrollError = 'Select a course.';
@@ -206,13 +257,38 @@ export class Students implements OnInit {
       this.enrollError = 'Student is already enrolled in this course.';
       return;
     }
-    const id = Math.max(0, ...this.enrollments().map((entry) => entry.id)) + 1;
-    // No backend endpoint exists to enroll a student from the admin panel yet.
-    this.enrollments.update((list) => [
-      ...list,
-      { id, studentId: student.id, courseId, enrolledAt: new Date().toISOString() },
-    ]);
-    this.adding = false;
-    this.enrollForm.reset();
+    this.enrollError = '';
+    try {
+      const created = await this.adminApi.createEnrollment({ studentId: student.id, courseId });
+      this.enrollments.update((list) => [
+        ...list,
+        {
+          id: created.id,
+          studentId: created.studentId,
+          courseId: created.courseId,
+          enrolledAt: created.enrolledAt ?? new Date().toISOString(),
+        },
+      ]);
+      this.adding = false;
+      this.enrollForm.reset();
+    } catch (error) {
+      this.enrollError = apiErrorMessage(
+        error,
+        'Could not enroll the student in this course. Please try again.',
+      );
+    }
+  }
+
+  async removeEnrollment(enrollment: AdminEnrollment): Promise<void> {
+    this.enrollError = '';
+    try {
+      await this.adminApi.deleteEnrollment(enrollment.id);
+      this.enrollments.update((list) => list.filter((entry) => entry.id !== enrollment.id));
+    } catch (error) {
+      this.enrollError = apiErrorMessage(
+        error,
+        'Could not remove the enrollment. Please try again.',
+      );
+    }
   }
 }

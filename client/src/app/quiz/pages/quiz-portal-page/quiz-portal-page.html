@@ -106,15 +106,54 @@
           <button
             type="button"
             class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#4378ea] px-4 py-2 text-xs font-bold text-white shadow-[0_10px_24px_-14px_rgba(67,120,234,0.9)] transition-colors hover:bg-[#2f60ca]"
+            [disabled]="saving()"
             (click)="saveQuiz()"
           >
             <ng-icon [name]="saved() ? 'heroCheckMicro' : 'heroPencilSquareMicro'" class="size-4" />
-            {{ saved() ? 'Saved' : 'Save quiz' }}
+            {{ saved() ? 'Saved' : saving() ? 'Saving...' : 'Save quiz' }}
           </button>
         }
       </div>
     </div>
+    @if (saveError(); as error) {
+      <p class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700" role="alert">
+        {{ error }}
+      </p>
+    }
 
-    <app-quiz-workspace [mode]="mode()" [backLink]="backLink()" />
+    @if (loading()) {
+      <section class="rounded-2xl border border-gray-200 bg-white px-6 py-16 text-center shadow-sm">
+        <h2 class="text-lg font-bold text-[#263650]">Loading quiz…</h2>
+        <p class="mt-2 text-sm text-gray-500">Fetching the quiz from the server.</p>
+      </section>
+    } @else if (loadError(); as error) {
+      <section class="rounded-2xl border border-rose-200 bg-white px-6 py-16 text-center shadow-sm">
+        <h2 class="text-lg font-bold text-[#263650]">Quiz unavailable</h2>
+        <p class="mt-2 text-sm text-gray-500">{{ error }}</p>
+        @if (backLink(); as link) {
+          <a
+            routerLink="{{ link }}"
+            class="mt-5 inline-flex items-center justify-center rounded-full bg-[#4378ea] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#2f60ca]"
+          >
+            Back to lesson
+          </a>
+        }
+      </section>
+    } @else if (mode() === 'student' && !queryParams().get('lessonId')) {
+      <section class="rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-16 text-center shadow-sm">
+        <h2 class="text-lg font-bold text-[#263650]">No quiz selected</h2>
+        <p class="mt-2 text-sm text-gray-500">
+          Open a quiz lesson from one of your enrolled courses to take it here.
+        </p>
+        <a
+          routerLink="/"
+          class="mt-5 inline-flex items-center justify-center rounded-full bg-[#4378ea] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#2f60ca]"
+        >
+          Explore courses
+        </a>
+      </section>
+    } @else {
+      <app-quiz-workspace [mode]="mode()" [backLink]="backLink()" />
+    }
   </main>
 </div>

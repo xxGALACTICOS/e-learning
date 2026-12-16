@@ -13,6 +13,7 @@ import e_learning.demo.Lesson.Types.Attachment.Attachment;
 import e_learning.demo.Lesson.Types.Attachment.AttachmentRepository;
 import e_learning.demo.Lesson.Types.Homework.Homework;
 import e_learning.demo.Lesson.Types.Homework.HomeworkRepository;
+import e_learning.demo.Lesson.Types.Quiz.QuizResultRepository;
 import e_learning.demo.Lesson.Types.Tutorial.Tutorial;
 import e_learning.demo.Lesson.Types.Tutorial.TutorialRepository;
 import e_learning.demo.Lesson.dtos.CreateLessonFromUploadRequest;
@@ -23,6 +24,8 @@ import e_learning.demo.Lesson.dtos.UpdateLessonRequest;
 import e_learning.demo.common.BadRequestException;
 import e_learning.demo.config.AwsProperties;
 import e_learning.demo.enrollment.EnrollmentService;
+import e_learning.demo.homework.HomeworkSubmissionRepository;
+import e_learning.demo.lessonprogress.LessonProgressRepository;
 import jakarta.persistence.EntityNotFoundException;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
@@ -35,6 +38,9 @@ public class LessonService {
     private final TutorialRepository tutorialRepository;
     private final AttachmentRepository attachmentRepository;
     private final HomeworkRepository homeworkRepository;
+    private final QuizResultRepository quizResultRepository;
+    private final HomeworkSubmissionRepository homeworkSubmissionRepository;
+    private final LessonProgressRepository lessonProgressRepository;
     private final AwsProperties awsProperties;
     private final S3Presigner s3Presigner;
     private final EnrollmentService enrollmentService;
@@ -45,6 +51,9 @@ public class LessonService {
             TutorialRepository tutorialRepository,
             AttachmentRepository attachmentRepository,
             HomeworkRepository homeworkRepository,
+            QuizResultRepository quizResultRepository,
+            HomeworkSubmissionRepository homeworkSubmissionRepository,
+            LessonProgressRepository lessonProgressRepository,
             AwsProperties awsProperties,
             S3Presigner s3Presigner,
             EnrollmentService enrollmentService) {
@@ -53,13 +62,16 @@ public class LessonService {
         this.tutorialRepository = tutorialRepository;
         this.attachmentRepository = attachmentRepository;
         this.homeworkRepository = homeworkRepository;
+        this.quizResultRepository = quizResultRepository;
+        this.homeworkSubmissionRepository = homeworkSubmissionRepository;
+        this.lessonProgressRepository = lessonProgressRepository;
         this.awsProperties = awsProperties;
         this.s3Presigner = s3Presigner;
         this.enrollmentService = enrollmentService;
     }
 
     public Lesson createLesson(CreateLessonRequest request) {
-        Course course = this.courseRepository.findById(request.courseId())
+        Course course = this.courseRepository.findByIdAndDeletedAtIsNull(request.courseId())
                 .orElseThrow(() -> new EntityNotFoundException("Course not found: " + request.courseId()));
 
         Lesson lesson = new Lesson(
@@ -75,7 +87,7 @@ public class LessonService {
 
     @Transactional
     public Lesson createLessonFromUpload(String courseId, CreateLessonFromUploadRequest request) {
-        Course course = this.courseRepository.findById(courseId)
+        Course course = this.courseRepository.findByIdAndDeletedAtIsNull(courseId)
                 .orElseThrow(() -> new EntityNotFoundException("Course not found: " + courseId));
 
         String materialId = switch (request.type()) {
@@ -93,15 +105,32 @@ public class LessonService {
                 request.position(),
                 materialId,
                 course);
+        if (StringUtils.hasText(request.externalUrl())) {
+            lesson.setExternalUrl(request.externalUrl().trim());
+        } else if (request.type() == e_learning.demo.Lesson.LessonType.TUTORIAL
+                && StringUtils.hasText(request.youtubeUrl())) {
+            lesson.setExternalUrl(request.youtubeUrl().trim());
+        }
+        if (request.content() != null) {
+            lesson.setContent(request.content());
+        }
+        if (request.published() != null) {
+            lesson.setPublished(request.published());
+        }
 
         Lesson saved = this.lessonRepository.save(lesson);
         saved.setCourseId(course.getId());
         return saved;
     }
 
+    @Transactional(readOnly = true)
     public Lesson getLessonById(String id) {
-        return this.lessonRepository.findById(id)
+        Lesson lesson = this.lessonRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Lesson not found: " + id));
+        if (lesson.getCourse() == null || lesson.getCourse().isDeleted()) {
+            throw new EntityNotFoundException("Lesson not found: " + id);
+        }
+        return lesson;
     }
 
     @Transactional(readOnly = true)
@@ -130,9 +159,9 @@ public class LessonService {
     }
 
     @Transactional(readOnly = true)
-    public LessonWatchResponse getLessonWatch(String courseId, String lessonId, Long studentId) {
+    public LessonWatchResponse getLessonWatch(String courseId, String lessonId, String phone) {
         requireCourse(courseId);
-        this.enrollmentService.requireEnrollment(studentId, courseId);
+        this.enrollmentService.requireEnrollment(phone, courseId);
         return buildWatchResponse(courseId, lessonId);
     }
 
@@ -216,6 +245,15 @@ public class LessonService {
             }
             lesson.setPosition(request.position());
         }
+        if (request.externalUrl() != null) {
+            lesson.setExternalUrl(request.externalUrl().isBlank() ? null : request.externalUrl().trim());
+        }
+        if (request.content() != null) {
+            lesson.setContent(request.content());
+        }
+        if (request.published() != null) {
+            lesson.setPublished(request.published());
+        }
 
         Lesson saved = this.lessonRepository.save(lesson);
         saved.setCourseId(courseId);
@@ -225,18 +263,33 @@ public class LessonService {
     @Transactional
     public void deleteLesson(String courseId, String lessonId) {
         Lesson lesson = getLessonByCourse(courseId, lessonId);
+        deleteLessonDependents(lesson.getId());
+        // Flush the dependent deletes before removing the lesson itself.
+        this.lessonRepository.flush();
         this.lessonRepository.delete(lesson);
     }
 
+    /**
+     * Removes student-owned rows that reference a lesson so the lesson (or its course)
+     * can be deleted without violating foreign-key constraints.
+     */
+    @Transactional
+    public void deleteLessonDependents(String lessonId) {
+        this.quizResultRepository.deleteAllByLesson_Id(lessonId);
+        this.homeworkSubmissionRepository.deleteAllByLesson_Id(lessonId);
+        this.lessonProgressRepository.deleteAllByLesson_Id(lessonId);
+    }
+
     private Course requireCourse(String courseId) {
-        return this.courseRepository.findById(courseId)
+        return this.courseRepository.findByIdAndDeletedAtIsNull(courseId)
                 .orElseThrow(() -> new EntityNotFoundException("Course not found: " + courseId));
     }
 
     private MaterialInfo resolveMaterial(Lesson lesson) {
         String materialId = lesson.getMaterialId();
         if (!StringUtils.hasText(materialId)) {
-            return new MaterialInfo(null, null, null, null);
+            // Link/article lessons store their content directly on the lesson row.
+            return new MaterialInfo(null, lesson.getExternalUrl(), null, null);
         }
 
         return switch (lesson.getType()) {
@@ -257,10 +310,24 @@ public class LessonService {
         boolean hasYoutube = StringUtils.hasText(request.youtubeUrl());
         boolean hasObjectKey = StringUtils.hasText(request.objectKey());
         boolean hasMaterialId = StringUtils.hasText(request.materialId());
+        boolean hasExternalUrl = StringUtils.hasText(request.externalUrl());
 
-        int modes = (hasYoutube ? 1 : 0) + (hasObjectKey ? 1 : 0) + (hasMaterialId ? 1 : 0);
-        if (modes != 1) {
-            throw new BadRequestException("Provide exactly one of youtubeUrl, objectKey, or materialId for a TUTORIAL lesson");
+        int modes = (hasYoutube ? 1 : 0) + (hasObjectKey ? 1 : 0) + (hasMaterialId ? 1 : 0)
+                + (hasExternalUrl ? 1 : 0);
+        if (modes == 0) {
+            throw new BadRequestException("Provide exactly one of youtubeUrl, externalUrl, objectKey, or materialId for a TUTORIAL lesson");
+        }
+        if (modes > 1) {
+            // externalUrl alongside youtubeUrl is redundant; prefer the explicit youtube URL.
+            if (hasYoutube && hasExternalUrl && !hasObjectKey && !hasMaterialId) {
+                hasExternalUrl = false;
+            } else {
+                throw new BadRequestException("Provide exactly one of youtubeUrl, externalUrl, objectKey, or materialId for a TUTORIAL lesson");
+            }
+        }
+        if (hasExternalUrl) {
+            // Link-based video lesson: the URL lives on the lesson itself; no material row needed.
+            return null;
         }
 
         if (hasMaterialId) {
@@ -303,6 +370,11 @@ public class LessonService {
     }
 
     private String createAttachment(CreateLessonFromUploadRequest request) {
+        if (!StringUtils.hasText(request.objectKey())
+                && (StringUtils.hasText(request.content()) || StringUtils.hasText(request.externalUrl()))) {
+            // Article / link attachment without an uploaded file.
+            return null;
+        }
         requireUploadedObject(request, "ATTACHMENT");
         Attachment attachment = new Attachment(
                 request.objectKey().trim(),
@@ -313,6 +385,10 @@ public class LessonService {
     }
 
     private String createHomework(CreateLessonFromUploadRequest request) {
+        if (!StringUtils.hasText(request.objectKey()) && StringUtils.hasText(request.content())) {
+            // Homework instructions/metadata stored on the lesson content column.
+            return null;
+        }
         requireUploadedObject(request, "HOMEWORK");
         Homework homework = new Homework(
                 request.objectKey().trim(),

@@ -185,12 +185,115 @@ export interface ApiCreateQuizPayload {
   }[];
 }
 
+export interface ApiQuizEditQuestion {
+  question: string;
+  choices: string[];
+  correctAnswer: string;
+  imageObjectKey?: string | null;
+}
+
 export interface ApiQuizMaterialResponse {
   id: string;
   lessonId: string;
   courseId: string;
   name: string;
-  questions: unknown[];
+  questions: ApiQuizEditQuestion[];
+}
+
+export interface ApiUpdateQuizPayload {
+  name?: string;
+  description?: string;
+  sectionName?: string;
+  position?: number;
+  published?: boolean;
+  questions?: ApiQuizEditQuestion[];
+}
+
+export interface ApiHomeworkSubmission {
+  id: string;
+  lessonId: string;
+  lessonTitle: string;
+  lectureTitle: string;
+  courseId: string;
+  courseTitle: string;
+  studentId: number | null;
+  studentName: string;
+  studentYear: string;
+  content: string | null;
+  fileUrl: string | null;
+  objectKey: string | null;
+  fileName: string | null;
+  fileSize: string | null;
+  contentType: string | null;
+  status: 'Pending' | 'Graded';
+  score: number | null;
+  maxScore: number | null;
+  feedback: string | null;
+  submittedAt: string | null;
+  gradedAt: string | null;
+}
+
+export interface ApiHomeworkUploadIntentPayload {
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+}
+
+export interface ApiSubmitHomeworkPayload {
+  content?: string;
+  fileUrl?: string;
+  objectKey?: string;
+  fileName?: string;
+  fileSize?: number;
+  contentType?: string;
+  maxScore?: number;
+}
+
+export interface ApiGradeHomeworkPayload {
+  score: number;
+  feedback?: string;
+}
+
+export interface ApiPublicCourse {
+  id: string;
+  name: string;
+  description: string;
+  grade: ApiGrade;
+  price: number;
+  coverImage: string | null;
+  subject?: ApiSubject | null;
+  status?: ApiCourseStatus;
+  code?: string | null;
+  teacherId?: number | null;
+  instructorName?: string | null;
+  instructorUsername?: string | null;
+  lessonCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ApiPublicCourseDetail {
+  course: ApiPublicCourse;
+  lessons: ApiLesson[];
+}
+
+export interface ApiPublicInstructor {
+  id: number;
+  username: string;
+  firstName: string | null;
+  lastName: string | null;
+  name: string | null;
+  image: string | null;
+  bio: string | null;
+  subject?: ApiSubject | null;
+  specialization: string | null;
+  status: string;
+  courseCount: number;
+}
+
+export interface ApiPublicInstructorDetail {
+  instructor: ApiPublicInstructor;
+  courses: ApiPublicCourse[];
 }
 
 export interface ApiLessonWatchResponse {
@@ -225,4 +328,19 @@ export interface ApiQuizResult {
 export interface ApiGradeOption {
   code: ApiGrade;
   displayName: string;
+}
+
+
+export interface ApiInstructorProgressRow {
+  id: number;
+  studentId: number;
+  studentName: string;
+  studentYear: ApiGrade;
+  courseId: string;
+  courseTitle: string;
+  totalLessons: number;
+  completedLessons: number;
+  completionPercent: number;
+  averageScore: number;
+  engagement: 'High' | 'Moderate' | 'At Risk';
 }

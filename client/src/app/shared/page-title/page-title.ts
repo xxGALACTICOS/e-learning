@@ -3,7 +3,6 @@ import { Title } from '@angular/platform-browser';
 import { ResolveFn, RouterStateSnapshot, TitleStrategy } from '@angular/router';
 import { findCourseLesson } from '../../courses/services/course-lessons';
 import { CourseService } from '../../courses/services/course.service';
-import { INSTRUCTORS } from '../../data/mock-data';
 import { InstructorPortalService } from '../../instructor-portal/services/instructor-portal.service';
 import { LessonContentType } from '../../lessons/models/lesson.model';
 import { QuizService } from '../../quiz/services/quiz.service';
@@ -81,14 +80,12 @@ export const lessonEditorTitle: ResolveFn<string> = (route) => {
 export const instructorPageTitle: ResolveFn<string> = (route) => {
   const username = route.paramMap.get('username') ?? '';
   const editable = inject(InstructorPortalService).instructor();
-  if (editable.username === username) return editable.name;
-
-  const match = INSTRUCTORS.find((entry) => entry.username === username);
-  if (match) return match.name;
+  if (editable.username === username && editable.name) return editable.name;
 
   return username
     ? username
         .split('-')
+        .filter(Boolean)
         .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
         .join(' ')
     : 'Instructor';

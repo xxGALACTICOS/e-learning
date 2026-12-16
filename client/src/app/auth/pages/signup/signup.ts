@@ -8,7 +8,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { Router } from '@angular/router';
-import { ACADEMIC_YEARS } from '../../../data/mock-data';
+import { ACADEMIC_YEARS } from '../../../shared/constants/catalog.constants';
 import { AuthLayout } from '../../components/auth-layout/auth-layout';
 import { AuthService, SignupData } from '../../services/auth.service';
 

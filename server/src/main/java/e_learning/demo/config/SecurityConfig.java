@@ -52,6 +52,8 @@ public class SecurityConfig {
                     "/api/auth/otp/**"
                 ).permitAll()
                 .requestMatchers("/api/v1/webhooks/**").permitAll()
+                // Public discovery endpoints (published courses + approved instructors).
+                .requestMatchers(HttpMethod.GET, "/api/v1/public/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/teachers/register").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/teachers/invites/*").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/teachers/invites/*/complete").permitAll()
@@ -60,8 +62,24 @@ public class SecurityConfig {
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 // Administrative endpoints.
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-                // Teacher profile endpoint.
+                // Teacher profile endpoints.
                 .requestMatchers(HttpMethod.GET, "/api/v1/teachers/me").hasRole("TEACHER")
+                .requestMatchers(HttpMethod.PATCH, "/api/v1/teachers/me").hasRole("TEACHER")
+                // Homework submissions: students submit/read their own, staff list/grade.
+                .requestMatchers(HttpMethod.POST, "/api/v1/lessons/*/homework").hasRole("STUDENT")
+                .requestMatchers(HttpMethod.GET, "/api/v1/lessons/*/homework/me").hasRole("STUDENT")
+                .requestMatchers(HttpMethod.DELETE, "/api/v1/lessons/*/homework/me").hasRole("STUDENT")
+                .requestMatchers(HttpMethod.GET, "/api/v1/homework/me").hasRole("STUDENT")
+                .requestMatchers(HttpMethod.GET,
+                    "/api/v1/courses/*/homework/submissions",
+                    "/api/v1/homework/submissions").hasAnyRole("ADMIN", "TEACHER")
+                .requestMatchers(HttpMethod.PATCH, "/api/v1/homework/submissions/*")
+                    .hasAnyRole("ADMIN", "TEACHER")
+                // Homework file upload intent (student) and local S3 confirmation (staff).
+                .requestMatchers(HttpMethod.POST, "/api/v1/uploads/homework").hasRole("STUDENT")
+                .requestMatchers(HttpMethod.POST, "/api/v1/uploads/confirm").hasAnyRole("ADMIN", "TEACHER")
+                // Instructor progress analytics.
+                .requestMatchers(HttpMethod.GET, "/api/v1/instructor/**").hasAnyRole("ADMIN", "TEACHER")
                 // Course and lesson authoring remains available to teachers and admins.
                 .requestMatchers(HttpMethod.POST,
                     "/api/v1/courses",
@@ -71,6 +89,11 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.PATCH,
                     "/api/v1/courses/*",
                     "/api/v1/courses/*/lessons/*").hasAnyRole("ADMIN", "TEACHER")
+                // Quiz editing/loading with answer key for instructors/admins.
+                .requestMatchers(HttpMethod.GET, "/api/v1/courses/*/quizzes/*")
+                    .hasAnyRole("ADMIN", "TEACHER")
+                .requestMatchers(HttpMethod.PATCH, "/api/v1/courses/*/quizzes/*")
+                    .hasAnyRole("ADMIN", "TEACHER")
                 .requestMatchers(HttpMethod.DELETE,
                     "/api/v1/courses/*",
                     "/api/v1/courses/*/lessons/*").hasAnyRole("ADMIN", "TEACHER")
@@ -85,10 +108,13 @@ public class SecurityConfig {
                     "/api/v1/lessons/*/complete",
                     "/api/v1/lessons/*/quiz/**",
                     "/api/v1/lessons/*/quiz").hasRole("STUDENT")
-                // Authenticated catalog and lesson-reading endpoints.
+                // Staff catalog management endpoints.
                 .requestMatchers(HttpMethod.GET,
                     "/api/v1/courses",
-                    "/api/v1/courses/materials",
+                    "/api/v1/courses/materials").hasAnyRole("ADMIN", "TEACHER")
+                // Authenticated course/lesson reading; controllers additionally
+                // require enrollment for STUDENT callers.
+                .requestMatchers(HttpMethod.GET,
                     "/api/v1/courses/*",
                     "/api/v1/courses/*/materials",
                     "/api/v1/courses/*/lessons",

@@ -160,6 +160,15 @@ export class AuthService {
    * refreshes the cached user/role. Results are cached briefly to avoid a
    * network round-trip for every guarded navigation.
    */
+  /** Updates the cached session user after a successful profile edit. */
+  updateSession(patch: Partial<Pick<AuthUser, 'firstName' | 'lastName' | 'phone' | 'year'>>): void {
+    const current = this.session();
+    if (!current) return;
+    const updated: AuthUser = { ...current, ...patch };
+    this.session.set(updated);
+    localStorage.setItem(SESSION_KEY, JSON.stringify(updated));
+  }
+
   async verifySession(): Promise<AuthUser | null> {
     const current = this.session();
     if (!current) return null;

@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../../app.routes';
 import { AuthService } from '../../../auth/services/auth.service';
+import { CourseService } from '../../../courses/services/course.service';
 import { InstructorPortalService } from '../../services/instructor-portal.service';
 
 const teacherSession = {
@@ -25,6 +26,50 @@ const authStub = {
   homeFor: () => '/instructor-portal',
 };
 
+function seedCourses(courseService: CourseService) {
+  const prep = courseService.createCourse({
+    title: 'Prep Algebra',
+    subject: 'Mathematics',
+    year: '3rd Prep',
+    instructor: 'Maya Hassan',
+    description: 'Preparatory algebra and geometry.',
+    image: 'https://example.com/prep.jpg',
+    status: 'Published',
+  });
+
+  const draft = courseService.createCourse({
+    title: 'Physics Foundations',
+    subject: 'Science',
+    year: '3rd Secondary',
+    instructor: 'Maya Hassan',
+    description: 'Draft course.',
+    image: 'https://example.com/draft.jpg',
+    status: 'Draft',
+  });
+
+  const published = courseService.createCourse({
+    title: 'Secondary Calculus',
+    subject: 'Mathematics',
+    year: '3rd Secondary',
+    instructor: 'Maya Hassan',
+    description: 'Calculus for secondary students.',
+    image: 'https://example.com/calc.jpg',
+    status: 'Published',
+  });
+  const section = published.sections[0];
+  const lecture = courseService.addLecture(published.id, section.id, {
+    title: 'Limits',
+    description: 'Limits and continuity.',
+    price: null,
+  })!;
+  courseService.addLessonItem(published.id, lecture.id, {
+    type: 'video',
+    title: 'Introduction to limits',
+    duration: 12,
+  });
+  return { prep, draft, published };
+}
+
 describe('Instructor portal routes', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -38,6 +83,8 @@ describe('Instructor portal routes', () => {
   });
 
   it('navigates between sections and preserves grade/course selection in the URL', async () => {
+    const courseService = TestBed.inject(CourseService);
+    seedCourses(courseService);
     const harness = await RouterTestingHarness.create();
     const portal = TestBed.inject(InstructorPortalService);
 
@@ -76,6 +123,8 @@ describe('Instructor portal routes', () => {
   });
 
   it('filters course rows by year without publication status controls', async () => {
+    const courseService = TestBed.inject(CourseService);
+    seedCourses(courseService);
     const harness = await RouterTestingHarness.create();
     const portal = TestBed.inject(InstructorPortalService);
     const targetCourse = portal.courses().find((course) => course.status === 'Draft');
@@ -94,6 +143,7 @@ describe('Instructor portal routes', () => {
 
     yearFilter.value = targetCourse.year;
     yearFilter.dispatchEvent(new Event('change', { bubbles: true }));
+    await harness.fixture.whenStable();
     harness.detectChanges();
 
     const courseList = harness.routeNativeElement?.querySelector('#course-list');
@@ -104,6 +154,8 @@ describe('Instructor portal routes', () => {
   });
 
   it('places Add Course in the page header and removes duplicate summary cards', async () => {
+    const courseService = TestBed.inject(CourseService);
+    seedCourses(courseService);
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/instructor-portal/courses');
 
@@ -147,6 +199,8 @@ describe('Instructor portal routes', () => {
   });
 
   it('opens course folders to view content and exposes add/import actions', async () => {
+    const courseService = TestBed.inject(CourseService);
+    seedCourses(courseService);
     const harness = await RouterTestingHarness.create();
     const portal = TestBed.inject(InstructorPortalService);
     const course = portal
@@ -170,7 +224,7 @@ describe('Instructor portal routes', () => {
     expect(page?.textContent).toContain(folder.lectures[0].items[0].title);
 
     const importButton = Array.from(page?.querySelectorAll<HTMLButtonElement>('button') ?? []).find(
-      (button) => button.textContent?.trim() === 'Import',
+      (button) => button.textContent?.trim() === 'Import lessons',
     );
     expect(importButton).not.toBeUndefined();
     importButton?.click();
@@ -179,6 +233,8 @@ describe('Instructor portal routes', () => {
   });
 
   it('removes publication status from the course management page and uploads images from device', async () => {
+    const courseService = TestBed.inject(CourseService);
+    seedCourses(courseService);
     const harness = await RouterTestingHarness.create();
     const portal = TestBed.inject(InstructorPortalService);
     const course = portal.courses().find((item) => item.status === 'Published');
@@ -202,6 +258,8 @@ describe('Instructor portal routes', () => {
   });
 
   it('updates the student-facing instructor profile from settings', async () => {
+    const courseService = TestBed.inject(CourseService);
+    seedCourses(courseService);
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/instructor-portal/settings');
 
@@ -217,7 +275,7 @@ describe('Instructor portal routes', () => {
     expect(nameInput).not.toBeNull();
     expect(imageInput).not.toBeNull();
     expect(bioInput).not.toBeNull();
-    expect(frenchOption?.checked).toBe(true);
+    expect(frenchOption?.checked).toBe(false);
     if (!nameInput || !imageInput || !bioInput || !frenchOption) return;
 
     nameInput.value = 'Dr. Maya Updated';
@@ -226,19 +284,19 @@ describe('Instructor portal routes', () => {
     imageInput.dispatchEvent(new Event('input', { bubbles: true }));
     bioInput.value = 'A refreshed instructor biography.';
     bioInput.dispatchEvent(new Event('input', { bubbles: true }));
-    frenchOption.checked = false;
+    frenchOption.checked = true;
     frenchOption.dispatchEvent(new Event('change', { bubbles: true }));
     settings
       ?.querySelector('form')
       ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     harness.detectChanges();
 
-    await harness.navigateByUrl('/instructor/dr-maya-hassan');
+    await harness.navigateByUrl('/instructor/maya-hassan');
     const hero = harness.routeNativeElement?.querySelector('app-instructor-hero');
     expect(hero?.querySelector('h1')?.textContent).toContain('Dr. Maya Updated');
     expect(hero?.querySelector('.instructor-photo')?.getAttribute('src')).toBe(
       'https://example.com/maya-updated.jpg',
     );
-    expect(hero?.querySelector('.detail-badges')?.textContent).not.toContain('French');
+    expect(hero?.textContent).toContain('French');
   });
 });

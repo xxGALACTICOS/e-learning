@@ -99,14 +99,16 @@
           <tr>
             <th>Course Name</th>
             <th>Enrolled At</th>
+            <th>Actions</th>
           </tr>
         </thead>
         <tbody>
           @for(e of enrolled(); track e.id){<tr>
             <td>{{courseTitle(e.courseId)}}</td>
             <td>{{e.enrolledAt | date:'dd MMM yyyy'}}</td>
+            <td><button type="button" class="text-red-600 text-xs font-semibold" (click)="removeEnrollment(e)">Remove</button></td>
           </tr>} @empty {<tr>
-            <td colspan="2">No enrolled courses.</td>
+            <td colspan="3">No enrolled courses.</td>
           </tr>}
         </tbody>
       </table>

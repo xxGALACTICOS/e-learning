@@ -19,7 +19,7 @@ describe('CourseApiService', () => {
 
   it('loads the instructor courses from the paged catalog endpoint', async () => {
     const pending = service.listMyCourses();
-    const req = http.expectOne('/api/v1/courses?page=0&size=100');
+    const req = http.expectOne('/api/v1/courses?mine=true&page=0&size=100');
     expect(req.request.method).toBe('GET');
     req.flush({ content: [{ id: 'c1', name: 'Math' }], totalElements: 1 });
     expect(await pending).toEqual([{ id: 'c1', name: 'Math' }]);
@@ -106,17 +106,23 @@ describe('CourseApiService', () => {
     expect((await watchPending).url).toBe('https://signed.example/video.mp4');
   });
 
-  it('updates only metadata fields supported by the backend and deletes lessons', async () => {
+  it('updates lesson metadata and content fields, and deletes lessons', async () => {
     const updatePending = service.updateLesson('c1', 'l1', {
       name: 'Renamed',
       position: 2,
       published: false,
-      content: 'ignored',
-      externalUrl: 'ignored',
+      content: 'Notes body',
+      externalUrl: 'https://example.com/video',
     });
     const updateReq = http.expectOne('/api/v1/courses/c1/lessons/l1');
     expect(updateReq.request.method).toBe('PATCH');
-    expect(updateReq.request.body).toEqual({ name: 'Renamed', position: 2 });
+    expect(updateReq.request.body).toEqual({
+      name: 'Renamed',
+      position: 2,
+      published: false,
+      content: 'Notes body',
+      externalUrl: 'https://example.com/video',
+    });
     updateReq.flush({ id: 'l1' });
     await updatePending;
 
@@ -162,7 +168,7 @@ describe('CourseApiService', () => {
     await putPromise;
 
     const confirmPromise = service.confirmUpload(upload.objectKey, 1024);
-    const confirmReq = http.expectOne('/api/v1/e2e/uploads/confirm');
+    const confirmReq = http.expectOne('/api/v1/uploads/confirm');
     expect(confirmReq.request.method).toBe('POST');
     expect(confirmReq.request.body).toEqual({
       objectKey: upload.objectKey,
@@ -234,4 +240,178 @@ describe('CourseApiService', () => {
     resultsReq.flush({ id: 1, lessonId: 'l1', score: 1, totalQuestions: 2 });
     expect((await resultsPending).totalQuestions).toBe(2);
   });
+  it('loads and updates a quiz with its answer key for instructor editing', async () => {
+    const loadPending = service.getQuizForEdit('c1', 'l1');
+    const loadReq = http.expectOne('/api/v1/courses/c1/quizzes/l1');
+    expect(loadReq.request.method).toBe('GET');
+    loadReq.flush({
+      id: 'q1',
+      lessonId: 'l1',
+      courseId: 'c1',
+      name: 'Quiz 1',
+      questions: [{ question: '2+2?', choices: ['3', '4'], correctAnswer: '4' }],
+    });
+    expect((await loadPending).questions[0].correctAnswer).toBe('4');
+
+    const updatePending = service.updateQuiz('c1', 'l1', {
+      name: 'Quiz 1 edited',
+      description: 'Updated',
+      position: 2,
+      published: true,
+      questions: [{ question: '3+3?', choices: ['5', '6'], correctAnswer: '6' }],
+    });
+    const updateReq = http.expectOne('/api/v1/courses/c1/quizzes/l1');
+    expect(updateReq.request.method).toBe('PATCH');
+    expect(updateReq.request.body.questions[0].correctAnswer).toBe('6');
+    updateReq.flush({
+      id: 'q1',
+      lessonId: 'l1',
+      courseId: 'c1',
+      name: 'Quiz 1 edited',
+      questions: [{ question: '3+3?', choices: ['5', '6'], correctAnswer: '6' }],
+    });
+    expect((await updatePending).name).toBe('Quiz 1 edited');
+  });
+
+  it('runs the homework upload, submission, listing, deletion and grading endpoints', async () => {
+    const intentPending = service.createHomeworkUploadIntent({
+      fileName: 'answers.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: 2048,
+    });
+    const intentReq = http.expectOne('/api/v1/uploads/homework');
+    expect(intentReq.request.method).toBe('POST');
+    intentReq.flush({
+      presignedUrl: 'https://s3.local/bucket/answers.pdf?sig=1',
+      objectKey: 'homework-submissions/uuid/answers.pdf',
+      method: 'PUT',
+      expiresInSeconds: 900,
+      requiredHeaders: { 'Content-Type': 'application/pdf' },
+      replayed: false,
+    });
+    expect((await intentPending).objectKey).toBe('homework-submissions/uuid/answers.pdf');
+
+    const submission = {
+      id: '10',
+      lessonId: 'l1',
+      lessonTitle: 'Homework 1',
+      lectureTitle: 'Week 1',
+      courseId: 'c1',
+      courseTitle: 'Math',
+      studentId: 1,
+      studentName: 'Sara Ali',
+      studentYear: 'SEC_1',
+      content: null,
+      fileUrl: 'https://cdn.example/answers.pdf',
+      objectKey: 'homework-submissions/uuid/answers.pdf',
+      fileName: 'answers.pdf',
+      fileSize: '2.0 KB',
+      contentType: 'application/pdf',
+      status: 'Pending' as const,
+      score: null,
+      maxScore: 20,
+      feedback: null,
+      submittedAt: '2026-12-16T12:00:00',
+      gradedAt: null,
+    };
+
+    const submitPending = service.submitHomework('l1', {
+      objectKey: submission.objectKey,
+      fileName: 'answers.pdf',
+      fileSize: 2048,
+      contentType: 'application/pdf',
+      maxScore: 20,
+    });
+    const submitReq = http.expectOne('/api/v1/lessons/l1/homework');
+    expect(submitReq.request.method).toBe('POST');
+    expect(submitReq.request.body.objectKey).toBe(submission.objectKey);
+    submitReq.flush(submission);
+    expect((await submitPending).id).toBe('10');
+
+    const getPending = service.getMyHomework('l1');
+    const getReq = http.expectOne('/api/v1/lessons/l1/homework/me');
+    expect(getReq.request.method).toBe('GET');
+    getReq.flush(submission);
+    expect((await getPending).studentName).toBe('Sara Ali');
+
+    const minePending = service.listMyHomework();
+    const mineReq = http.expectOne('/api/v1/homework/me');
+    expect(mineReq.request.method).toBe('GET');
+    mineReq.flush([submission]);
+    expect((await minePending).length).toBe(1);
+
+    const coursePending = service.listCourseHomeworkSubmissions('c1');
+    const courseReq = http.expectOne('/api/v1/courses/c1/homework/submissions');
+    expect(courseReq.request.method).toBe('GET');
+    courseReq.flush([submission]);
+    expect((await coursePending)[0].courseId).toBe('c1');
+
+    const allPending = service.listAllHomeworkSubmissions();
+    const allReq = http.expectOne('/api/v1/homework/submissions');
+    expect(allReq.request.method).toBe('GET');
+    allReq.flush([submission]);
+    expect((await allPending)[0].id).toBe('10');
+
+    const gradePending = service.gradeHomework('10', { score: 18, feedback: 'Nice work' });
+    const gradeReq = http.expectOne('/api/v1/homework/submissions/10');
+    expect(gradeReq.request.method).toBe('PATCH');
+    expect(gradeReq.request.body).toEqual({ score: 18, feedback: 'Nice work' });
+    gradeReq.flush({ ...submission, status: 'Graded', score: 18, feedback: 'Nice work' });
+    expect((await gradePending).status).toBe('Graded');
+
+    const deletePending = service.deleteMyHomework('l1');
+    const deleteReq = http.expectOne('/api/v1/lessons/l1/homework/me');
+    expect(deleteReq.request.method).toBe('DELETE');
+    deleteReq.flush(null);
+    await deletePending;
+  });
+
+  it('loads public catalog data and instructor progress', async () => {
+    const coursesPending = service.listPublicCourses({ grade: 'SEC_1', subject: 'MATHEMATICS', search: 'algebra' });
+    const coursesReq = http.expectOne(
+      '/api/v1/public/courses?grade=SEC_1&subject=MATHEMATICS&search=algebra',
+    );
+    expect(coursesReq.request.method).toBe('GET');
+    coursesReq.flush([{ id: 'c1', name: 'Algebra', description: '', grade: 'SEC_1', price: 100, coverImage: null }]);
+    expect((await coursesPending)[0].id).toBe('c1');
+
+    const coursePending = service.getPublicCourse('c1');
+    const courseReq = http.expectOne('/api/v1/public/courses/c1');
+    expect(courseReq.request.method).toBe('GET');
+    courseReq.flush({ course: { id: 'c1', name: 'Algebra' }, lessons: [] });
+    expect((await coursePending).course.name).toBe('Algebra');
+
+    const instructorsPending = service.listPublicInstructors();
+    const instructorsReq = http.expectOne('/api/v1/public/instructors');
+    expect(instructorsReq.request.method).toBe('GET');
+    instructorsReq.flush([]);
+    await instructorsPending;
+
+    const instructorPending = service.getPublicInstructor('maya-hassan');
+    const instructorReq = http.expectOne('/api/v1/public/instructors/maya-hassan');
+    expect(instructorReq.request.method).toBe('GET');
+    instructorReq.flush({ instructor: { id: 2, username: 'maya-hassan' }, courses: [] });
+    expect((await instructorPending).instructor.id).toBe(2);
+
+    const progressPending = service.getInstructorProgress('c1');
+    const progressReq = http.expectOne('/api/v1/instructor/progress?courseId=c1');
+    expect(progressReq.request.method).toBe('GET');
+    progressReq.flush([
+      {
+        id: 1,
+        studentId: 5,
+        studentName: 'Sara Ali',
+        studentYear: 'SEC_1',
+        courseId: 'c1',
+        courseTitle: 'Algebra',
+        totalLessons: 4,
+        completedLessons: 2,
+        completionPercent: 50,
+        averageScore: 80,
+        engagement: 'High',
+      },
+    ]);
+    expect((await progressPending)[0].completionPercent).toBe(50);
+  });
+
 });

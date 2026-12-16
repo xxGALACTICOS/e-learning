@@ -1,5 +1,21 @@
 <div class="min-h-screen bg-[#ecebfc] p-5">
-  @if (pageData(); as data) {
+  @if (loading()) {
+    <section class="mx-auto max-w-2xl rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
+      <h1 class="text-lg font-bold text-[#263650]">Loading lesson…</h1>
+      <p class="mt-2 text-sm text-gray-500">Fetching the course material from the server.</p>
+    </section>
+  } @else if (loadError(); as error) {
+    <section class="mx-auto max-w-2xl rounded-2xl border border-rose-200 bg-white p-8 text-center shadow-sm">
+      <h1 class="text-lg font-bold text-[#263650]">Lesson unavailable</h1>
+      <p class="mt-2 text-sm text-gray-500">{{ error }}</p>
+      <a
+        routerLink="/"
+        class="mt-5 inline-flex items-center justify-center rounded-full bg-[#4378ea] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#2f60ca]"
+      >
+        Back to home
+      </a>
+    </section>
+  } @else if (pageData(); as data) {
     @if (data.course && data.section && data.lesson) {
       <div class="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
         <div class="flex items-center gap-3">

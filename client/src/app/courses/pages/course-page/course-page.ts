@@ -9,6 +9,8 @@ import { AccessCodeDialog } from '../../components/access-code-dialog/access-cod
 import { CourseSection } from '../../components/course-section/course-section';
 import { courseLessons } from '../../services/course-lessons';
 import { CourseService } from '../../services/course.service';
+import { CourseApiService } from '../../services/course-api.service';
+import { adaptApiCourse } from '../../services/course-api.adapter';
 
 @Component({
   imports: [NgIcon, RouterLink, CourseSection, AccessCodeDialog],
@@ -22,12 +24,17 @@ export class CoursePage {
   private readonly courseService = inject(CourseService);
   private readonly auth = inject(AuthService);
   private readonly studentApi = inject(StudentApiService);
+  private readonly courseApi = inject(CourseApiService);
 
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
   });
 
   readonly showCodeDialog = signal(false);
+  private readonly queryParams = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+  private unlockHandled = false;
 
   readonly course = computed(() =>
     this.courseService.getCourseById(this.params().get('courseID') ?? ''),
@@ -46,8 +53,17 @@ export class CoursePage {
   });
 
   private lastSyncedCourseId = '';
+  private lastLoadedCourseId = '';
 
   constructor() {
+    effect(() => {
+      const courseId = this.params().get('courseID') ?? '';
+      if (courseId && courseId !== this.lastLoadedCourseId) {
+        this.lastLoadedCourseId = courseId;
+        void this.loadPublicCourse(courseId);
+      }
+    });
+
     effect(() => {
       const course = this.course();
       if (!course || !this.auth.isStudent()) return;
@@ -55,6 +71,28 @@ export class CoursePage {
       this.lastSyncedCourseId = course.id;
       void this.syncEnrollment(course.id);
     });
+
+    effect(() => {
+      const course = this.course();
+      const unlock = this.queryParams().get('unlock') === '1';
+      if (!course || !unlock || this.unlockHandled) return;
+      this.unlockHandled = true;
+      if (this.auth.isStudent() && course.price && !course.isPurchased) {
+        this.showCodeDialog.set(true);
+      }
+    });
+  }
+
+  private async loadPublicCourse(courseId: string): Promise<void> {
+    try {
+      const detail = await this.courseApi.getPublicCourse(courseId);
+      const existing = this.courseService.getCourseById(courseId);
+      const adapted = adaptApiCourse(detail.course, detail.lessons ?? []);
+      if (existing?.isPurchased) adapted.isPurchased = true;
+      this.courseService.upsertApiCourse(adapted);
+    } catch {
+      // Keep whatever the local store already has for this course.
+    }
   }
 
   private async syncEnrollment(courseId: string): Promise<void> {

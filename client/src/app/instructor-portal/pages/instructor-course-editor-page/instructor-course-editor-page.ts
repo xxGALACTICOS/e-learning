@@ -25,7 +25,7 @@ import { Course, CourseStatus } from '../../../courses/models/course.model';
 import { CourseApiService } from '../../../courses/services/course-api.service';
 import { SUBJECT_OPTIONS } from '../../../courses/services/course-api.adapter';
 import { CourseService, CreateCourseInput } from '../../../courses/services/course.service';
-import { ACADEMIC_YEARS } from '../../../data/mock-data';
+import { ACADEMIC_YEARS } from '../../../shared/constants/catalog.constants';
 import { Lecture, LectureSection } from '../../../lectures/models/lecture.model';
 import { LessonEditorType, LessonItem } from '../../../lessons/models/lesson.model';
 import { PortalBreadcrumbs } from '../../components/portal-breadcrumbs/portal-breadcrumbs';
@@ -335,8 +335,13 @@ export class InstructorCourseEditorPage implements OnInit {
         return;
       }
       await this.router.navigate(this.isAdminStudio() ? ['/admin', 'courses', saved.id, 'studio'] : ['/instructor-portal', 'courses', saved.id]);
-    } catch {
-      this.notify('Could not save the course. Please check the details and try again.');
+    } catch (error) {
+      const body = (error as { error?: { detail?: unknown; message?: unknown } })?.error;
+      const message =
+        (typeof body?.detail === 'string' && body.detail) ||
+        (typeof body?.message === 'string' && body.message) ||
+        'Could not save the course. Please check the details and try again.';
+      this.notify(message);
     }
   }
 

@@ -11,6 +11,10 @@ public interface LessonProgressRepository extends JpaRepository<LessonProgress, 
     long countByStudent_IdAndLesson_Course_Id(Long studentId, String courseId);
     List<LessonProgress> findAllByStudent_IdAndLesson_Course_Id(Long studentId, String courseId);
 
+    void deleteAllByLesson_Id(String lessonId);
+
+    void deleteAllByLesson_Course_Id(String courseId);
+
     @Modifying
     @Query(value = "INSERT INTO lesson_progress (student_id, lesson_id, completed_at) VALUES (:studentId, :lessonId, CURRENT_TIMESTAMP) ON CONFLICT (student_id, lesson_id) DO NOTHING", nativeQuery = true)
     int insertIfAbsent(@Param("studentId") Long studentId, @Param("lessonId") String lessonId);

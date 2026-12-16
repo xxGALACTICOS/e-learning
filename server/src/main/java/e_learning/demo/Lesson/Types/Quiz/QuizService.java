@@ -15,6 +15,7 @@ import e_learning.demo.Lesson.LessonRepository;
 import e_learning.demo.Lesson.LessonType;
 import e_learning.demo.Lesson.Types.Quiz.dto.CreateQuizRequest;
 import e_learning.demo.Lesson.Types.Quiz.dto.QuizMaterialResponse;
+import e_learning.demo.Lesson.Types.Quiz.dto.UpdateQuizRequest;
 import e_learning.demo.common.BadRequestException;
 import jakarta.persistence.EntityNotFoundException;
 
@@ -33,7 +34,7 @@ public class QuizService {
 
     @Transactional
     public QuizMaterialResponse createQuiz(String courseId, CreateQuizRequest request) {
-        Course course = this.courseRepository.findById(courseId)
+        Course course = this.courseRepository.findByIdAndDeletedAtIsNull(courseId)
                 .orElseThrow(() -> new EntityNotFoundException("Course not found: " + courseId));
 
         List<Question> questions = toQuestions(request.questions());
@@ -50,6 +51,71 @@ public class QuizService {
                 course);
         Lesson savedLesson = this.lessonRepository.save(lesson);
         savedLesson.setCourseId(course.getId());
+
+        return new QuizMaterialResponse(quiz.getId(), savedLesson.getId(), courseId, savedLesson.getName(), quiz.getQuestions());
+    }
+
+    @Transactional(readOnly = true)
+    public QuizMaterialResponse getQuiz(String courseId, String lessonId) {
+        if (!this.courseRepository.existsByIdAndDeletedAtIsNull(courseId)) {
+            throw new EntityNotFoundException("Course not found: " + courseId);
+        }
+        Lesson lesson = this.lessonRepository.findByIdAndCourseId(lessonId, courseId)
+                .orElseThrow(() -> new EntityNotFoundException("Lesson not found: " + lessonId));
+        if (lesson.getType() != LessonType.QUIZ || !StringUtils.hasText(lesson.getMaterialId())) {
+            throw new BadRequestException("Lesson is not a quiz.");
+        }
+        Quiz quiz = this.quizRepository.findById(lesson.getMaterialId())
+                .orElseThrow(() -> new EntityNotFoundException("Quiz material not found."));
+        return new QuizMaterialResponse(quiz.getId(), lesson.getId(), courseId, lesson.getName(), quiz.getQuestions());
+    }
+
+    @Transactional
+    public QuizMaterialResponse updateQuiz(String courseId, String lessonId, UpdateQuizRequest request) {
+        if (!this.courseRepository.existsByIdAndDeletedAtIsNull(courseId)) {
+            throw new EntityNotFoundException("Course not found: " + courseId);
+        }
+        Lesson lesson = this.lessonRepository.findByIdAndCourseId(lessonId, courseId)
+                .orElseThrow(() -> new EntityNotFoundException("Lesson not found: " + lessonId));
+        if (lesson.getType() != LessonType.QUIZ || !StringUtils.hasText(lesson.getMaterialId())) {
+            throw new BadRequestException("Lesson is not a quiz.");
+        }
+        Quiz quiz = this.quizRepository.findById(lesson.getMaterialId())
+                .orElseThrow(() -> new EntityNotFoundException("Quiz material not found."));
+
+        if (request.questions() != null) {
+            quiz.setQuestions(toQuestions(request.questions()));
+            this.quizRepository.save(quiz);
+        }
+        if (request.name() != null) {
+            if (!StringUtils.hasText(request.name())) {
+                throw new BadRequestException("name must not be blank");
+            }
+            lesson.setName(request.name().trim());
+        }
+        if (request.description() != null) {
+            if (!StringUtils.hasText(request.description())) {
+                throw new BadRequestException("description must not be blank");
+            }
+            lesson.setDescription(request.description().trim());
+        }
+        if (request.sectionName() != null) {
+            if (!StringUtils.hasText(request.sectionName())) {
+                throw new BadRequestException("sectionName must not be blank");
+            }
+            lesson.setSectionName(request.sectionName().trim());
+        }
+        if (request.position() != null) {
+            if (request.position() < 1) {
+                throw new BadRequestException("position must be >= 1");
+            }
+            lesson.setPosition(request.position());
+        }
+        if (request.published() != null) {
+            lesson.setPublished(request.published());
+        }
+        Lesson savedLesson = this.lessonRepository.save(lesson);
+        savedLesson.setCourseId(courseId);
 
         return new QuizMaterialResponse(quiz.getId(), savedLesson.getId(), courseId, savedLesson.getName(), quiz.getQuestions());
     }

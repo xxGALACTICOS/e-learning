@@ -89,20 +89,29 @@ export class AssessmentsPanel {
     this.gradingSubmissionId.set(null);
   }
 
-  submitGrade(submission: StudentSubmission): void {
-    if (this.gradeForm.invalid) {
+  readonly savingGrade = signal(false);
+
+  async submitGrade(submission: StudentSubmission): Promise<void> {
+    if (this.gradeForm.invalid || this.savingGrade()) {
       this.gradeForm.markAllAsTouched();
       return;
     }
 
     const { score, feedback } = this.gradeForm.getRawValue();
     const bounded = Math.min(submission.maxScore, Math.max(0, Math.round(score)));
-
-    if (this.portalService.gradeSubmission(submission.id, bounded, feedback)) {
-      this.gradingSubmissionId.set(null);
-      this.statusMessage.set(
-        `Saved grade (${bounded}/${submission.maxScore}) for ${submission.studentName}.`,
-      );
+    this.savingGrade.set(true);
+    this.statusMessage.set(null);
+    try {
+      if (await this.portalService.gradeSubmission(submission.id, bounded, feedback)) {
+        this.gradingSubmissionId.set(null);
+        this.statusMessage.set(
+          `Saved grade (${bounded}/${submission.maxScore}) for ${submission.studentName}.`,
+        );
+      } else {
+        this.statusMessage.set('Could not save the grade. Please try again.');
+      }
+    } finally {
+      this.savingGrade.set(false);
     }
   }
 

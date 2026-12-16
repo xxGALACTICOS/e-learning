@@ -24,6 +24,7 @@ import { LessonEditorType, LessonItem } from '../../../lessons/models/lesson.mod
 import { QuizDurationControl } from '../../../quiz/components/quiz-duration-control/quiz-duration-control';
 import { QuizWorkspace } from '../../../quiz/components/quiz-workspace/quiz-workspace';
 import { QuizService } from '../../../quiz/services/quiz.service';
+import type { Quiz } from '../../../quiz/models/quiz.model';
 import { PortalBreadcrumbs } from '../../components/portal-breadcrumbs/portal-breadcrumbs';
 import type { PortalBreadcrumb } from '../../components/portal-breadcrumbs/portal-breadcrumbs';
 
@@ -234,10 +235,10 @@ export class LessonItemEditorPage implements OnInit {
     }
     if (this.initialized) return;
     this.initialized = true;
-    this.initialize();
+    await this.initialize();
   }
 
-  private initialize(): void {
+  private async initialize(): Promise<void> {
     const type = this.editorType();
     const item = this.existingItem();
     const lecture = this.lecture();
@@ -247,6 +248,42 @@ export class LessonItemEditorPage implements OnInit {
     if (type === 'quiz') {
       if (item?.quiz) {
         this.quizService.loadQuiz(item.quiz);
+      } else if (item && course) {
+        try {
+          const response = await this.api.getQuizForEdit(course.id, item.id);
+          const labels = ['A', 'B', 'C', 'D', 'E', 'F'];
+          const quiz: Quiz = {
+            id: response.id,
+            title: item.title ?? response.name,
+            courseTitle: course.title,
+            durationSeconds: Math.max(1, item.duration ?? meta.defaultDuration) * 60,
+            questions: (response.questions ?? []).map((question, questionIndex) => {
+              const choices = question.choices.map((text, choiceIndex) => ({
+                id: `api-${item.id}-q-${questionIndex}-c-${choiceIndex}`,
+                label: labels[choiceIndex] ?? String(choiceIndex + 1),
+                text,
+              }));
+              const correctChoiceId =
+                choices.find((choice) => choice.text === question.correctAnswer)?.id ?? null;
+              return {
+                id: `api-${item.id}-q-${questionIndex}`,
+                prompt: question.question,
+                imageUrl: null,
+                points: 1,
+                choices,
+                correctChoiceId,
+              };
+            }),
+          };
+          this.quizService.loadQuiz(quiz);
+        } catch {
+          const title = item.title ?? `${lecture?.title ?? 'Lesson'} quiz`;
+          this.quizService.startNewQuiz(
+            title,
+            course.title,
+            item.duration ?? TYPE_META.quiz.defaultDuration,
+          );
+        }
       } else {
         const title = item?.title ?? `${lecture?.title ?? 'Lesson'} quiz`;
         this.quizService.startNewQuiz(
@@ -603,36 +640,37 @@ export class LessonItemEditorPage implements OnInit {
 
       if (type === 'quiz') {
         this.syncQuizDuration();
+        const problem = this.validateQuiz();
+        if (problem) {
+          this.formError.set(problem);
+          return;
+        }
+        const quiz = this.quizService.quiz();
+        const questions = quiz.questions.map((question) => {
+          const choices = question.choices.map((choice) => choice.text.trim()).filter(Boolean);
+          if (choices.length < 2) {
+            throw new Error('Each question needs at least two answer choices.');
+          }
+          const correct = question.choices.find((choice) => choice.id === question.correctChoiceId);
+          const correctAnswer = correct?.text.trim();
+          if (!correctAnswer) {
+            throw new Error('Mark the correct answer for every question.');
+          }
+          return {
+            question: question.prompt.trim(),
+            choices,
+            correctAnswer,
+          };
+        });
         if (existing) {
-          // Quiz questions are immutable through the API; update lesson metadata only.
-          await this.api.updateLesson(courseId, existing.id, {
+          await this.api.updateQuiz(courseId, existing.id, {
             name: title,
+            description,
             position,
             published,
+            questions,
           });
         } else {
-          const problem = this.validateQuiz();
-          if (problem) {
-            this.formError.set(problem);
-            return;
-          }
-          const quiz = this.quizService.quiz();
-          const questions = quiz.questions.map((question) => {
-            const choices = question.choices.map((choice) => choice.text.trim()).filter(Boolean);
-            if (choices.length < 2) {
-              throw new Error('Each question needs at least two answer choices.');
-            }
-            const correct = question.choices.find((choice) => choice.id === question.correctChoiceId);
-            const correctAnswer = correct?.text.trim();
-            if (!correctAnswer) {
-              throw new Error('Mark the correct answer for every question.');
-            }
-            return {
-              question: question.prompt.trim(),
-              choices,
-              correctAnswer,
-            };
-          });
           const created = await this.api.createQuiz(courseId, {
             name: title,
             description,
@@ -768,9 +806,9 @@ export class LessonItemEditorPage implements OnInit {
   }
 
   /**
-   * Upload flow: request a presigned PUT URL, upload the file to S3/MinIO, then
-   * confirm the upload through the S3 webhook handler (locally simulated via the
-   * e2e confirm endpoint) which creates the material and lesson.
+   * Upload flow: request a presigned PUT URL (`POST /api/v1/uploads`), upload the
+   * file directly to S3/MinIO, then confirm through `POST /api/v1/uploads/confirm`
+   * which creates the material and lesson.
    */
   private async uploadLessonFile(
     courseId: string,

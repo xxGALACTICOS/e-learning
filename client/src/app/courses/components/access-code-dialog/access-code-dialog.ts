@@ -7,7 +7,6 @@ import {
   Input,
   Output,
   afterNextRender,
-  computed,
   inject,
   signal,
   viewChild,
@@ -50,7 +49,6 @@ export class AccessCodeDialog {
   readonly code = signal('');
   readonly error = signal<string | null>(null);
   readonly submitting = signal(false);
-  readonly demoCode = computed(() => this.accessCodes.demoCodeFor(this.courseId));
 
   constructor() {
     const body = this.document.body;
@@ -67,16 +65,6 @@ export class AccessCodeDialog {
   onCodeInput(event: Event): void {
     this.code.set((event.target as HTMLInputElement).value);
     this.error.set(null);
-  }
-
-  useDemoCode(): void {
-    const demo = this.demoCode();
-
-    if (!demo) return;
-
-    this.code.set(demo);
-    this.error.set(null);
-    this.codeInput()?.nativeElement.focus();
   }
 
   async submit(): Promise<void> {

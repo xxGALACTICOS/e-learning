@@ -8,6 +8,9 @@
       <ng-icon name="heroPlus" size="20" /> Create Instructor
     </button>
   </div>
+  @if (pageError(); as errorMessage) {
+    <p class="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ errorMessage }}</p>
+  }
   <div class="max-w-[280px] rounded-2xl border border-gray-200 bg-white p-5 shadow-sm mb-5">
     <p class="text-sm text-gray-500">Total Teachers</p>
     <h2 class="text-3xl font-bold mt-2">{{ totalTeachers() }}</h2>
@@ -19,16 +22,26 @@
         [value]="search()" (input)="search.set(searchInput.value); page.set(0)" />
     </div>
     <div class="overflow-x-auto rounded-xl border border-gray-200"><table class="dashboard-table"><thead>
-        <tr><th>Name</th><th>Email</th><th>Phone</th><th>Created At</th><th>Actions</th></tr>
+        <tr><th>Name</th><th>Email</th><th>Phone</th><th>Status</th><th>Created At</th><th>Actions</th></tr>
       </thead>
       <tbody>@for (teacher of pagedTeachers(); track teacher.id) {
         <tr>
           <td>{{ teacher.firstName }} {{ teacher.lastName }}</td>
           <td>{{ teacher.email }}</td>
           <td>{{ teacher.phone || '-' }}</td>
+          <td>
+            <span class="rounded-full px-2 py-1 text-xs font-semibold"
+              [class]="teacher.status === 'APPROVED' ? 'bg-emerald-50 text-emerald-700' : teacher.status === 'REJECTED' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700'">
+              {{ teacher.status ?? 'PENDING' }}
+            </span>
+          </td>
           <td>{{ teacher.createdAt | date: 'dd MMM yyyy' }}</td>
           <td>
             <div class="flex items-center gap-3">
+              @if (teacher.status === 'PENDING') {
+                <button class="text-emerald-600 text-xs font-semibold" aria-label="Approve teacher" (click)="approveTeacher(teacher)">Approve</button>
+                <button class="text-amber-600 text-xs font-semibold" aria-label="Reject teacher" (click)="rejectTeacher(teacher)">Reject</button>
+              }
               <button class="text-blue-600" aria-label="Edit teacher" (click)="openEditDialog(teacher)">
                 <ng-icon name="heroPencilSquare" size="20" />
               </button>
@@ -38,7 +51,7 @@
             </div>
           </td>
         </tr> } @empty {
-        <tr><td colspan="5" class="text-center">No teachers found.</td></tr> }</tbody></table></div>
+        <tr><td colspan="6" class="text-center">No teachers found.</td></tr> }</tbody></table></div>
     @if (filteredTeachers().length > 5) {
       <div class="flex items-center justify-end gap-4 mt-4">
         <button class="secondary-btn" [disabled]="page() === 0" (click)="page.set(page() - 1)">Previous</button>

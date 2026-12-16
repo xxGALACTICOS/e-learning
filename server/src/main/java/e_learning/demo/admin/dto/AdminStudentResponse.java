@@ -4,6 +4,8 @@ import e_learning.demo.constants.GradeEnum;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
+import java.time.LocalDateTime;
+
 @Getter
 @AllArgsConstructor
 public class AdminStudentResponse {
@@ -13,4 +15,5 @@ public class AdminStudentResponse {
     private String phone;
     private String email;
     private GradeEnum year;
+    private LocalDateTime createdAt;
 }

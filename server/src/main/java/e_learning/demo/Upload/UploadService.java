@@ -15,6 +15,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import e_learning.demo.Course.CourseRepository;
 import e_learning.demo.Lesson.LessonType;
+import e_learning.demo.Upload.dtos.CreateHomeworkUploadRequest;
 import e_learning.demo.Upload.dtos.CreateUploadRequest;
 import e_learning.demo.Upload.dtos.UploadIntent;
 import e_learning.demo.Upload.dtos.UploadResponse;
@@ -61,7 +62,7 @@ public class UploadService {
         if (request.type() == LessonType.QUIZ) {
             throw new BadRequestException("Quiz uploads are not supported yet");
         }
-        if (!this.courseRepository.existsById(request.courseId())) {
+        if (!this.courseRepository.existsByIdAndDeletedAtIsNull(request.courseId())) {
             throw new EntityNotFoundException("Course not found: " + request.courseId());
         }
         ensureBucketConfigured();
@@ -115,6 +116,21 @@ public class UploadService {
                 expiryMinutes * 60L,
                 Map.of("Content-Type", effective.contentType()),
                 replayed);
+    }
+
+    public UploadResponse createHomeworkSubmissionUpload(String phone, CreateHomeworkUploadRequest request) {
+        ensureBucketConfigured();
+        String folder = "homework-submissions/" + UUID.randomUUID();
+        String objectKey = folder + "/" + sanitizeFileName(request.fileName());
+        String presignedUrl = presignPut(objectKey, request.contentType());
+        int expiryMinutes = this.awsProperties.s3().presignedUrlExpiryMinutes();
+        return new UploadResponse(
+                presignedUrl,
+                objectKey,
+                "PUT",
+                expiryMinutes * 60L,
+                Map.of("Content-Type", request.contentType()),
+                false);
     }
 
     private PendingUpload toPendingUpload(UploadIntent intent) {

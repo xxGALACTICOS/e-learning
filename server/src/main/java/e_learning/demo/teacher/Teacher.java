@@ -39,6 +39,9 @@ public class Teacher {
     @Column(length = 1000)
     private String bio;
 
+    @Column(name = "profile_image", length = 2048)
+    private String profileImage;
+
     private LocalDateTime reviewedAt;
 
     @ManyToOne(fetch = FetchType.LAZY)

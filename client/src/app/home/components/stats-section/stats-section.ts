@@ -8,7 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { STATS } from '../../../data/mock-data';
+import { HOME_STATS } from '../../../shared/constants/catalog.constants';
 
 @Component({
   imports: [],
@@ -16,7 +16,7 @@ import { STATS } from '../../../data/mock-data';
   templateUrl: './stats-section.html',
 })
 export class StatsSection {
-  readonly stats = STATS;
+  readonly stats = HOME_STATS;
 
   private readonly root = viewChild.required<ElementRef<HTMLElement>>('statsRoot');
   private readonly counts = signal<number[]>(this.stats.map(() => 0));

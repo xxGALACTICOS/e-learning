@@ -25,7 +25,7 @@ public class EnrollmentService {
     @Transactional
     public EnrollmentResponse enroll(String phone, String courseId) {
         Student student = getStudent(phone);
-        Course course = courseRepository.findById(courseId)
+        Course course = courseRepository.findByIdAndDeletedAtIsNull(courseId)
             .orElseThrow(() -> new EntityNotFoundException("Course not found: " + courseId));
         if (enrollmentRepository.existsByStudent_IdAndCourse_Id(student.getId(), courseId)) {
             throw new ConflictException("Student is already enrolled in this course.");
@@ -39,17 +39,22 @@ public class EnrollmentService {
     @Transactional(readOnly = true)
     public List<EnrollmentResponse> getMyEnrollments(String phone) {
         return enrollmentRepository.findAllByStudent_Id(getStudent(phone).getId())
-                .stream().map(this::toResponse).toList();
+                .stream()
+                .filter(enrollment -> enrollment.getCourse() != null && !enrollment.getCourse().isDeleted())
+                .map(this::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
     public boolean isEnrolled(String phone, String courseId) {
-        return enrollmentRepository.existsByStudent_IdAndCourse_Id(getStudent(phone).getId(), courseId);
+        return courseRepository.existsByIdAndDeletedAtIsNull(courseId)
+                && enrollmentRepository.existsByStudent_IdAndCourse_Id(getStudent(phone).getId(), courseId);
     }
 
     @Transactional(readOnly = true)
     public boolean isEnrolled(Long studentId, String courseId) {
-        return enrollmentRepository.existsByStudent_IdAndCourse_Id(studentId, courseId);
+        return studentId != null
+                && courseRepository.existsByIdAndDeletedAtIsNull(courseId)
+                && enrollmentRepository.existsByStudent_IdAndCourse_Id(studentId, courseId);
     }
 
     public void requireEnrollment(String phone, String courseId) {

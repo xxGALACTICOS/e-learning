@@ -9,6 +9,10 @@ import {
   ApiCreateLessonPayload,
   ApiCreateQuizPayload,
   ApiGrade,
+  ApiGradeHomeworkPayload,
+  ApiHomeworkSubmission,
+  ApiInstructorProgressRow,
+  ApiHomeworkUploadIntentPayload,
   ApiGradeOption,
   ApiLesson,
   ApiLessonWatchResponse,
@@ -17,8 +21,15 @@ import {
   ApiQuizMaterialResponse,
   ApiQuizResponse,
   ApiQuizResult,
+  ApiPublicCourse,
+  ApiPublicCourseDetail,
+  ApiPublicInstructor,
+  ApiPublicInstructorDetail,
+  ApiSubmitHomeworkPayload,
+  ApiSubject,
   ApiUpdateCoursePayload,
   ApiUpdateLessonPayload,
+  ApiUpdateQuizPayload,
   ApiUploadIntentPayload,
   ApiUploadResponse,
   ApiWebhookResponse,
@@ -37,12 +48,14 @@ function newIdempotencyKey(): string {
 export class CourseApiService {
   private readonly http = inject(HttpClient);
 
-  /**
-   * Instructor listing. The backend has no per-instructor filter endpoint, so the
-   * catalog listing is used and the UI filters to the signed-in instructor.
-   */
-  listMyCourses(): Promise<ApiCourse[]> {
-    return this.listAllCourses();
+  /** Instructor listing: courses owned by the signed-in teacher (`mine=true`). */
+  async listMyCourses(): Promise<ApiCourse[]> {
+    const response = await firstValueFrom(
+      this.http.get<ApiPage<ApiCourse> | ApiCourse[]>(
+        `${API}/courses?mine=true&page=0&size=100`,
+      ),
+    );
+    return Array.isArray(response) ? response : (response.content ?? []);
   }
 
   /** Catalog listing used by admins/teachers: every course, flattened from the paged response. */
@@ -148,13 +161,14 @@ export class CourseApiService {
     lessonId: string,
     payload: ApiUpdateLessonPayload,
   ): Promise<ApiLesson> {
-    // The backend UpdateLessonRequest only accepts metadata fields; strip any
-    // content/published/externalUrl keys the UI keeps locally.
     const body: ApiUpdateLessonPayload = {};
     if (payload.name !== undefined) body.name = payload.name;
     if (payload.description !== undefined) body.description = payload.description;
     if (payload.sectionName !== undefined) body.sectionName = payload.sectionName;
     if (payload.position !== undefined) body.position = payload.position;
+    if (payload.externalUrl !== undefined) body.externalUrl = payload.externalUrl;
+    if (payload.content !== undefined) body.content = payload.content;
+    if (payload.published !== undefined) body.published = payload.published;
     return firstValueFrom(
       this.http.patch<ApiLesson>(`${API}/courses/${courseId}/lessons/${lessonId}`, body),
     );
@@ -188,6 +202,134 @@ export class CourseApiService {
     );
   }
 
+  /** Instructor quiz editor: load a quiz lesson with its answer key. */
+  getQuizForEdit(courseId: string, lessonId: string): Promise<ApiQuizMaterialResponse> {
+    return firstValueFrom(
+      this.http.get<ApiQuizMaterialResponse>(
+        `${API}/courses/${courseId}/quizzes/${lessonId}`,
+      ),
+    );
+  }
+
+  /** Instructor quiz editor: update quiz questions and/or lesson metadata. */
+  updateQuiz(
+    courseId: string,
+    lessonId: string,
+    payload: ApiUpdateQuizPayload,
+  ): Promise<ApiQuizMaterialResponse> {
+    return firstValueFrom(
+      this.http.patch<ApiQuizMaterialResponse>(
+        `${API}/courses/${courseId}/quizzes/${lessonId}`,
+        payload,
+      ),
+    );
+  }
+
+  /** Homework upload intent for a student submission file. */
+  createHomeworkUploadIntent(
+    payload: ApiHomeworkUploadIntentPayload,
+  ): Promise<ApiUploadResponse> {
+    return firstValueFrom(
+      this.http.post<ApiUploadResponse>(`${API}/uploads/homework`, payload),
+    );
+  }
+
+  submitHomework(
+    lessonId: string,
+    payload: ApiSubmitHomeworkPayload,
+  ): Promise<ApiHomeworkSubmission> {
+    return firstValueFrom(
+      this.http.post<ApiHomeworkSubmission>(`${API}/lessons/${lessonId}/homework`, payload),
+    );
+  }
+
+  getMyHomework(lessonId: string): Promise<ApiHomeworkSubmission> {
+    return firstValueFrom(
+      this.http.get<ApiHomeworkSubmission>(`${API}/lessons/${lessonId}/homework/me`),
+    );
+  }
+
+  async deleteMyHomework(lessonId: string): Promise<void> {
+    await firstValueFrom(
+      this.http.delete<void>(`${API}/lessons/${lessonId}/homework/me`),
+    );
+  }
+
+  listMyHomework(): Promise<ApiHomeworkSubmission[]> {
+    return firstValueFrom(this.http.get<ApiHomeworkSubmission[]>(`${API}/homework/me`));
+  }
+
+  listCourseHomeworkSubmissions(courseId: string): Promise<ApiHomeworkSubmission[]> {
+    return firstValueFrom(
+      this.http.get<ApiHomeworkSubmission[]>(
+        `${API}/courses/${courseId}/homework/submissions`,
+      ),
+    );
+  }
+
+  listAllHomeworkSubmissions(): Promise<ApiHomeworkSubmission[]> {
+    return firstValueFrom(
+      this.http.get<ApiHomeworkSubmission[]>(`${API}/homework/submissions`),
+    );
+  }
+
+  gradeHomework(
+    submissionId: string,
+    payload: ApiGradeHomeworkPayload,
+  ): Promise<ApiHomeworkSubmission> {
+    return firstValueFrom(
+      this.http.patch<ApiHomeworkSubmission>(
+        `${API}/homework/submissions/${submissionId}`,
+        payload,
+      ),
+    );
+  }
+
+  getInstructorProgress(courseId?: string): Promise<ApiInstructorProgressRow[]> {
+    const query = courseId ? `?courseId=${encodeURIComponent(courseId)}` : '';
+    return firstValueFrom(
+      this.http.get<ApiInstructorProgressRow[]>(`${API}/instructor/progress${query}`),
+    );
+  }
+
+  /** Public catalog: list published courses. */
+  async listPublicCourses(filters?: {
+    grade?: ApiGrade;
+    subject?: ApiSubject;
+    search?: string;
+  }): Promise<ApiPublicCourse[]> {
+    const params = new URLSearchParams();
+    if (filters?.grade) params.set('grade', filters.grade);
+    if (filters?.subject) params.set('subject', filters.subject);
+    if (filters?.search) params.set('search', filters.search);
+    const query = params.toString();
+    return firstValueFrom(
+      this.http.get<ApiPublicCourse[]>(
+        `${API}/public/courses${query ? `?${query}` : ''}`,
+      ),
+    );
+  }
+
+  getPublicCourse(courseId: string): Promise<ApiPublicCourseDetail> {
+    return firstValueFrom(
+      this.http.get<ApiPublicCourseDetail>(`${API}/public/courses/${courseId}`),
+    );
+  }
+
+  listPublicInstructors(): Promise<ApiPublicInstructor[]> {
+    return firstValueFrom(
+      this.http.get<ApiPublicInstructor[]>(`${API}/public/instructors`),
+    );
+  }
+
+  getPublicInstructor(username: string): Promise<ApiPublicInstructorDetail> {
+    return firstValueFrom(
+      this.http.get<ApiPublicInstructorDetail>(
+        `${API}/public/instructors/${encodeURIComponent(username)}`,
+      ),
+    );
+  }
+
   /** Step 1 of the upload flow: register the upload intent and receive a presigned S3 PUT URL. */
   createUploadIntent(payload: ApiUploadIntentPayload): Promise<ApiUploadResponse> {
     return firstValueFrom(
@@ -214,13 +356,13 @@ export class CourseApiService {
   }
 
   /**
-   * Step 3: confirm the upload. In production the S3 webhook fires automatically;
-   * locally we invoke the same confirmation handler through the e2e endpoint so
-   * the material + lesson are created deterministically.
+   * Step 3: confirm the upload through the authenticated `POST /api/v1/uploads/confirm`
+   * endpoint so the pending upload materializes into a material + lesson even when the
+   * S3 webhook is not configured (local/MinIO development).
    */
   confirmUpload(objectKey: string, sizeBytes: number, etag?: string): Promise<ApiWebhookResponse> {
     return firstValueFrom(
-      this.http.post<ApiWebhookResponse>(`${API}/e2e/uploads/confirm`, {
+      this.http.post<ApiWebhookResponse>(`${API}/uploads/confirm`, {
         objectKey,
         sizeBytes,
         etag: etag ?? null,

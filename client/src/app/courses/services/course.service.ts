@@ -8,7 +8,6 @@ import {
   LessonItem,
 } from '../../lessons/models/lesson.model';
 import type { Quiz } from '../../quiz/models/quiz.model';
-import { MOCK_COURSES } from '../../data/mock-data';
 
 export interface CreateCourseInput {
   title: string;
@@ -54,7 +53,7 @@ export interface CreateLessonItemInput {
   providedIn: 'root',
 })
 export class CourseService {
-  private readonly coursesState = signal<Course[]>(structuredClone(MOCK_COURSES));
+  private readonly coursesState = signal<Course[]>([]);
 
   readonly courses = this.coursesState.asReadonly();
   readonly publishedCourses = computed(() =>

@@ -36,5 +36,14 @@ public record CreateLessonFromUploadRequest(
         String youtubeUrl,
 
         @Schema(description = "Existing material ID to reuse (TUTORIAL only, avoids re-upload).", example = "9f8e7d6c-5b4a-3210-fedc-ba0987654321")
-        String materialId) {
+        String materialId,
+
+        @Schema(description = "External URL for link-based lessons (video/article).", example = "https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+        String externalUrl,
+
+        @Schema(description = "Article/lesson text content or homework metadata JSON.", example = "Lesson notes...")
+        String content,
+
+        @Schema(description = "Whether the lesson is visible to students.", example = "true")
+        Boolean published) {
 }

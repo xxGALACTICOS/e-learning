@@ -25,7 +25,10 @@ import java.util.List;
 import e_learning.demo.auth.AuthenticatedUser;
 import e_learning.demo.auth.CurrentUser;
 import e_learning.demo.constants.GradeEnum;
+import e_learning.demo.enrollment.EnrollmentService;
 import e_learning.demo.user.Role;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -43,9 +46,22 @@ import jakarta.persistence.EntityNotFoundException;
 public class CourseController {
 
     private final CourseService courseService;
+    private final EnrollmentService enrollmentService;
 
-    public CourseController(CourseService courseService) {
+    public CourseController(CourseService courseService, EnrollmentService enrollmentService) {
         this.courseService = courseService;
+        this.enrollmentService = enrollmentService;
+    }
+
+    private void requireCourseAccess(AuthenticatedUser currentUser, String courseId) {
+        if (currentUser.role() == Role.ADMIN || currentUser.role() == Role.TEACHER) {
+            return;
+        }
+        if (currentUser.role() == Role.STUDENT) {
+            this.enrollmentService.requireEnrollment(currentUser.phone(), courseId);
+            return;
+        }
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
     }
 
     @PostMapping
@@ -71,7 +87,8 @@ public class CourseController {
                             examples = @ExampleObject(value = "{\n  \"name\": \"Algebra 101\",\n  \"description\": \"Foundational algebra for secondary students.\",\n  \"grade\": \"SEC_1\",\n  \"price\": 150,\n  \"coverImage\": \"https://cdn.example.com/covers/algebra.png\"\n}")))
             @RequestBody CreateCourseRequest request) {
         currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
-        Course course = this.courseService.createCourse(request);
+        Long teacherId = currentUser.role() == Role.TEACHER ? currentUser.id() : null;
+        Course course = this.courseService.createCourse(request, teacherId);
         return ResponseEntity
                 .created(URI.create("/api/v1/courses/" + course.getId()))
                 .body(course);
@@ -96,9 +113,13 @@ public class CourseController {
             @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size (1-100).", example = "20")
             @RequestParam(defaultValue = "20") int size,
+            @Parameter(description = "When true, return the authenticated teacher's courses.")
+            @RequestParam(required = false) Boolean mine,
             @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser) {
         currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
-        return ResponseEntity.ok(this.courseService.getAllCourses(grade, page, size));
+        Long teacherId = Boolean.TRUE.equals(mine) && currentUser.role() == Role.TEACHER
+                ? currentUser.id() : null;
+        return ResponseEntity.ok(this.courseService.getAllCourses(grade, teacherId, page, size));
     }
 
     @GetMapping("/materials")
@@ -132,7 +153,7 @@ public class CourseController {
             @Parameter(description = "Course ID (UUID).", required = true, example = "c254bc2f-8fec-4921-bffe-3a186fc3cfce")
             @PathVariable String id,
             @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser) {
-        currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
+        requireCourseAccess(currentUser, id);
         return ResponseEntity.ok(this.courseService.getCourseWithLessons(id));
     }
 
@@ -151,7 +172,7 @@ public class CourseController {
             @Parameter(description = "Course ID (UUID).", required = true)
             @PathVariable String id,
             @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser) {
-        currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
+        requireCourseAccess(currentUser, id);
         return ResponseEntity.ok(this.courseService.getCourseMaterials(id));
     }
 
@@ -187,14 +208,14 @@ public class CourseController {
     @Operation(
             summary = "Delete a course",
             description = "Deletes a course by ID. Requires ADMIN or TEACHER JWT. " +
-                    "Note: deletion may fail with a conflict if related rows (lessons/enrollments/access codes/etc.) block the FK constraint.",
+                    "Also removes its lessons and dependent records (student progress, quiz results, " +
+                    "homework submissions, enrollments, access codes, and pending uploads).",
             security = @SecurityRequirement(name = "cookieAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Course deleted", content = @Content),
             @ApiResponse(responseCode = "401", description = "Missing or invalid JWT", content = @Content),
             @ApiResponse(responseCode = "403", description = "Authenticated user is not ADMIN/TEACHER", content = @Content),
-            @ApiResponse(responseCode = "404", description = "Course not found", content = @Content),
-            @ApiResponse(responseCode = "409", description = "Course cannot be deleted because related records exist", content = @Content)
+            @ApiResponse(responseCode = "404", description = "Course not found", content = @Content)
     })
     public ResponseEntity<Void> deleteCourse(
             @Parameter(description = "Course ID (UUID).", required = true, example = "c254bc2f-8fec-4921-bffe-3a186fc3cfce")

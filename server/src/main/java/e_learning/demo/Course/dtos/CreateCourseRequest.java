@@ -1,6 +1,8 @@
 package e_learning.demo.Course.dtos;
 
+import e_learning.demo.Course.CourseStatus;
 import e_learning.demo.constants.GradeEnum;
+import e_learning.demo.constants.SubjectEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 @Schema(description = "Request body for creating a course.")
@@ -18,5 +20,14 @@ public record CreateCourseRequest(
         Integer price,
 
         @Schema(description = "Optional cover image URL/path.", example = "https://cdn.example.com/covers/algebra.png", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
-        String coverImage) {
+        String coverImage,
+
+        @Schema(description = "Optional course subject.", example = "MATHEMATICS", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        SubjectEnum subject,
+
+        @Schema(description = "Optional course publish status.", example = "PUBLISHED", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        CourseStatus status,
+
+        @Schema(description = "Optional catalog code.", example = "MTH-S1-01", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        String code) {
 }

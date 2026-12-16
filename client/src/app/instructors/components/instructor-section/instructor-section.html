@@ -24,7 +24,7 @@
 				space-between="12"
 				breakpoints='{"560":{"slidesPerView":3,"spaceBetween":16},"800":{"slidesPerView":5,"spaceBetween":15},"1100":{"slidesPerView":6,"spaceBetween":24}}'
 			>
-				@for (instructor of instructors; track instructor.name) {
+				@for (instructor of instructors(); track instructor.username) {
 					<swiper-slide class="h-auto">
 						<article class="flex flex-col items-center gap-[.8rem] px-0 pb-2 pt-1">
 							<img

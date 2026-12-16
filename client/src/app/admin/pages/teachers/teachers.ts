@@ -38,6 +38,7 @@ function mapApiTeacher(teacher: ApiAdminTeacher): AdminTeacher {
     phone: teacher.phone ?? undefined,
     subject: teacher.specialization ?? undefined,
     createdAt: teacher.registeredAt ?? '',
+    status: teacher.status,
   };
 }
 
@@ -214,6 +215,30 @@ export class Teachers implements OnInit {
   openDeleteDialog(teacher: AdminTeacher) {
     this.selectedTeacher = teacher;
     this.showDeleteDialog = true;
+  }
+
+  async approveTeacher(teacher: AdminTeacher): Promise<void> {
+    this.pageError.set(null);
+    try {
+      await this.adminApi.approveTeacher(teacher.id);
+      await this.loadTeachers();
+    } catch (error) {
+      this.pageError.set(
+        apiErrorMessage(error, 'Could not approve the teacher. Please try again.'),
+      );
+    }
+  }
+
+  async rejectTeacher(teacher: AdminTeacher): Promise<void> {
+    this.pageError.set(null);
+    try {
+      await this.adminApi.rejectTeacher(teacher.id);
+      await this.loadTeachers();
+    } catch (error) {
+      this.pageError.set(
+        apiErrorMessage(error, 'Could not reject the teacher. Please try again.'),
+      );
+    }
   }
 
   async deleteTeacher(): Promise<void> {

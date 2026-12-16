@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { CourseService } from '../../courses/services/course.service';
 import { InstructorPortalService } from './instructor-portal.service';
 
@@ -7,7 +9,9 @@ describe('InstructorPortalService', () => {
   let portalService: InstructorPortalService;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({});
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
     courseService = TestBed.inject(CourseService);
     portalService = TestBed.inject(InstructorPortalService);
   });
@@ -102,74 +106,32 @@ describe('InstructorPortalService', () => {
     expect(courseService.getCourseById(created.id)?.sections).toHaveLength(1);
   });
 
-  it('creates and administers assessments and grades student submissions', () => {
-    const pendingBefore = portalService.pendingSubmissionsCount();
-
-    const assessment = portalService.createAssessment({
-      courseId: '1',
-      title: 'Derivatives Checkpoint',
-      type: 'Quiz',
-      dueDate: 'Dec 29, 2026',
-      durationMinutes: 20,
-      maxScore: 25,
-      status: 'Draft',
-    });
-
-    expect(assessment).toBeTruthy();
-    expect(assessment?.status).toBe('Draft');
-
-    const question = portalService.addQuestion(assessment!.id, {
-      prompt: 'What is d/dx(x^2)?',
-      points: 25,
-      options: ['x', '2x', 'x^2'],
-      correctOptionIndex: 1,
-    });
-    expect(question).toBeTruthy();
-
-    portalService.setAssessmentStatus(assessment!.id, 'Published');
-    const refreshed = portalService.assessments().find((a) => a.id === assessment!.id);
-    expect(refreshed?.status).toBe('Published');
-    expect(refreshed?.questions.length).toBe(1);
-
-    const pendingSubmission = portalService.submissions().find((s) => s.status === 'Pending');
-    expect(pendingSubmission).toBeTruthy();
-
-    const graded = portalService.gradeSubmission(
-      pendingSubmission!.id,
-      pendingSubmission!.maxScore - 1,
-      'Great work!',
-    );
-    expect(graded).toBe(true);
-    expect(portalService.pendingSubmissionsCount()).toBe(pendingBefore - 1);
+  it('starts with no seeded courses, assessments, submissions, or progress', () => {
+    expect(courseService.courses()).toEqual([]);
+    expect(portalService.assessments()).toEqual([]);
+    expect(portalService.submissions()).toEqual([]);
+    expect(portalService.studentProgress()).toEqual([]);
+    expect(portalService.pendingSubmissionsCount()).toBe(0);
+    expect(portalService.averageCompletion()).toBe(0);
+    expect(portalService.atRiskCount()).toBe(0);
   });
 
-  it('exposes student progress and engagement metrics', () => {
-    expect(portalService.studentProgress().length).toBeGreaterThan(0);
-    expect(portalService.averageCompletion()).toBeGreaterThan(0);
-    expect(portalService.atRiskCount()).toBeGreaterThan(0);
-  });
+  it('derives grade track counts from loaded courses', () => {
+    const initial = portalService.getGradeById('sec-3');
+    expect(initial?.courseCount).toBe(0);
 
-  it('adds a grade track and rejects duplicate names', () => {
-    const grade = portalService.addGradeTrack({
-      label: 'Additional Test Track',
-      code: 'sec-2',
-      stage: 'Secondary',
-      description: 'Advanced algebra and geometry.',
+    courseService.createCourse({
+      title: 'Calculus II',
+      subject: 'Mathematics',
+      year: '3rd Secondary',
+      instructor: 'Dr. Maya Hassan',
+      description: 'Integration techniques and series.',
+      image: '',
     });
 
-    expect(grade).toMatchObject({
-      label: 'Additional Test Track',
-      code: 'SEC-2',
-      stage: 'Secondary',
-    });
-    expect(portalService.getGradeById(grade!.id)?.label).toBe('Additional Test Track');
-    expect(
-      portalService.addGradeTrack({
-        label: 'Additional Test Track',
-        code: '',
-        stage: 'Secondary',
-        description: '',
-      }),
-    ).toBeNull();
+    expect(portalService.getGradeById('sec-3')?.courseCount).toBe(1);
+    expect(portalService.getCoursesByGradeId('sec-3').map((course) => course.title)).toEqual([
+      'Calculus II',
+    ]);
   });
 });

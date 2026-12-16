@@ -29,7 +29,13 @@ public record LessonDetailResponse(
         @Schema(description = "Material MIME type (when known).", example = "video/mp4")
         String contentType,
         @Schema(description = "Material size in bytes (when known).", example = "104857600")
-        Long sizeBytes) {
+        Long sizeBytes,
+        @Schema(description = "External URL for link-based lessons.", example = "https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+        String externalUrl,
+        @Schema(description = "Lesson/article text content or homework metadata JSON.")
+        String content,
+        @Schema(description = "Whether the lesson is visible to students.", example = "true")
+        boolean published) {
 
     public static LessonDetailResponse from(
             Lesson lesson,
@@ -49,6 +55,9 @@ public record LessonDetailResponse(
                 objectKey,
                 url,
                 contentType,
-                sizeBytes);
+                sizeBytes,
+                lesson.getExternalUrl(),
+                lesson.getContent(),
+                lesson.isPublished());
     }
 }

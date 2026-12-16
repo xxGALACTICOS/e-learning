@@ -47,7 +47,7 @@
         [class.border-red-400]="error()"
         [class.border-gray-200]="!error()"
         [value]="code()"
-        placeholder="e.g. MATH-2026"
+        placeholder="Enter your access code"
         autocomplete="off"
         spellcheck="false"
         [attr.aria-invalid]="error() ? 'true' : null"
@@ -63,17 +63,6 @@
         >
           <ng-icon name="heroExclamationCircleMicro" class="shrink-0 text-sm" />
           {{ message }}
-        </p>
-      } @else if (demoCode(); as demo) {
-        <p id="access-code-help" class="mt-2 text-xs text-gray-400">
-          Demo code:
-          <button
-            type="button"
-            class="font-semibold text-[#4378ea] hover:underline"
-            (click)="useDemoCode()"
-          >
-            {{ demo }}
-          </button>
         </p>
       }
 

@@ -44,6 +44,15 @@ public class Lesson {
         @Column(name = "material_id")
         private String materialId;
 
+        @Column(name = "external_url", length = 2048)
+        private String externalUrl;
+
+        @Column(columnDefinition = "text")
+        private String content;
+
+        @Column(nullable = false, columnDefinition = "boolean default true")
+        private boolean published = true;
+
         @ManyToOne(fetch = FetchType.LAZY, optional = false)
         @JoinColumn(name = "course_id", nullable = false)
         private Course course;
@@ -137,6 +146,30 @@ public class Lesson {
 
         public void setMaterialId(String materialId) {
                 this.materialId = materialId;
+        }
+
+        public String getExternalUrl() {
+                return externalUrl;
+        }
+
+        public void setExternalUrl(String externalUrl) {
+                this.externalUrl = externalUrl;
+        }
+
+        public String getContent() {
+                return content;
+        }
+
+        public void setContent(String content) {
+                this.content = content;
+        }
+
+        public boolean isPublished() {
+                return published;
+        }
+
+        public void setPublished(boolean published) {
+                this.published = published;
         }
 
         public Course getCourse() {

@@ -1,14 +1,20 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import type { Instructor } from '../../../data/mock-data';
-import { INSTRUCTORS } from '../../../data/mock-data';
-import type { InstructorSubject } from '../../models/instructor.model';
+import type { Instructor, InstructorSubject } from '../../models/instructor.model';
 import { InstructorHero } from './instructor-hero';
 
 describe('InstructorHero', () => {
   let fixture: ComponentFixture<InstructorHero>;
 
+  const baseInstructor: Instructor = {
+    username: 'test-instructor',
+    name: 'Test Instructor',
+    image: '/images/instructor.png',
+    bio: 'Instructor bio',
+    subject: 'math',
+  };
+
   const instructorFor = (subject: InstructorSubject): Instructor => ({
-    ...INSTRUCTORS[0],
+    ...baseInstructor,
     subject,
   });
 

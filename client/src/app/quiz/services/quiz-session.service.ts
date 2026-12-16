@@ -124,10 +124,7 @@ export class QuizSessionService {
       return;
     }
 
-    // Local/mock quiz: grade immediately from the seeded answer key.
-    this.stopTicking();
-    this.startedState.set(true);
-    this.submittedState.set(true);
+    this.errorState.set('This quiz is not linked to a course lesson.');
   }
 
   private startTicking(): void {

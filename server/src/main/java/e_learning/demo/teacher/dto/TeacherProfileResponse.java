@@ -1,5 +1,6 @@
 package e_learning.demo.teacher.dto;
 
+import e_learning.demo.constants.SubjectEnum;
 import e_learning.demo.teacher.TeacherStatus;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -15,4 +16,6 @@ public class TeacherProfileResponse {
     private String specialization;
     private String bio;
     private TeacherStatus status;
+    private SubjectEnum subject;
+    private String image;
 }

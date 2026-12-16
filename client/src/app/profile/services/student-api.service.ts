@@ -1,12 +1,20 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
+import { ApiGrade } from '../../courses/models/course-api.model';
 import {
   ApiCourseProgress,
   ApiEnrollment,
   ApiStudentDashboard,
   ApiStudentProfile,
 } from '../models/student-api.model';
+
+export interface ApiUpdateStudentProfilePayload {
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  year?: ApiGrade;
+}
 
 const API = '/api/v1';
 
@@ -16,6 +24,12 @@ export class StudentApiService {
 
   getProfile(): Promise<ApiStudentProfile> {
     return firstValueFrom(this.http.get<ApiStudentProfile>(`${API}/students/me`));
+  }
+
+  updateProfile(payload: ApiUpdateStudentProfilePayload): Promise<ApiStudentProfile> {
+    return firstValueFrom(
+      this.http.patch<ApiStudentProfile>(`${API}/students/me`, payload),
+    );
   }
 
   getDashboard(): Promise<ApiStudentDashboard> {

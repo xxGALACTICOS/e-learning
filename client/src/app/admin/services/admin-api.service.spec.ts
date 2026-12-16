@@ -87,4 +87,65 @@ describe('AdminApiService', () => {
     listReq.flush([]);
     expect(await listPending).toEqual([]);
   });
+  it('updates and deletes students, manages enrollments and reviews teachers', async () => {
+    const updatePending = service.updateStudent(1, {
+      firstName: 'Sara',
+      lastName: 'Ali',
+      phone: '01111111111',
+      year: 'SEC_2',
+    });
+    const updateReq = http.expectOne('/api/v1/admin/students/1');
+    expect(updateReq.request.method).toBe('PATCH');
+    expect(updateReq.request.body.year).toBe('SEC_2');
+    updateReq.flush({ id: 1, firstName: 'Sara', lastName: 'Ali', phone: '01111111111', email: null, year: 'SEC_2' });
+    expect((await updatePending).year).toBe('SEC_2');
+
+    const listEnrollmentsPending = service.listEnrollments();
+    const listEnrollmentsReq = http.expectOne('/api/v1/admin/enrollments');
+    expect(listEnrollmentsReq.request.method).toBe('GET');
+    listEnrollmentsReq.flush([]);
+    await listEnrollmentsPending;
+
+    const createEnrollmentPending = service.createEnrollment({ studentId: 1, courseId: 'c1' });
+    const createEnrollmentReq = http.expectOne('/api/v1/admin/enrollments');
+    expect(createEnrollmentReq.request.method).toBe('POST');
+    expect(createEnrollmentReq.request.body).toEqual({ studentId: 1, courseId: 'c1' });
+    createEnrollmentReq.flush({
+      id: 7,
+      studentId: 1,
+      studentName: 'Sara Ali',
+      studentPhone: '01111111111',
+      studentYear: 'SEC_2',
+      courseId: 'c1',
+      courseName: 'Algebra',
+      courseGrade: 'SEC_1',
+      enrolledAt: '2026-12-16T12:00:00',
+    });
+    expect((await createEnrollmentPending).id).toBe(7);
+
+    const deleteEnrollmentPending = service.deleteEnrollment(7);
+    const deleteEnrollmentReq = http.expectOne('/api/v1/admin/enrollments/7');
+    expect(deleteEnrollmentReq.request.method).toBe('DELETE');
+    deleteEnrollmentReq.flush(null);
+    await deleteEnrollmentPending;
+
+    const approvePending = service.approveTeacher(4);
+    const approveReq = http.expectOne('/api/v1/admin/teachers/4/approve');
+    expect(approveReq.request.method).toBe('POST');
+    approveReq.flush({ teacherId: 4, status: 'APPROVED', reviewedAt: '2026-12-16T12:00:00', message: 'Approved' });
+    await approvePending;
+
+    const rejectPending = service.rejectTeacher(5);
+    const rejectReq = http.expectOne('/api/v1/admin/teachers/5/reject');
+    expect(rejectReq.request.method).toBe('POST');
+    rejectReq.flush({ teacherId: 5, status: 'REJECTED', reviewedAt: '2026-12-16T12:00:00', message: 'Rejected' });
+    await rejectPending;
+
+    const deleteStudentPending = service.deleteStudent(1);
+    const deleteStudentReq = http.expectOne('/api/v1/admin/students/1');
+    expect(deleteStudentReq.request.method).toBe('DELETE');
+    deleteStudentReq.flush(null);
+    await deleteStudentPending;
+  });
+
 });
