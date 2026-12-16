@@ -85,9 +85,14 @@ public class SecurityConfig {
                 // Authenticated catalog and lesson-reading endpoints.
                 .requestMatchers(HttpMethod.GET,
                     "/api/v1/courses",
+                    "/api/v1/courses/materials",
                     "/api/v1/courses/*",
+                    "/api/v1/courses/*/materials",
                     "/api/v1/courses/*/lessons",
                     "/api/v1/courses/*/lessons/*").authenticated()
+                .requestMatchers(HttpMethod.GET,
+                    "/api/v1/grades").hasAnyRole("ADMIN", "TEACHER")
+                .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
                 .requestMatchers(HttpMethod.GET,
                     "/api/v1/courses/*/lessons/*/watch").hasRole("STUDENT")
                 .anyRequest().denyAll()

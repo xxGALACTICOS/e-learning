@@ -118,6 +118,32 @@ public class AuthService {
         userRepository.save(user);
     }
 
+    @Transactional(readOnly = true)
+    public AuthResponse me(Long userId) {
+        UserAccount user = userRepository.findByIdAndDeletedAtIsNull(userId)
+                .orElseThrow(this::invalidCredentials);
+
+        if (user.getRole() == Role.STUDENT) {
+            Student student = studentService.findByPhone(user.getPhone())
+                    .orElseThrow(this::invalidCredentials);
+            return new AuthResponse(student.getId(), user.getFirstName(), user.getLastName(), user.getPhone(), student.getYear(), user.getRole());
+        }
+
+        if (user.getRole() == Role.TEACHER) {
+            var teacher = teacherRepository.findByUserAccount_Id(user.getId())
+                    .orElseThrow(this::invalidCredentials);
+            return new AuthResponse(teacher.getId(), user.getFirstName(), user.getLastName(), user.getPhone(), null, user.getRole());
+        }
+
+        if (user.getRole() == Role.ADMIN) {
+            var admin = adminRepository.findByUserAccount_Id(user.getId())
+                    .orElseThrow(this::invalidCredentials);
+            return new AuthResponse(admin.getId(), user.getFirstName(), user.getLastName(), user.getPhone(), null, user.getRole());
+        }
+
+        throw invalidCredentials();
+    }
+
     private ResponseStatusException invalidCredentials() {
         return new ResponseStatusException(
             HttpStatus.UNAUTHORIZED,

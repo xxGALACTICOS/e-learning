@@ -28,11 +28,11 @@ public class OpenApiConfig {
 
                                 ## Access control (summary)
                                 - **Public:** `/api/auth/register`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/reset-password`, `/api/auth/otp/**`, `/api/v1/teachers/register`, `/api/v1/webhooks/**`, `/v3/api-docs/**`, `/swagger-ui/**`, `/api/v1/e2e/**`.
+                                - **Any authenticated user:** `GET /api/auth/me`, `GET /api/v1/courses/*/lessons`, `GET /api/v1/courses/*/lessons/*`.
                                 - **ADMIN:** `/api/v1/admin/**`, `POST /api/v1/access-codes`.
                                 - **TEACHER (approved):** `GET /api/v1/teachers/me`.
                                 - **ADMIN or TEACHER:** course/lesson authoring (`POST/PATCH/DELETE` courses & lessons), `POST /api/v1/uploads`, `POST /api/v1/courses/*/quizzes`, `GET /api/v1/grades`, `GET /api/v1/courses`, `GET /api/v1/courses/*`, `GET /api/v1/courses/materials`, `GET /api/v1/courses/*/materials`.
                                 - **STUDENT:** `/api/v1/students/**`, `/api/v1/enrollments/**`, `/api/v1/access-codes/redeem`, progress/complete/quiz endpoints, `GET /api/v1/courses/*/lessons/*/watch`.
-                                - **Any authenticated user:** `GET /api/v1/courses/*/lessons`, `GET /api/v1/courses/*/lessons/*`.
                                 - All other endpoints are denied by default.
                                 """))
                 .components(new Components().addSecuritySchemes(cookieScheme,
