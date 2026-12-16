@@ -11,10 +11,12 @@ import e_learning.demo.enrollment.EnrollmentService;
 import e_learning.demo.lessonprogress.LessonProgressService;
 import e_learning.demo.common.BadRequestException;
 import e_learning.demo.common.ConflictException;
+import e_learning.demo.config.AwsProperties;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import java.util.List;
 
 @Service
@@ -26,13 +28,14 @@ public class QuizResultService {
     private final StudentService studentService;
     private final EnrollmentService enrollmentService;
     private final LessonProgressService progressService;
+    private final AwsProperties awsProperties;
 
     @Transactional(readOnly = true)
     public QuizResponse getQuiz(String phone, String lessonId) {
         Lesson lesson = requireQuizLesson(phone, lessonId);
         Quiz quiz = getQuizMaterial(lesson);
         return new QuizResponse(lessonId, quiz.getQuestions().stream()
-                .map(q -> new QuizResponse.QuestionResponse(q.question(), q.choices()))
+                .map(q -> new QuizResponse.QuestionResponse(q.question(), q.choices(), resolveImageUrl(q.imageObjectKey())))
                 .toList());
     }
 
@@ -114,5 +117,26 @@ public class QuizResultService {
     private QuizResultResponse toResponse(QuizResult result) {
         return new QuizResultResponse(result.getId(), result.getLesson().getId(),
                 result.getScore(), result.getTotalQuestions(), result.getSubmittedAt());
+    }
+
+    private String resolveImageUrl(String objectKey) {
+        if (!StringUtils.hasText(objectKey)) {
+            return null;
+        }
+        var s3 = this.awsProperties.s3();
+        if (s3 != null && StringUtils.hasText(s3.publicBaseUrl())) {
+            return trimTrailingSlash(s3.publicBaseUrl()) + "/" + objectKey;
+        }
+        if (s3 != null && StringUtils.hasText(s3.endpoint())) {
+            return trimTrailingSlash(s3.endpoint()) + "/" + s3.bucket() + "/" + objectKey;
+        }
+        return "https://%s.s3.%s.amazonaws.com/%s".formatted(
+                s3.bucket(),
+                this.awsProperties.region(),
+                objectKey);
+    }
+
+    private static String trimTrailingSlash(String value) {
+        return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
     }
 }

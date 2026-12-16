@@ -11,6 +11,8 @@ import e_learning.demo.Course.Course;
 import e_learning.demo.Course.CourseRepository;
 import e_learning.demo.Lesson.Types.Attachment.Attachment;
 import e_learning.demo.Lesson.Types.Attachment.AttachmentRepository;
+import e_learning.demo.Lesson.Types.Homework.Homework;
+import e_learning.demo.Lesson.Types.Homework.HomeworkRepository;
 import e_learning.demo.Lesson.Types.Tutorial.Tutorial;
 import e_learning.demo.Lesson.Types.Tutorial.TutorialRepository;
 import e_learning.demo.Lesson.dtos.CreateLessonFromUploadRequest;
@@ -32,6 +34,7 @@ public class LessonService {
     private final CourseRepository courseRepository;
     private final TutorialRepository tutorialRepository;
     private final AttachmentRepository attachmentRepository;
+    private final HomeworkRepository homeworkRepository;
     private final AwsProperties awsProperties;
     private final S3Presigner s3Presigner;
     private final EnrollmentService enrollmentService;
@@ -41,6 +44,7 @@ public class LessonService {
             CourseRepository courseRepository,
             TutorialRepository tutorialRepository,
             AttachmentRepository attachmentRepository,
+            HomeworkRepository homeworkRepository,
             AwsProperties awsProperties,
             S3Presigner s3Presigner,
             EnrollmentService enrollmentService) {
@@ -48,6 +52,7 @@ public class LessonService {
         this.courseRepository = courseRepository;
         this.tutorialRepository = tutorialRepository;
         this.attachmentRepository = attachmentRepository;
+        this.homeworkRepository = homeworkRepository;
         this.awsProperties = awsProperties;
         this.s3Presigner = s3Presigner;
         this.enrollmentService = enrollmentService;
@@ -76,6 +81,7 @@ public class LessonService {
         String materialId = switch (request.type()) {
             case TUTORIAL -> createTutorial(request);
             case ATTACHMENT -> createAttachment(request);
+            case HOMEWORK -> createHomework(request);
             case QUIZ -> throw new BadRequestException("Quiz lessons are not supported yet");
         };
 
@@ -230,6 +236,9 @@ public class LessonService {
             case ATTACHMENT -> this.attachmentRepository.findById(materialId)
                     .map(a -> new MaterialInfo(a.getObjectKey(), a.getUrl(), a.getContentType(), a.getSizeBytes()))
                     .orElse(new MaterialInfo(null, null, null, null));
+            case HOMEWORK -> this.homeworkRepository.findById(materialId)
+                    .map(h -> new MaterialInfo(h.getObjectKey(), h.getUrl(), h.getContentType(), h.getSizeBytes()))
+                    .orElse(new MaterialInfo(null, null, null, null));
             case QUIZ -> new MaterialInfo(null, null, null, null);
         };
     }
@@ -250,6 +259,15 @@ public class LessonService {
                 request.sizeBytes(),
                 request.contentType());
         return this.attachmentRepository.save(attachment).getId();
+    }
+
+    private String createHomework(CreateLessonFromUploadRequest request) {
+        Homework homework = new Homework(
+                request.objectKey(),
+                buildPublicUrl(request.objectKey()),
+                request.sizeBytes(),
+                request.contentType());
+        return this.homeworkRepository.save(homework).getId();
     }
 
     private String buildPublicUrl(String objectKey) {

@@ -18,6 +18,7 @@ public record CreateQuizRequest(
     public record QuestionRequest(
             @NotBlank String question,
             @NotEmpty List<@NotBlank String> choices,
-            @NotBlank String correctAnswer) {
+            @NotBlank String correctAnswer,
+            String imageObjectKey) {
     }
 }

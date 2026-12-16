@@ -11,6 +11,8 @@ import e_learning.demo.Lesson.Lesson;
 import e_learning.demo.Lesson.LessonRepository;
 import e_learning.demo.Lesson.Types.Attachment.Attachment;
 import e_learning.demo.Lesson.Types.Attachment.AttachmentRepository;
+import e_learning.demo.Lesson.Types.Homework.Homework;
+import e_learning.demo.Lesson.Types.Homework.HomeworkRepository;
 import e_learning.demo.Lesson.Types.Tutorial.Tutorial;
 import e_learning.demo.Lesson.Types.Tutorial.TutorialRepository;
 import e_learning.demo.common.BadRequestException;
@@ -27,6 +29,7 @@ public class UploadConfirmationService {
     private final LessonRepository lessonRepository;
     private final TutorialRepository tutorialRepository;
     private final AttachmentRepository attachmentRepository;
+    private final HomeworkRepository homeworkRepository;
     private final AwsProperties awsProperties;
 
     public UploadConfirmationService(
@@ -35,12 +38,14 @@ public class UploadConfirmationService {
             LessonRepository lessonRepository,
             TutorialRepository tutorialRepository,
             AttachmentRepository attachmentRepository,
+            HomeworkRepository homeworkRepository,
             AwsProperties awsProperties) {
         this.pendingUploadRepository = pendingUploadRepository;
         this.courseRepository = courseRepository;
         this.lessonRepository = lessonRepository;
         this.tutorialRepository = tutorialRepository;
         this.attachmentRepository = attachmentRepository;
+        this.homeworkRepository = homeworkRepository;
         this.awsProperties = awsProperties;
     }
 
@@ -92,6 +97,9 @@ public class UploadConfirmationService {
                     .getId();
             case ATTACHMENT -> this.attachmentRepository
                     .save(new Attachment(pending.getObjectKey(), url, size, contentType))
+                    .getId();
+            case HOMEWORK -> this.homeworkRepository
+                    .save(new Homework(pending.getObjectKey(), url, size, contentType))
                     .getId();
             case QUIZ -> throw new BadRequestException("Quiz uploads are not supported");
         };

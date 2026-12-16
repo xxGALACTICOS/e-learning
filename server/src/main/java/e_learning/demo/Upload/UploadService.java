@@ -132,7 +132,12 @@ public class UploadService {
     }
 
     private String buildObjectKey(CreateUploadRequest request) {
-        String folder = request.type() == LessonType.TUTORIAL ? "tutorials" : "attachments";
+        String folder = switch (request.type()) {
+            case TUTORIAL -> "tutorials";
+            case ATTACHMENT -> "attachments";
+            case HOMEWORK -> "homeworks";
+            case QUIZ -> throw new BadRequestException("Quiz uploads are not supported");
+        };
         return "courses/%s/%s/%s-%s".formatted(
                 request.courseId(),
                 folder,

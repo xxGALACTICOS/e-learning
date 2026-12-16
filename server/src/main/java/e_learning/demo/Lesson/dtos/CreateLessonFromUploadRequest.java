@@ -14,7 +14,7 @@ public record CreateLessonFromUploadRequest(
         @Schema(description = "Lesson description.", example = "Covers variables and basic equations.", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotBlank String description,
 
-        @Schema(description = "Lesson/material type. QUIZ is not supported by this endpoint.", example = "TUTORIAL", requiredMode = Schema.RequiredMode.REQUIRED, allowableValues = {"TUTORIAL", "ATTACHMENT"})
+        @Schema(description = "Lesson/material type. QUIZ is not supported by this endpoint.", example = "TUTORIAL", requiredMode = Schema.RequiredMode.REQUIRED, allowableValues = {"TUTORIAL", "ATTACHMENT", "HOMEWORK"})
         @NotNull LessonType type,
 
         @Schema(description = "Section/module name used to group lessons in the course UI.", example = "Week 1", requiredMode = Schema.RequiredMode.REQUIRED)

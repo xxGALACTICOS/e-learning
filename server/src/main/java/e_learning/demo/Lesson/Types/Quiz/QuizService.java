@@ -6,6 +6,7 @@ import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import e_learning.demo.Course.Course;
 import e_learning.demo.Course.CourseRepository;
@@ -71,7 +72,8 @@ public class QuizService {
             if (!choices.contains(correct)) {
                 throw new BadRequestException("Question " + (i + 1) + " correctAnswer must match one of the choices");
             }
-            questions.add(new Question(q.question().trim(), choices, correct));
+            String imageObjectKey = StringUtils.hasText(q.imageObjectKey()) ? q.imageObjectKey().trim() : null;
+            questions.add(new Question(q.question().trim(), choices, correct, imageObjectKey));
         }
         return questions;
     }

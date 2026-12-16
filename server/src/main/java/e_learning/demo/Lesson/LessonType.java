@@ -4,4 +4,5 @@ public enum LessonType {
         TUTORIAL,
         ATTACHMENT,
         QUIZ,
+        HOMEWORK,
 }

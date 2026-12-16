@@ -48,7 +48,7 @@ public class LessonController {
     @Operation(
             summary = "Create a lesson from an uploaded S3 object",
             description = "Creates a lesson (and its material record) for a course using an S3 object key from the upload flow. " +
-                    "Requires ADMIN or TEACHER JWT. Supported lesson types: TUTORIAL, ATTACHMENT. " +
+                    "Requires ADMIN or TEACHER JWT. Supported lesson types: TUTORIAL, ATTACHMENT, HOMEWORK. " +
                     "QUIZ is rejected by this endpoint (use the quiz creation endpoint). " +
                     "The course must exist; the objectKey should point to the uploaded file in S3.",
             security = @SecurityRequirement(name = "bearerAuth"))
