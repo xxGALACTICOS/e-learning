@@ -61,7 +61,7 @@ public class SecurityConfig {
                 // Administrative endpoints.
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                 // Teacher profile endpoint.
-                .requestMatchers(HttpMethod.GET, "/api/v1/teachers/me").hasRole("TEACHER")
+                .requestMatchers(HttpMethod.GET, "/api/v1/teachers/me", "/api/v1/teachers/me/students").hasRole("TEACHER")
                 // Course and lesson authoring remains available to teachers and admins.
                 .requestMatchers(HttpMethod.POST,
                     "/api/v1/courses",

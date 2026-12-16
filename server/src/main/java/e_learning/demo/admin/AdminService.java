@@ -7,6 +7,7 @@ import e_learning.demo.admin.dto.CreateTeacherResponse;
 import e_learning.demo.admin.dto.PendingTeacherResponse;
 import e_learning.demo.admin.dto.TeacherReviewResponse;
 import e_learning.demo.admin.dto.UpdateTeacherRequest;
+import e_learning.demo.admin.dto.TeacherStudentResponse;
 import e_learning.demo.Course.CourseRepository;
 import e_learning.demo.student.Student;
 import e_learning.demo.student.StudentRepository;
@@ -144,6 +145,15 @@ public class AdminService {
                 teacherRepository.count(),
                 courseRepository.count(),
                 teacherRepository.findAllByStatus(TeacherStatus.PENDING).size());
+    }
+
+    @Transactional(readOnly = true)
+    public List<TeacherStudentResponse> getStudentsForTeacher(Long teacherId) {
+        teacherRepository.findById(teacherId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Teacher not found."));
+        // No teacher-course ownership relation exists in the schema yet, so we cannot map courses to a specific teacher.
+        // Return an empty list rather than leaking unrelated students.
+        return List.of();
     }
 
     private PendingTeacherResponse toPendingTeacherResponse(Teacher teacher) {
