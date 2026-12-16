@@ -43,13 +43,13 @@
       }
 
       <div class="mt-2 text-right">
-        <a
-          [routerLink]="['/otp']"
-          [queryParams]="{ phone: form.controls.phone.value }"
+        <button
+          type="button"
+          (click)="onForgotPassword()"
           class="text-sm font-semibold text-[#4378ea] transition hover:underline"
         >
           Forgot password?
-        </a>
+        </button>
       </div>
     </div>
 

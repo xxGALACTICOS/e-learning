@@ -25,11 +25,40 @@ export class LessonNav {
   @Input() activeLessonId?: string;
   @Input() isPurchased = false;
 
+  get sections(): { id: string; title: string; items: LessonItem[] }[] {
+    return (this.lecture.sections ?? [])
+      .map((section) => ({
+        id: section.id,
+        title: section.title,
+        items: this.lecture.items.filter(
+          (item) => item.sectionId === section.id && item.status !== 'Draft',
+        ),
+      }))
+      .filter((section) => section.items.length > 0);
+  }
+
   get videos(): LessonItem[] {
-    return this.lecture.items.filter((item) => item.type !== 'quiz' && item.status !== 'Draft');
+    return this.lecture.items.filter(
+      (item) =>
+        item.type !== 'quiz' &&
+        item.type !== 'homework' &&
+        item.status !== 'Draft' &&
+        !this.inSection(item),
+    );
   }
 
   get homework(): LessonItem[] {
-    return this.lecture.items.filter((item) => item.type === 'quiz' && item.status !== 'Draft');
+    return this.lecture.items.filter(
+      (item) =>
+        (item.type === 'quiz' || item.type === 'homework') &&
+        item.status !== 'Draft' &&
+        !this.inSection(item),
+    );
+  }
+
+  private inSection(item: LessonItem): boolean {
+    return (
+      !!item.sectionId && !!this.lecture.sections?.some((section) => section.id === item.sectionId)
+    );
   }
 }

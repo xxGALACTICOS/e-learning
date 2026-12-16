@@ -11,6 +11,7 @@ import {
   Instructor,
   InstructorDetailGroup,
 } from '../../data/mock-data';
+import { HomeworkService } from '../../lessons/services/homework.service';
 import {
   AssessmentQuestion,
   AssessmentStatus,
@@ -52,6 +53,7 @@ export interface CreateQuestionInput {
 })
 export class InstructorPortalService {
   private readonly courseService = inject(CourseService);
+  private readonly homeworkService = inject(HomeworkService);
 
   private readonly instructorState = signal<Instructor>(structuredClone(INSTRUCTORS[0]));
   private readonly instructorDetailsState = signal<InstructorDetailGroup[]>(
@@ -68,11 +70,70 @@ export class InstructorPortalService {
   );
   private readonly extraGradesState = signal<StudioGrade[]>([]);
 
+  /** Homework lessons surface as graded assessments, so their uploads land here. */
+  private readonly homeworkAssessments = computed<InstructorAssessment[]>(() =>
+    this.courses().flatMap((course) =>
+      course.sections.flatMap((section) =>
+        section.lectures.flatMap((lecture) =>
+          lecture.items
+            .filter((item) => item.type === 'homework')
+            .map((item) => ({
+              id: item.id,
+              courseId: course.id,
+              courseTitle: course.title,
+              title: item.title,
+              type: 'Assignment' as const,
+              dueDate: item.dueDate ?? '',
+              durationMinutes: 0,
+              maxScore: item.maxScore ?? 20,
+              status: (item.status === 'Draft' ? 'Draft' : 'Published') as AssessmentStatus,
+              questions: [],
+              source: 'homework' as const,
+            })),
+        ),
+      ),
+    ),
+  );
+
+  private readonly homeworkSubmissionRows = computed<StudentSubmission[]>(() =>
+    this.homeworkService.submissions().map((item) => ({
+      id: item.id,
+      assessmentId: item.lessonId,
+      courseId: item.courseId,
+      studentName: item.studentName,
+      studentYear: item.studentYear,
+      submittedAt: item.submittedAt,
+      status: item.status,
+      score: item.score,
+      maxScore: item.maxScore,
+      feedback: item.feedback,
+      answerSummary: item.fileName ? `Uploaded ${item.fileName}` : 'Uploaded homework PDF',
+      lessonTitle: item.lessonTitle,
+      lectureTitle: item.lectureTitle,
+      courseTitle: item.courseTitle,
+      fileUrl: item.fileUrl,
+      fileName: item.fileName,
+      fileSize: item.fileSize,
+    })),
+  );
+
+  /** Uploaded homework PDFs waiting on the instructor's grading queue. */
+  readonly homeworkSubmissions = this.homeworkSubmissionRows;
+  readonly pendingHomeworkCount = computed(
+    () => this.homeworkSubmissionRows().filter((item) => item.status === 'Pending').length,
+  );
+
   readonly instructor = this.instructorState.asReadonly();
   readonly instructorDetails = this.instructorDetailsState.asReadonly();
   readonly courses = this.courseService.courses;
-  readonly assessments = this.assessmentsState.asReadonly();
-  readonly submissions = this.submissionsState.asReadonly();
+  readonly assessments = computed<InstructorAssessment[]>(() => [
+    ...this.homeworkAssessments(),
+    ...this.assessmentsState(),
+  ]);
+  readonly submissions = computed<StudentSubmission[]>(() => [
+    ...this.homeworkSubmissionRows(),
+    ...this.submissionsState(),
+  ]);
   readonly studentProgress = this.progressState.asReadonly();
 
   updateInstructorProfile(
@@ -80,7 +141,9 @@ export class InstructorPortalService {
     details: InstructorDetailGroup[],
   ): void {
     this.instructorState.update((instructor) => ({ ...instructor, ...profile }));
-    this.instructorDetailsState.set(details.map((group) => ({ ...group, badges: [...group.badges] })));
+    this.instructorDetailsState.set(
+      details.map((group) => ({ ...group, badges: [...group.badges] })),
+    );
   }
 
   readonly grades = computed<GradeSummary[]>(() => {
@@ -124,11 +187,11 @@ export class InstructorPortalService {
   });
 
   readonly pendingSubmissionsCount = computed(
-    () => this.submissionsState().filter((item) => item.status === 'Pending').length,
+    () => this.submissions().filter((item) => item.status === 'Pending').length,
   );
 
   readonly publishedAssessmentsCount = computed(
-    () => this.assessmentsState().filter((item) => item.status === 'Published').length,
+    () => this.assessments().filter((item) => item.status === 'Published').length,
   );
 
   readonly publishedCoursesCount = computed(
@@ -140,7 +203,7 @@ export class InstructorPortalService {
   );
 
   readonly averageGradedScore = computed(() => {
-    const graded = this.submissionsState().filter(
+    const graded = this.submissions().filter(
       (item) => item.status === 'Graded' && item.score !== null && item.maxScore > 0,
     );
     if (!graded.length) return 0;
@@ -292,6 +355,10 @@ export class InstructorPortalService {
   }
 
   gradeSubmission(submissionId: string, score: number, feedback: string): boolean {
+    if (this.homeworkService.submissions().some((item) => item.id === submissionId)) {
+      return this.homeworkService.grade(submissionId, score, feedback);
+    }
+
     const target = this.submissionsState().find((item) => item.id === submissionId);
     if (!target) return false;
 

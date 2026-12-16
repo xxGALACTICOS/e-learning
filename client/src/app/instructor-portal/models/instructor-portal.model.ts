@@ -42,6 +42,8 @@ export interface InstructorAssessment {
   maxScore: number;
   status: AssessmentStatus;
   questions: AssessmentQuestion[];
+  /** Homework lessons are graded from uploaded PDFs instead of quiz questions. */
+  source?: 'manual' | 'homework';
 }
 
 export type SubmissionStatus = 'Pending' | 'Graded';
@@ -58,6 +60,12 @@ export interface StudentSubmission {
   maxScore: number;
   feedback: string;
   answerSummary: string;
+  lessonTitle?: string;
+  lectureTitle?: string;
+  courseTitle?: string;
+  fileUrl?: string;
+  fileName?: string;
+  fileSize?: string;
 }
 
 export type EngagementLevel = 'High' | 'Moderate' | 'At Risk';

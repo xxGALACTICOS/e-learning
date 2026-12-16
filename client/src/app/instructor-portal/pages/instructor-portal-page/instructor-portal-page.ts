@@ -23,10 +23,16 @@ export class InstructorPortalPage {
 
   readonly instructor = this.portalService.instructor;
   readonly courseCount = computed(() => this.portalService.courses().length);
-  readonly pendingSubmissions = this.portalService.pendingSubmissionsCount;
+  readonly pendingSubmissions = this.portalService.pendingHomeworkCount;
 
   readonly initials = computed(() => {
-    const parts = this.instructor().name.replace(/^Dr\.\s+/i, '').split(/\s+/);
-    return parts.slice(0, 2).map((part) => part.charAt(0)).join('').toUpperCase();
+    const parts = this.instructor()
+      .name.replace(/^Dr\.\s+/i, '')
+      .split(/\s+/);
+    return parts
+      .slice(0, 2)
+      .map((part) => part.charAt(0))
+      .join('')
+      .toUpperCase();
   });
 }

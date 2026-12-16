@@ -1,12 +1,13 @@
 import { computed, Injectable, signal } from '@angular/core';
 import { Course, CourseStatus } from '../models/course.model';
 import { Section } from '../models/course-section.model';
-import { Lecture } from '../../lectures/models/lecture.model';
+import { Lecture, LectureSection } from '../../lectures/models/lecture.model';
 import {
   ContentPublishStatus,
   LessonContentType,
   LessonItem,
 } from '../../lessons/models/lesson.model';
+import type { Quiz } from '../../quiz/models/quiz.model';
 import { MOCK_COURSES } from '../../data/mock-data';
 
 export interface CreateCourseInput {
@@ -33,14 +34,20 @@ export interface CreateLessonItemInput {
   title: string;
   duration: number;
   videoId?: string;
+  videoUrl?: string;
   fileUrl?: string;
   description?: string;
   fileName?: string;
   fileSize?: string;
   articleContent?: string;
+  instructions?: string;
+  dueDate?: string;
+  maxScore?: number;
+  sectionId?: string;
   questionCount?: number;
   passScore?: number;
   status?: ContentPublishStatus;
+  quiz?: Quiz;
 }
 
 @Injectable({
@@ -324,6 +331,101 @@ export class CourseService {
     );
   }
 
+  addLectureSection(courseId: string, lectureId: string, title: string): LectureSection | null {
+    const cleanTitle = title.trim();
+    if (!cleanTitle) return null;
+
+    const section: LectureSection = {
+      id: `lecture-section-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      title: cleanTitle,
+    };
+
+    this.mutateLecture(courseId, lectureId, (lecture) => ({
+      ...lecture,
+      sections: [...(lecture.sections ?? []), section],
+    }));
+
+    return section;
+  }
+
+  updateLectureSection(
+    courseId: string,
+    lectureId: string,
+    sectionId: string,
+    title: string,
+  ): boolean {
+    const cleanTitle = title.trim();
+    if (!cleanTitle) return false;
+
+    let updated = false;
+    this.mutateLecture(courseId, lectureId, (lecture) => {
+      if (!lecture.sections?.some((section) => section.id === sectionId)) return lecture;
+      updated = true;
+      return {
+        ...lecture,
+        sections: lecture.sections.map((section) =>
+          section.id === sectionId ? { ...section, title: cleanTitle } : section,
+        ),
+      };
+    });
+
+    return updated;
+  }
+
+  deleteLectureSection(courseId: string, lectureId: string, sectionId: string): boolean {
+    let deleted = false;
+    this.mutateLecture(courseId, lectureId, (lecture) => {
+      if (!lecture.sections?.some((section) => section.id === sectionId)) return lecture;
+      deleted = true;
+      return {
+        ...lecture,
+        sections: lecture.sections.filter((section) => section.id !== sectionId),
+        items: lecture.items.map((item) =>
+          item.sectionId === sectionId ? { ...item, sectionId: undefined } : item,
+        ),
+      };
+    });
+
+    return deleted;
+  }
+
+  moveLessonItemToSection(
+    courseId: string,
+    lectureId: string,
+    itemId: string,
+    sectionId: string | null,
+  ): void {
+    this.mutateLecture(courseId, lectureId, (lecture) => ({
+      ...lecture,
+      items: lecture.items.map((item) =>
+        item.id === itemId ? { ...item, sectionId: sectionId ?? undefined } : item,
+      ),
+    }));
+  }
+
+  private mutateLecture(
+    courseId: string,
+    lectureId: string,
+    mutate: (lecture: Lecture) => Lecture,
+  ): void {
+    this.coursesState.update((list) =>
+      list.map((course) =>
+        course.id === courseId
+          ? {
+              ...course,
+              updatedAt: 'Just now',
+              sections: course.sections.map((section) => ({
+                ...section,
+                lectures: section.lectures.map((lecture) =>
+                  lecture.id === lectureId ? mutate(lecture) : lecture,
+                ),
+              })),
+            }
+          : course,
+      ),
+    );
+  }
+
   addLessonItem(
     courseId: string,
     lectureId: string,
@@ -338,15 +440,25 @@ export class CourseService {
       title: cleanTitle,
       duration: Math.max(1, Math.round(input.duration || 10)),
       videoId:
-        input.type === 'video' ? input.videoId?.trim() || 'bka20Q9TN6M' : input.videoId?.trim(),
+        input.type === 'video'
+          ? input.videoUrl
+            ? undefined
+            : input.videoId?.trim() || 'bka20Q9TN6M'
+          : input.videoId?.trim(),
+      videoUrl: input.videoUrl?.trim() || undefined,
       fileUrl: input.fileUrl?.trim() || undefined,
       description: input.description?.trim() || undefined,
       fileName: input.fileName?.trim() || undefined,
       fileSize: input.fileSize?.trim() || undefined,
       articleContent: input.articleContent?.trim() || undefined,
+      instructions: input.instructions?.trim() || undefined,
+      dueDate: input.dueDate?.trim() || undefined,
+      maxScore: input.maxScore,
+      sectionId: input.sectionId?.trim() || undefined,
       questionCount: input.questionCount,
       passScore: input.passScore,
       status: input.status ?? 'Published',
+      quiz: input.quiz ? structuredClone(input.quiz) : undefined,
     };
 
     this.coursesState.update((list) =>
@@ -450,12 +562,7 @@ export class CourseService {
     );
   }
 
-  moveLessonItem(
-    courseId: string,
-    lectureId: string,
-    itemId: string,
-    direction: 'up' | 'down',
-  ): void {
+  swapLessonItems(courseId: string, lectureId: string, firstId: string, secondId: string): void {
     this.coursesState.update((list) =>
       list.map((course) =>
         course.id === courseId
@@ -466,13 +573,11 @@ export class CourseService {
                 ...section,
                 lectures: section.lectures.map((lecture) => {
                   if (lecture.id !== lectureId) return lecture;
-                  const index = lecture.items.findIndex((entry) => entry.id === itemId);
-                  if (index === -1) return lecture;
-                  const targetIndex = direction === 'up' ? index - 1 : index + 1;
-                  if (targetIndex < 0 || targetIndex >= lecture.items.length) return lecture;
+                  const firstIndex = lecture.items.findIndex((entry) => entry.id === firstId);
+                  const secondIndex = lecture.items.findIndex((entry) => entry.id === secondId);
+                  if (firstIndex === -1 || secondIndex === -1) return lecture;
                   const items = [...lecture.items];
-                  const [moved] = items.splice(index, 1);
-                  items.splice(targetIndex, 0, moved);
+                  [items[firstIndex], items[secondIndex]] = [items[secondIndex], items[firstIndex]];
                   return { ...lecture, items };
                 }),
               })),

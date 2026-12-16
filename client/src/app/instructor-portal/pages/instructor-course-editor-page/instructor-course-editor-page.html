@@ -1,12 +1,7 @@
 <div class="mx-auto flex max-w-5xl flex-col gap-6">
   <header class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
     <div>
-      <a
-        routerLink="/instructor-portal/courses"
-        class="text-xs font-semibold text-[#4378ea] hover:text-[#2f60ca]"
-      >
-        Courses
-      </a>
+      <app-portal-breadcrumbs [items]="breadcrumbs()" />
       <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-[#263650]">
         {{ isNew() ? 'Add course' : (course()?.title ?? 'Course not found') }}
       </h1>
@@ -216,7 +211,11 @@
             Organize sections, lectures, and learning materials.
           </p>
         </div>
-        <form class="flex flex-wrap items-end gap-2" novalidate (ngSubmit)="saveSection()">
+        <form
+          class="flex flex-wrap items-end gap-2"
+          novalidate
+          (submit)="$event.preventDefault(); saveSection()"
+        >
           <div>
             <label
               for="new-section-title"
@@ -257,7 +256,8 @@
               <div>
                 <h3 class="text-sm font-bold text-[#34445d]">{{ section.title }}</h3>
                 <p class="mt-1 text-[11px] text-[#98a4b5]">
-                  {{ section.lectures.length }} lectures
+                  {{ section.lectures.length }}
+                  {{ section.lectures.length === 1 ? 'lecture' : 'lectures' }}
                 </p>
               </div>
               <div class="flex items-center gap-2">
@@ -358,7 +358,9 @@
                       <h4 class="text-xs font-bold text-[#34445d]">{{ lecture.title }}</h4>
                       <p class="mt-1 text-[11px] text-[#8794a8]">{{ lecture.description }}</p>
                       <p class="mt-1 text-[10px] text-[#a3adba]">
-                        {{ lecture.items.length }} learning items · {{ lecture.duration }}
+                        {{ lecture.items.length }}
+                        {{ lecture.items.length === 1 ? 'learning item' : 'learning items' }} ·
+                        {{ lecture.duration }}
                       </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-1">
@@ -379,233 +381,271 @@
                       <button
                         type="button"
                         class="cursor-pointer rounded border border-[#dce3ed] px-2 py-1 text-[11px] font-semibold text-[#64748b] hover:bg-gray-50"
-                        (click)="openAddItem(lecture.id)"
+                        (click)="openAddLectureSection(lecture.id)"
                       >
-                        Add item
+                        Add section
+                      </button>
+                      <button
+                        type="button"
+                        class="cursor-pointer rounded border border-[#dce3ed] px-2 py-1 text-[11px] font-semibold text-[#64748b] hover:bg-gray-50"
+                        (click)="openLessonPicker(lecture.id)"
+                      >
+                        Add lesson
                       </button>
                     </div>
                   </div>
 
-                  @if (activeItemLectureId() === lecture.id) {
+                  @if (lectureSectionFormLectureId() === lecture.id) {
                     <form
-                      [formGroup]="itemForm"
-                      class="mt-3 grid grid-cols-1 gap-3 border-t border-[#edf0f5] pt-3 sm:grid-cols-2"
+                      class="mt-3 flex flex-wrap items-end gap-2 rounded-lg border border-[#e7ecf4] bg-[#f8faff] p-3"
                       novalidate
-                      (ngSubmit)="saveItem(lecture.id)"
+                      (submit)="$event.preventDefault(); saveLectureSection(lecture.id)"
                     >
-                      <div>
+                      <div class="min-w-0 flex-1">
                         <label
-                          for="item-type"
+                          for="lecture-section-title"
                           class="mb-1 block text-[11px] font-semibold text-[#64748b]"
-                          >Item type</label
                         >
-                        <select
-                          id="item-type"
-                          formControlName="type"
-                          (change)="onItemTypeChange()"
-                          class="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs outline-none focus:border-[#4378ea]"
-                        >
-                          <option value="video">Video</option>
-                          <option value="pdf">PDF</option>
-                          <option value="article">Article</option>
-                          <option value="quiz">Quiz</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label
-                          for="item-title"
-                          class="mb-1 block text-[11px] font-semibold text-[#64748b]"
-                          >Title</label
-                        >
+                          {{ editingLectureSectionId() ? 'Section name' : 'New section' }}
+                        </label>
                         <input
-                          id="item-title"
+                          id="lecture-section-title"
                           type="text"
-                          formControlName="title"
-                          class="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs outline-none focus:border-[#4378ea]"
+                          [formControl]="lectureSectionTitleControl"
+                          placeholder="e.g. Homework"
+                          class="h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-xs text-[#263650] outline-none focus:border-[#4378ea]"
                         />
                       </div>
-                      @if (itemForm.controls.type.value === 'video') {
-                        <div>
-                          <label
-                            for="item-video-id"
-                            class="mb-1 block text-[11px] font-semibold text-[#64748b]"
-                            >Video ID</label
-                          >
-                          <input
-                            id="item-video-id"
-                            type="text"
-                            formControlName="videoId"
-                            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs outline-none focus:border-[#4378ea]"
-                          />
-                        </div>
-                      }
-                      @if (itemForm.controls.type.value === 'pdf') {
-                        <div>
-                          <label
-                            for="item-file-url"
-                            class="mb-1 block text-[11px] font-semibold text-[#64748b]"
-                            >PDF URL</label
-                          >
-                          <input
-                            id="item-file-url"
-                            type="url"
-                            formControlName="fileUrl"
-                            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs outline-none focus:border-[#4378ea]"
-                          />
-                        </div>
-                      }
-                      @if (itemForm.controls.type.value === 'article') {
-                        <div class="sm:col-span-2">
-                          <label
-                            for="item-article-content"
-                            class="mb-1 block text-[11px] font-semibold text-[#64748b]"
-                            >Article content</label
-                          >
-                          <textarea
-                            id="item-article-content"
-                            rows="4"
-                            formControlName="articleContent"
-                            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs outline-none focus:border-[#4378ea]"
-                          ></textarea>
-                        </div>
-                      }
-                      @if (itemForm.controls.type.value === 'quiz') {
-                        <div>
-                          <label
-                            for="item-question-count"
-                            class="mb-1 block text-[11px] font-semibold text-[#64748b]"
-                            >Question count</label
-                          >
-                          <input
-                            id="item-question-count"
-                            type="number"
-                            min="1"
-                            formControlName="questionCount"
-                            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs outline-none focus:border-[#4378ea]"
-                          />
-                        </div>
-                        <div>
-                          <label
-                            for="item-pass-score"
-                            class="mb-1 block text-[11px] font-semibold text-[#64748b]"
-                            >Pass score (%)</label
-                          >
-                          <input
-                            id="item-pass-score"
-                            type="number"
-                            min="0"
-                            max="100"
-                            formControlName="passScore"
-                            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs outline-none focus:border-[#4378ea]"
-                          />
-                        </div>
-                      }
-                      <div>
-                        <label
-                          for="item-duration"
-                          class="mb-1 block text-[11px] font-semibold text-[#64748b]"
-                          >Duration (minutes)</label
-                        >
-                        <input
-                          id="item-duration"
-                          type="number"
-                          min="1"
-                          formControlName="duration"
-                          class="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs outline-none focus:border-[#4378ea]"
-                        />
-                      </div>
-                      <div>
-                        <label
-                          for="item-status"
-                          class="mb-1 block text-[11px] font-semibold text-[#64748b]"
-                          >Status</label
-                        >
-                        <select
-                          id="item-status"
-                          formControlName="status"
-                          class="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs outline-none focus:border-[#4378ea]"
-                        >
-                          <option value="Published">Published</option>
-                          <option value="Draft">Draft</option>
-                        </select>
-                      </div>
-                      <div class="flex justify-end gap-2 sm:col-span-2">
-                        <button
-                          type="button"
-                          class="cursor-pointer rounded-lg px-3 py-1.5 text-xs text-gray-500 hover:bg-gray-100"
-                          (click)="cancelItemEdit()"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="submit"
-                          class="cursor-pointer rounded-lg bg-[#4378ea] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#2f60ca]"
-                        >
-                          {{ editingItemId() ? 'Save item' : 'Add item' }}
-                        </button>
-                      </div>
+                      <button
+                        type="submit"
+                        class="h-9 cursor-pointer rounded-lg bg-[#4378ea] px-3.5 text-xs font-bold text-white hover:bg-[#2f60ca]"
+                      >
+                        {{ editingLectureSectionId() ? 'Save section' : 'Add section' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="h-9 cursor-pointer rounded-lg px-3 text-xs font-semibold text-gray-500 hover:bg-gray-100"
+                        (click)="cancelLectureSectionEdit()"
+                      >
+                        Cancel
+                      </button>
                     </form>
                   }
 
-                  @if (lecture.items.length) {
-                    <ul class="mt-3 divide-y divide-[#edf0f5] border-t border-[#edf0f5]">
-                      @for (item of lecture.items; track item.id; let itemIndex = $index) {
-                        <li class="flex flex-wrap items-center justify-between gap-2 py-2">
-                          <div class="min-w-0">
-                            <span class="text-xs font-semibold text-[#52627a]">{{
-                              item.title
-                            }}</span>
-                            <span class="ml-2 text-[10px] text-[#98a4b5]"
-                              >{{ item.type }} · {{ item.status ?? 'Published' }}</span
+                  <ng-template #lessonPicker let-lectureId>
+                    <div class="mt-3 border-t border-[#edf0f5] pt-3">
+                      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                        @for (option of lessonTypes; track option.type) {
+                          <button
+                            type="button"
+                            class="group flex cursor-pointer flex-col items-start gap-4 rounded-xl border border-[#e7ecf4] bg-white p-4 text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-[#b9cdf0] hover:shadow-[0_18px_36px_-26px_rgba(38,54,80,0.55)] md:aspect-square"
+                            (click)="startLesson(lectureId, option.type)"
+                          >
+                            <span
+                              class="flex size-11 items-center justify-center rounded-xl transition-transform duration-150 group-hover:scale-105"
+                              [class]="option.iconClass"
                             >
+                              <ng-icon [name]="option.icon" class="size-5" />
+                            </span>
+                            <span class="mt-auto">
+                              <span class="block text-sm font-bold text-[#263650]">{{
+                                option.label
+                              }}</span>
+                              <span
+                                class="mt-1 block text-[11px] font-medium leading-5 text-[#8794a8]"
+                                >{{ option.description }}</span
+                              >
+                            </span>
+                            <span
+                              class="inline-flex items-center gap-1 text-[11px] font-bold text-[#4378ea]"
+                            >
+                              Add {{ option.label.toLowerCase() }}
+                              <ng-icon name="heroArrowRightMicro" class="size-3.5" />
+                            </span>
+                          </button>
+                        }
+                      </div>
+                      <button
+                        type="button"
+                        class="mt-3 cursor-pointer text-[11px] font-semibold text-gray-500 hover:text-[#263650]"
+                        (click)="cancelLessonPicker()"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </ng-template>
+
+                  <ng-template #itemRow let-entry>
+                    <li
+                      class="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div class="min-w-0">
+                        <span class="text-xs font-semibold text-[#52627a]">{{
+                          entry.item.title
+                        }}</span>
+                        <span class="ml-2 text-[10px] text-[#98a4b5]"
+                          >{{ typeLabel(entry.item.type) }} ·
+                          {{ entry.item.status ?? 'Published' }}</span
+                        >
+                      </div>
+                      <div class="flex flex-wrap items-center justify-end gap-1">
+                        @if (hasLectureSections(lecture)) {
+                          <select
+                            class="h-7 max-w-[9rem] cursor-pointer rounded-md border border-[#dce3ed] bg-white px-1.5 text-[10px] font-semibold text-[#52627a] outline-none focus:border-[#4378ea]"
+                            [attr.aria-label]="'Section for ' + entry.item.title"
+                            (change)="
+                              moveItemToSection(
+                                lecture.id,
+                                entry.item.id,
+                                $any($event.target).value
+                              )
+                            "
+                          >
+                            <option value="" [selected]="!entry.item.sectionId">No section</option>
+                            @for (option of lecture.sections; track option.id) {
+                              <option
+                                [value]="option.id"
+                                [selected]="entry.item.sectionId === option.id"
+                              >
+                                {{ option.title }}
+                              </option>
+                            }
+                          </select>
+                        }
+                        <button
+                          type="button"
+                          class="cursor-pointer rounded px-2 py-1 text-[10px] font-semibold text-[#4378ea] hover:bg-[#edf3ff]"
+                          (click)="openEditItem(lecture.id, entry.item)"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          class="cursor-pointer rounded px-2 py-1 text-[10px] font-semibold text-[#64748b] hover:bg-gray-100"
+                          (click)="toggleItemStatus(lecture.id, entry.item.id)"
+                        >
+                          {{ entry.item.status === 'Draft' ? 'Publish' : 'Unpublish' }}
+                        </button>
+                        <button
+                          type="button"
+                          class="cursor-pointer rounded px-1.5 py-1 text-[10px] text-gray-500 hover:bg-gray-100 disabled:opacity-40"
+                          aria-label="Move item up"
+                          [disabled]="entry.first"
+                          (click)="moveItem(lecture.id, entry.item.id, 'up')"
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          class="cursor-pointer rounded px-1.5 py-1 text-[10px] text-gray-500 hover:bg-gray-100 disabled:opacity-40"
+                          aria-label="Move item down"
+                          [disabled]="entry.last"
+                          (click)="moveItem(lecture.id, entry.item.id, 'down')"
+                        >
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          class="cursor-pointer rounded px-2 py-1 text-[10px] font-semibold text-red-500 hover:bg-red-50"
+                          (click)="removeItem(lecture.id, entry.item.id)"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </li>
+                  </ng-template>
+
+                  @if (lessonPickerLectureId() === lecture.id && !lessonPickerSectionId()) {
+                    <ng-container
+                      [ngTemplateOutlet]="lessonPicker"
+                      [ngTemplateOutletContext]="{ $implicit: lecture.id }"
+                    />
+                  }
+
+                  @if (lecture.items.length || hasLectureSections(lecture)) {
+                    <div class="mt-3 flex flex-col gap-2 border-t border-[#edf0f5] pt-3">
+                      @for (block of lectureItemBlocks(lecture); track block.id) {
+                        @if (block.id === null && !hasLectureSections(lecture)) {
+                          <ul class="divide-y divide-[#edf0f5]">
+                            @for (entry of block.items; track entry.item.id) {
+                              <ng-container
+                                [ngTemplateOutlet]="itemRow"
+                                [ngTemplateOutletContext]="{ $implicit: entry }"
+                              />
+                            }
+                          </ul>
+                        } @else {
+                          <div
+                            class="rounded-lg border border-[#e7ecf4] px-3 py-2"
+                            [class]="block.id === null ? 'border-dashed bg-[#fbfcfe]' : ''"
+                          >
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                              <div class="flex items-center gap-2">
+                                <p class="text-[11px] font-bold text-[#34445d]">
+                                  {{ block.title }}
+                                </p>
+                                <span class="text-[10px] font-medium text-[#a3adba]">{{
+                                  block.items.length
+                                }}</span>
+                              </div>
+                              @if (block.section; as section) {
+                                <div class="flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    class="cursor-pointer rounded px-2 py-1 text-[10px] font-semibold text-[#4378ea] hover:bg-[#edf3ff]"
+                                    (click)="openLessonPicker(lecture.id, section.id)"
+                                  >
+                                    Add lesson
+                                  </button>
+                                  <button
+                                    type="button"
+                                    class="cursor-pointer rounded px-2 py-1 text-[10px] font-semibold text-[#64748b] hover:bg-gray-100"
+                                    (click)="openEditLectureSection(lecture.id, section)"
+                                  >
+                                    Rename
+                                  </button>
+                                  <button
+                                    type="button"
+                                    class="cursor-pointer rounded px-2 py-1 text-[10px] font-semibold text-red-500 hover:bg-red-50"
+                                    (click)="deleteLectureSection(lecture.id, section)"
+                                  >
+                                    Delete
+                                  </button>
+                                </div>
+                              }
+                            </div>
+
+                            @if (
+                              lessonPickerLectureId() === lecture.id &&
+                              lessonPickerSectionId() === block.id
+                            ) {
+                              <ng-container
+                                [ngTemplateOutlet]="lessonPicker"
+                                [ngTemplateOutletContext]="{ $implicit: lecture.id }"
+                              />
+                            }
+
+                            @if (block.items.length) {
+                              <ul class="mt-1 divide-y divide-[#edf0f5]">
+                                @for (entry of block.items; track entry.item.id) {
+                                  <ng-container
+                                    [ngTemplateOutlet]="itemRow"
+                                    [ngTemplateOutletContext]="{ $implicit: entry }"
+                                  />
+                                }
+                              </ul>
+                            } @else {
+                              <p class="py-1.5 text-[11px] text-[#a3adba]">
+                                Empty. Add a lesson or move one here.
+                              </p>
+                            }
                           </div>
-                          <div class="flex items-center gap-1">
-                            <button
-                              type="button"
-                              class="cursor-pointer rounded px-2 py-1 text-[10px] font-semibold text-[#4378ea] hover:bg-[#edf3ff]"
-                              (click)="openEditItem(lecture.id, item)"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              class="cursor-pointer rounded px-2 py-1 text-[10px] font-semibold text-[#64748b] hover:bg-gray-100"
-                              (click)="toggleItemStatus(lecture.id, item.id)"
-                            >
-                              {{ item.status === 'Draft' ? 'Publish' : 'Unpublish' }}
-                            </button>
-                            <button
-                              type="button"
-                              class="cursor-pointer rounded px-1.5 py-1 text-[10px] text-gray-500 hover:bg-gray-100 disabled:opacity-40"
-                              aria-label="Move item up"
-                              [disabled]="itemIndex === 0"
-                              (click)="moveItem(lecture.id, item.id, 'up')"
-                            >
-                              ↑
-                            </button>
-                            <button
-                              type="button"
-                              class="cursor-pointer rounded px-1.5 py-1 text-[10px] text-gray-500 hover:bg-gray-100 disabled:opacity-40"
-                              aria-label="Move item down"
-                              [disabled]="itemIndex === lecture.items.length - 1"
-                              (click)="moveItem(lecture.id, item.id, 'down')"
-                            >
-                              ↓
-                            </button>
-                            <button
-                              type="button"
-                              class="cursor-pointer rounded px-2 py-1 text-[10px] font-semibold text-red-500 hover:bg-red-50"
-                              (click)="removeItem(lecture.id, item.id)"
-                            >
-                              Remove
-                            </button>
-                          </div>
-                        </li>
+                        }
                       }
-                    </ul>
+                    </div>
                   } @else {
                     <p class="mt-3 border-t border-[#edf0f5] pt-3 text-[11px] text-[#98a4b5]">
-                      No learning items added yet.
+                      No lessons added yet. Add a quiz, video, article or homework.
                     </p>
                   }
                 </div>

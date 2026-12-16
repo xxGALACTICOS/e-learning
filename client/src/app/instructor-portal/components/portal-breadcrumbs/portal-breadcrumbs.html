@@ -1,0 +1,27 @@
+<nav class="flex flex-wrap items-center gap-1 text-xs" aria-label="Breadcrumb">
+  @for (item of items(); track $index; let last = $last) {
+    @if (!$first) {
+      <ng-icon
+        name="heroChevronRightMicro"
+        class="size-3 shrink-0 text-[#c3cddd]"
+        aria-hidden="true"
+      />
+    }
+    @if (item.link && !last) {
+      <a
+        [routerLink]="item.link"
+        class="font-semibold text-[#4378ea] transition-colors hover:text-[#2f60ca]"
+      >
+        {{ item.label }}
+      </a>
+    } @else {
+      <span
+        class="min-w-0 truncate"
+        [ngClass]="last ? 'font-semibold text-[#263650]' : 'font-medium text-[#8a98ad]'"
+        [attr.aria-current]="last ? 'page' : null"
+      >
+        {{ item.label }}
+      </span>
+    }
+  }
+</nav>

@@ -2,6 +2,7 @@ import { Course } from '../courses/models/course.model';
 import { Section } from '../courses/models/course-section.model';
 import { Lecture } from '../lectures/models/lecture.model';
 import { LessonItem } from '../lessons/models/lesson.model';
+import { HomeworkSubmission } from '../lessons/models/homework.model';
 import { GradeRow, ProfileTabItem } from '../profile/models/profile.model';
 import type { InstructorSubject } from '../instructors/models/instructor.model';
 import {
@@ -98,6 +99,18 @@ function buildSections(courseId: string, lessons: string[]): Section[] {
   const createLecture = (title: string, index: number): Lecture => {
     const id = `${courseId}-lecture-${index}`;
     const items = buildItems(id, title);
+    if (courseId === '1' && index === 0) {
+      items.push({
+        id: `${id}-homework-0`,
+        type: 'homework',
+        title: 'Algebra practice set',
+        duration: 1,
+        instructions:
+          'Solve every exercise on the attached worksheet and upload your solutions as a single PDF.',
+        dueDate: 'Dec 20, 2026',
+        maxScore: 20,
+      });
+    }
     const totalMinutes = items.reduce((total, item) => total + item.duration, 0);
 
     return {
@@ -269,10 +282,7 @@ export const MOCK_COURSES: Course[] = [
     enrolledStudents: 0,
     updatedAt: 'Draft · Edited yesterday',
     isPurchased: false,
-    sections: buildSections('6', [
-      'Circle definitions & chords',
-      'Central & inscribed angles',
-    ]),
+    sections: buildSections('6', ['Circle definitions & chords', 'Central & inscribed angles']),
   },
 ];
 
@@ -481,7 +491,8 @@ export const STUDIO_GRADES: StudioGrade[] = [
     code: 'PREP-01',
     label: '1st Prep',
     stage: 'Preparatory',
-    description: 'Foundational mathematics, rational numbers, algebraic expressions, and core science.',
+    description:
+      'Foundational mathematics, rational numbers, algebraic expressions, and core science.',
     icon: 'heroCalculatorMicro',
     accentColor: 'blue',
   },
@@ -490,7 +501,8 @@ export const STUDIO_GRADES: StudioGrade[] = [
     code: 'PREP-02',
     label: '2nd Prep',
     stage: 'Preparatory',
-    description: 'Factorization, real numbers, similarity theorems, and intermediate geometric proofs.',
+    description:
+      'Factorization, real numbers, similarity theorems, and intermediate geometric proofs.',
     icon: 'heroAcademicCapMicro',
     accentColor: 'indigo',
   },
@@ -499,7 +511,8 @@ export const STUDIO_GRADES: StudioGrade[] = [
     code: 'PREP-03',
     label: '3rd Prep',
     stage: 'Preparatory',
-    description: 'Preparatory certificate curriculum covering algebra, trigonometry, and circle geometry.',
+    description:
+      'Preparatory certificate curriculum covering algebra, trigonometry, and circle geometry.',
     icon: 'heroTrophyMicro',
     featuredBadge: 'Prep Certificate',
     accentColor: 'emerald',
@@ -509,7 +522,8 @@ export const STUDIO_GRADES: StudioGrade[] = [
     code: 'SEC-01',
     label: '1st Secondary',
     stage: 'Secondary',
-    description: 'Matrices, analytic geometry, vectors, chemical bonding, and higher-order problem solving.',
+    description:
+      'Matrices, analytic geometry, vectors, chemical bonding, and higher-order problem solving.',
     icon: 'heroBeakerMicro',
     accentColor: 'blue',
   },
@@ -518,7 +532,8 @@ export const STUDIO_GRADES: StudioGrade[] = [
     code: 'SEC-02',
     label: '2nd Secondary',
     stage: 'Secondary',
-    description: 'Motion, mechanics, work & energy, calculus foundations, and structured lab revisions.',
+    description:
+      'Motion, mechanics, work & energy, calculus foundations, and structured lab revisions.',
     icon: 'heroBoltMicro',
     accentColor: 'indigo',
   },
@@ -527,7 +542,8 @@ export const STUDIO_GRADES: StudioGrade[] = [
     code: 'SEC-03',
     label: '3rd Secondary',
     stage: 'Secondary',
-    description: 'Thanaweya Amma flagship tracks, intensive exam camps, and full mock assessment banks.',
+    description:
+      'Thanaweya Amma flagship tracks, intensive exam camps, and full mock assessment banks.',
     icon: 'heroSparklesMicro',
     featuredBadge: 'Thanaweya Amma',
     accentColor: 'amber',
@@ -831,3 +847,62 @@ export const MOCK_STUDENT_PROGRESS: StudentCourseProgress[] = [
   },
 ];
 
+export const DEMO_HOMEWORK_PDF_URL =
+  'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf';
+
+export const MOCK_HOMEWORK_SUBMISSIONS: HomeworkSubmission[] = [
+  {
+    id: 'hw-demo-1',
+    lessonId: 'demo-homework-1',
+    lessonTitle: 'Differentiation — problem set',
+    lectureTitle: 'Differentiation',
+    courseId: '1',
+    courseTitle: 'Mathematics',
+    studentName: 'Hana Mostafa',
+    studentYear: '3rd Secondary',
+    submittedAt: 'Dec 12, 2026 · 06:40 PM',
+    fileName: 'hana-differentiation-homework.pdf',
+    fileSize: '1.8 MB',
+    fileUrl: DEMO_HOMEWORK_PDF_URL,
+    maxScore: 20,
+    status: 'Pending',
+    score: null,
+    feedback: '',
+  },
+  {
+    id: 'hw-demo-2',
+    lessonId: 'demo-homework-2',
+    lessonTitle: 'Limits practice sheet',
+    lectureTitle: 'Applications and problem solving',
+    courseId: '1',
+    courseTitle: 'Mathematics',
+    studentName: 'Youssef Tarek',
+    studentYear: '3rd Secondary',
+    submittedAt: 'Dec 12, 2026 · 04:05 PM',
+    fileName: 'youssef-limits-practice.pdf',
+    fileSize: '940 KB',
+    fileUrl: DEMO_HOMEWORK_PDF_URL,
+    maxScore: 15,
+    status: 'Pending',
+    score: null,
+    feedback: '',
+  },
+  {
+    id: 'hw-demo-3',
+    lessonId: 'demo-homework-3',
+    lessonTitle: 'Trigonometric identities drill',
+    lectureTitle: 'Trigonometric identities',
+    courseId: '1',
+    courseTitle: 'Mathematics',
+    studentName: 'Mariam Sherif',
+    studentYear: '3rd Secondary',
+    submittedAt: 'Dec 11, 2026 · 08:20 PM',
+    fileName: 'mariam-identities-drill.pdf',
+    fileSize: '2.3 MB',
+    fileUrl: DEMO_HOMEWORK_PDF_URL,
+    maxScore: 20,
+    status: 'Graded',
+    score: 18,
+    feedback: 'Clean working throughout. Show the double-angle substitution before simplifying.',
+  },
+];

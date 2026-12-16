@@ -12,6 +12,7 @@ export class AuthLayout {
   @Input({ required: true }) footerText!: string;
   @Input({ required: true }) footerLinkText!: string;
   @Input({ required: true }) footerLink!: string;
+  @Input() submitDisabled = false;
 
   @Output() readonly submitted = new EventEmitter<void>();
 
