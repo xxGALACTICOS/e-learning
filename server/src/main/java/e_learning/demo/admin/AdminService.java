@@ -1,9 +1,15 @@
 package e_learning.demo.admin;
 
+import e_learning.demo.admin.dto.AdminDashboardStatsResponse;
+import e_learning.demo.admin.dto.AdminStudentResponse;
 import e_learning.demo.admin.dto.CreateTeacherRequest;
 import e_learning.demo.admin.dto.CreateTeacherResponse;
 import e_learning.demo.admin.dto.PendingTeacherResponse;
 import e_learning.demo.admin.dto.TeacherReviewResponse;
+import e_learning.demo.admin.dto.UpdateTeacherRequest;
+import e_learning.demo.Course.CourseRepository;
+import e_learning.demo.student.Student;
+import e_learning.demo.student.StudentRepository;
 import e_learning.demo.teacher.Teacher;
 import e_learning.demo.teacher.TeacherRepository;
 import e_learning.demo.teacher.TeacherStatus;
@@ -28,37 +34,37 @@ public class AdminService {
     private final TeacherRepository teacherRepository;
     private final UserAccountRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final StudentRepository studentRepository;
+    private final CourseRepository courseRepository;
 
     @Transactional
     public CreateTeacherResponse createTeacher(CreateTeacherRequest request, Long adminUserId) {
         Admin admin = adminRepository.findByUserAccount_Id(adminUserId)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.FORBIDDEN, "Admin profile not found."));
-
-        String phone = request.getPhone().trim();
-        if (userRepository.existsByPhone(phone)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "This phone number is already registered.");
-        }
+                        HttpStatus.FORBIDDEN, "Only admins can create teachers."));
 
         if (!request.getPassword().equals(request.getConfirmPassword())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Password and confirm password do not match.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Passwords do not match.");
+        }
+        if (userRepository.existsByPhone(request.getPhone())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This phone number is already registered.");
         }
 
         UserAccount user = new UserAccount();
         user.setFirstName(request.getFirstName().trim());
         user.setLastName(request.getLastName().trim());
-        user.setPhone(phone);
+        user.setPhone(request.getPhone().trim());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole(Role.TEACHER);
 
         Teacher teacher = new Teacher();
         teacher.setUserAccount(user);
         teacher.setSubject(request.getSubject());
+        teacher.setSpecialization(request.getSubject().name());
         teacher.setStatus(TeacherStatus.APPROVED);
-        teacher.setReviewedAt(LocalDateTime.now());
         teacher.setReviewedBy(admin);
+        teacher.setReviewedAt(LocalDateTime.now());
 
         Teacher saved = teacherRepository.save(teacher);
         return new CreateTeacherResponse(
@@ -66,10 +72,9 @@ public class AdminService {
                 user.getFirstName(),
                 user.getLastName(),
                 user.getPhone(),
-                saved.getSubject(),
+                request.getSubject(),
                 saved.getStatus(),
-                "Teacher account created and approved successfully."
-        );
+                "Teacher account created successfully.");
     }
 
     @Transactional(readOnly = true)
@@ -79,49 +84,91 @@ public class AdminService {
                 .map(this::toPendingTeacherResponse)
                 .toList();
     }
-    private TeacherReviewResponse reviewTeacher(Long teacherId, Long adminUserId,
-                                                TeacherStatus newStatus, String message) {
-        Admin admin = adminRepository.findByUserAccount_Id(adminUserId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.FORBIDDEN, "Admin profile not found."));
 
+    @Transactional(readOnly = true)
+    public List<PendingTeacherResponse> getAllTeachers() {
+        return teacherRepository.findAll().stream().map(this::toPendingTeacherResponse).toList();
+    }
+
+    @Transactional
+    public PendingTeacherResponse updateTeacher(Long teacherId, UpdateTeacherRequest request) {
         Teacher teacher = teacherRepository.findById(teacherId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Teacher not found."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Teacher not found."));
+        UserAccount user = teacher.getUserAccount();
 
-        if (teacher.getStatus() != TeacherStatus.PENDING) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Only pending teacher applications can be reviewed.");
+        if (request.getPhone() != null && !request.getPhone().isBlank()) {
+            String phone = request.getPhone().trim();
+            if (!phone.equals(user.getPhone()) && userRepository.existsByPhone(phone)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "This phone number is already registered.");
+            }
+            user.setPhone(phone);
         }
-
-        teacher.setStatus(newStatus);
-        teacher.setReviewedAt(LocalDateTime.now());
-        teacher.setReviewedBy(admin);
-
-        UserAccount teacherUser = teacher.getUserAccount();
-        if (newStatus == TeacherStatus.REJECTED) {
-            // Rejected teachers remain registered, but cannot authenticate as teachers.
-            teacherUser.setDeletedAt(null);
+        if (request.getFirstName() != null && !request.getFirstName().isBlank()) user.setFirstName(request.getFirstName().trim());
+        if (request.getLastName() != null && !request.getLastName().isBlank()) user.setLastName(request.getLastName().trim());
+        if (request.getEmail() != null) {
+            String email = request.getEmail().isBlank() ? null : request.getEmail().trim().toLowerCase();
+            if (email != null && !email.equalsIgnoreCase(user.getEmail()) && userRepository.existsByEmailIgnoreCase(email)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "This email is already registered.");
+            }
+            user.setEmail(email);
         }
+        if (request.getSubject() != null) { teacher.setSubject(request.getSubject()); teacher.setSpecialization(request.getSubject().name()); }
+        if (request.getBio() != null) teacher.setBio(request.getBio().trim());
+        if (request.getPassword() != null && !request.getPassword().isBlank()) user.setPassword(passwordEncoder.encode(request.getPassword()));
 
+        userRepository.save(user);
         Teacher saved = teacherRepository.save(teacher);
-        return new TeacherReviewResponse(
-                saved.getId(), saved.getStatus(), saved.getReviewedAt(), message);
+        return toPendingTeacherResponse(saved);
+    }
+
+    @Transactional
+    public void deleteTeacher(Long teacherId) {
+        Teacher teacher = teacherRepository.findById(teacherId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Teacher not found."));
+        UserAccount user = teacher.getUserAccount();
+        teacherRepository.delete(teacher);
+        if (user != null) {
+            userRepository.delete(user);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdminStudentResponse> getAllStudents() {
+        return studentRepository.findAll().stream().map(this::toStudentResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public AdminDashboardStatsResponse getDashboardStats() {
+        return new AdminDashboardStatsResponse(
+                studentRepository.count(),
+                teacherRepository.count(),
+                courseRepository.count(),
+                teacherRepository.findAllByStatus(TeacherStatus.PENDING).size());
     }
 
     private PendingTeacherResponse toPendingTeacherResponse(Teacher teacher) {
         UserAccount user = teacher.getUserAccount();
         return new PendingTeacherResponse(
                 teacher.getId(),
-                user.getId(),
-                user.getFirstName(),
-                user.getLastName(),
-                user.getPhone(),
-                user.getEmail(),
+                user != null ? user.getId() : null,
+                user != null ? user.getFirstName() : null,
+                user != null ? user.getLastName() : null,
+                user != null ? user.getPhone() : null,
+                user != null ? user.getEmail() : null,
                 teacher.getSpecialization(),
                 teacher.getBio(),
                 teacher.getStatus(),
-                user.getCreatedAt()
-        );
+                teacher.getReviewedAt());
+    }
+
+    private AdminStudentResponse toStudentResponse(Student student) {
+        UserAccount user = student.getUserAccount();
+        return new AdminStudentResponse(
+                student.getId(),
+                user != null ? user.getFirstName() : null,
+                user != null ? user.getLastName() : null,
+                user != null ? user.getPhone() : null,
+                user != null ? user.getEmail() : null,
+                student.getYear());
     }
 }
