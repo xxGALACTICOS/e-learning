@@ -112,8 +112,8 @@ export class ProfilePage {
     this.activeTab.set(tab);
   }
 
-  logout(): void {
-    this.auth.logout();
-    void this.router.navigateByUrl('/');
+  async logout(): Promise<void> {
+    await this.auth.logout();
+    await this.router.navigateByUrl('/');
   }
 }
