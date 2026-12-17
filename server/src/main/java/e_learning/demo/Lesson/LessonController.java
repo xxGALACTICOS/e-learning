@@ -18,6 +18,7 @@ import e_learning.demo.Lesson.dtos.LessonDetailResponse;
 import e_learning.demo.Lesson.dtos.LessonResponse;
 import e_learning.demo.Lesson.dtos.LessonWatchResponse;
 import e_learning.demo.Lesson.dtos.UpdateLessonRequest;
+import e_learning.demo.Lesson.dtos.ReplaceTutorialRequest;
 import e_learning.demo.auth.AuthenticatedUser;
 import e_learning.demo.auth.CurrentUser;
 import e_learning.demo.user.Role;
@@ -69,7 +70,7 @@ public class LessonController {
                     required = true,
                     description = "Lesson metadata and uploaded object reference",
                     content = @Content(schema = @Schema(implementation = CreateLessonFromUploadRequest.class),
-                            examples = @ExampleObject(value = "{\n  \"name\": \"Introduction to Algebra\",\n  \"description\": \"Covers variables and basic equations.\",\n  \"type\": \"TUTORIAL\",\n  \"sectionName\": \"Week 1\",\n  \"position\": 1,\n  \"objectKey\": \"courses/c254bc2f-8fec-4921-bffe-3a186fc3cfce/tutorials/uuid-intro.mp4\",\n  \"sizeBytes\": 104857600,\n  \"contentType\": \"video/mp4\"\n}")))
+                            examples = @ExampleObject(value = "{\n  \"name\": \"Introduction to Algebra\",\n  \"description\": \"Covers variables and basic equations.\",\n  \"type\": \"TUTORIAL\",\n  \"sectionId\": \"section-uuid\",\n  \"position\": 1,\n  \"objectKey\": \"courses/c254bc2f-8fec-4921-bffe-3a186fc3cfce/tutorials/uuid-intro.mp4\",\n  \"sizeBytes\": 104857600,\n  \"contentType\": \"video/mp4\"\n}")))
             @Valid @RequestBody CreateLessonFromUploadRequest request) {
         currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
         Lesson lesson = this.lessonService.createLessonFromUpload(courseId, request);
@@ -123,7 +124,7 @@ public class LessonController {
     @PatchMapping("/{lessonId}")
     @Operation(
             summary = "Partially update a lesson",
-            description = "Updates lesson metadata only (name, description, sectionName, position). " +
+            description = "Updates lesson metadata only (name, description, sectionId, position). " +
                     "Requires ADMIN or TEACHER JWT. Does not change lesson type or material.",
             security = @SecurityRequirement(name = "cookieAuth"))
     @ApiResponses({
@@ -144,11 +145,21 @@ public class LessonController {
                     required = true,
                     description = "Partial lesson update payload (all fields optional)",
                     content = @Content(schema = @Schema(implementation = UpdateLessonRequest.class),
-                            examples = @ExampleObject(value = "{\n  \"name\": \"Intro (Updated)\",\n  \"sectionName\": \"Week 2\",\n  \"position\": 2\n}")))
+                            examples = @ExampleObject(value = "{\n  \"name\": \"Intro (Updated)\",\n  \"sectionId\": \"section-uuid\",\n  \"position\": 2\n}")))
             @RequestBody UpdateLessonRequest request) {
         currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
         Lesson updated = this.lessonService.updateLesson(courseId, lessonId, request);
         return ResponseEntity.ok(LessonResponse.from(updated));
+    }
+
+    @PatchMapping("/{lessonId}/material")
+    public ResponseEntity<LessonResponse> replaceTutorialMaterial(
+            @PathVariable String courseId,
+            @PathVariable String lessonId,
+            @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser,
+            @Valid @RequestBody ReplaceTutorialRequest request) {
+        currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
+        return ResponseEntity.ok(LessonResponse.from(lessonService.replaceTutorialUrl(courseId, lessonId, request.url())));
     }
 
     @DeleteMapping("/{lessonId}")
@@ -172,6 +183,18 @@ public class LessonController {
         currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
         this.lessonService.deleteLesson(courseId, lessonId);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{lessonId}/preview")
+    @Operation(summary = "Get a temporary material URL for teacher preview",
+            description = "Requires ADMIN or TEACHER JWT. Returns a short-lived S3 GET URL without requiring student enrollment.",
+            security = @SecurityRequirement(name = "cookieAuth"))
+    public ResponseEntity<LessonWatchResponse> previewLesson(
+            @PathVariable String courseId,
+            @PathVariable String lessonId,
+            @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser) {
+        currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
+        return ResponseEntity.ok(this.lessonService.getLessonPreview(courseId, lessonId));
     }
 
     @GetMapping("/{lessonId}/watch")

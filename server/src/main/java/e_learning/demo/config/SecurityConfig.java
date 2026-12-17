@@ -52,7 +52,11 @@ public class SecurityConfig {
                     "/api/auth/otp/**"
                 ).permitAll()
                 .requestMatchers("/api/v1/webhooks/**").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/teachers/register").permitAll()
+                // Public read-only discovery endpoints; teacher account data and authoring stay protected.
+                .requestMatchers(HttpMethod.GET,
+                        "/api/v1/teachers",
+                        "/api/v1/catalog/courses",
+                        "/api/v1/catalog/courses/*").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/teachers/invites/*").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/teachers/invites/*/complete").permitAll()
                 // E2E test endpoints and API documentation from the original repository.
@@ -63,17 +67,31 @@ public class SecurityConfig {
                 // Teacher profile endpoint.
                 .requestMatchers(HttpMethod.GET, "/api/v1/teachers/me", "/api/v1/teachers/me/students").hasRole("TEACHER")
                 // Course and lesson authoring remains available to teachers and admins.
+                .requestMatchers(HttpMethod.GET, "/api/v1/uploads/*/events").hasAnyRole("ADMIN", "TEACHER")
+                // Teacher previews are distinct from the student-only watch endpoint.
+                .requestMatchers(HttpMethod.GET,
+                    "/api/v1/courses/*/lessons/*/preview",
+                    "/api/v1/courses/*/quizzes/*/preview").hasAnyRole("ADMIN", "TEACHER")
+                .requestMatchers(HttpMethod.GET,
+                    "/api/v1/courses/*/sections",
+                    "/api/v1/courses/*/sections/*").hasAnyRole("ADMIN", "TEACHER")
                 .requestMatchers(HttpMethod.POST,
+                    "/api/v1/courses/*/sections",
                     "/api/v1/courses",
                     "/api/v1/courses/*/lessons",
                     "/api/v1/courses/*/quizzes",
                     "/api/v1/uploads").hasAnyRole("ADMIN", "TEACHER")
+                .requestMatchers(HttpMethod.PUT, "/api/v1/courses/*/quizzes/*").hasAnyRole("ADMIN", "TEACHER")
                 .requestMatchers(HttpMethod.PATCH,
+                    "/api/v1/courses/*/sections/*",
                     "/api/v1/courses/*",
-                    "/api/v1/courses/*/lessons/*").hasAnyRole("ADMIN", "TEACHER")
+                    "/api/v1/courses/*/lessons/*",
+                    "/api/v1/courses/*/lessons/*/material").hasAnyRole("ADMIN", "TEACHER")
                 .requestMatchers(HttpMethod.DELETE,
+                    "/api/v1/courses/*/sections/*",
                     "/api/v1/courses/*",
-                    "/api/v1/courses/*/lessons/*").hasAnyRole("ADMIN", "TEACHER")
+                    "/api/v1/courses/*/lessons/*",
+                    "/api/v1/courses/*/lessons/*/material").hasAnyRole("ADMIN", "TEACHER")
                 .requestMatchers(HttpMethod.POST, "/api/v1/access-codes/generate").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/v1/access-codes").hasRole("ADMIN")
                 // Student-only operations.

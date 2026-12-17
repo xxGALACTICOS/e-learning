@@ -1,70 +1,84 @@
-﻿import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DialogModule } from 'primeng/dialog';
-
-import { NgIcon, provideIcons } from '@ng-icons/core';
-import { heroPlus, heroPencilSquare, heroTrash, heroMagnifyingGlass } from '@ng-icons/heroicons/outline';
-import { AdminService } from '../../services/admin.service';
-import { AdminTeacher } from '../../models/admin-teacher.model';
+import { AdminService, AdminTeacher } from '../../services/admin.service';
 
 @Component({
   selector: 'app-admin-teachers',
-  imports: [ReactiveFormsModule, DialogModule, NgIcon, DatePipe],
-  viewProviders: [provideIcons({ heroPlus, heroPencilSquare, heroTrash, heroMagnifyingGlass })],
+  imports: [ReactiveFormsModule, DialogModule, DatePipe],
   templateUrl: './teachers.html',
 })
 export class Teachers {
-  private readonly adminService = inject(AdminService);
+  readonly adminService = inject(AdminService);
   private readonly fb = inject(FormBuilder);
   readonly teachers = this.adminService.teachers;
   readonly totalTeachers = this.adminService.totalTeachers;
   readonly search = signal('');
   readonly page = signal(0);
+  readonly subjects = ['MATHEMATICS', 'ARABIC', 'ENGLISH', 'SCIENCE', 'SOCIAL_STUDIES'];
   showFormDialog = false;
   showDeleteDialog = false;
   selectedTeacher: AdminTeacher | null = null;
+  readonly saving = signal(false);
   error = '';
+  inviteUrl = '';
+  inviteExpiresAt = '';
+  inviteCopied = false;
 
   readonly teacherForm = this.fb.nonNullable.group({
     firstName: ['', Validators.required],
     lastName: ['', Validators.required],
-    email: ['', [Validators.required, Validators.email]],
-    phone: [''],
+    phone: ['', Validators.required],
+    subject: ['MATHEMATICS', Validators.required],
     password: [''],
     confirmPassword: [''],
+    bio: [''],
   });
 
   readonly filteredTeachers = computed(() => {
-    const search = this.search().trim().toLowerCase();
+    const query = this.search().trim().toLowerCase();
     return this.teachers().filter(teacher =>
-      (teacher.firstName + ' ' + teacher.lastName).toLowerCase().includes(search) ||
-      teacher.email.toLowerCase().includes(search)
+      (teacher.firstName + ' ' + teacher.lastName).toLowerCase().includes(query) ||
+      (teacher.phone ?? '').includes(query)
     );
   });
-
-  readonly pagedTeachers = computed(() => this.filteredTeachers().slice(this.page() * 5, this.page() * 5 + 5));
+  readonly pagedTeachers = computed(() => this.filteredTeachers().slice(this.page() * 10, this.page() * 10 + 10));
 
   openAddDialog() {
     this.selectedTeacher = null;
     this.error = '';
-    this.teacherForm.reset();
+    this.inviteUrl = '';
+    this.inviteExpiresAt = '';
+    this.inviteCopied = false;
+    this.teacherForm.controls.firstName.clearValidators();
+    this.teacherForm.controls.lastName.clearValidators();
+    this.teacherForm.controls.phone.clearValidators();
+    this.teacherForm.updateValueAndValidity();
+    this.teacherForm.reset({ firstName: '', lastName: '', phone: '', subject: 'MATHEMATICS', password: '', confirmPassword: '', bio: '' });
     this.showFormDialog = true;
   }
 
   openEditDialog(teacher: AdminTeacher) {
     this.selectedTeacher = teacher;
+    this.teacherForm.controls.firstName.setValidators(Validators.required);
+    this.teacherForm.controls.lastName.setValidators(Validators.required);
     this.error = '';
+    this.teacherForm.controls.firstName.updateValueAndValidity();
+    this.teacherForm.controls.lastName.updateValueAndValidity();
     this.teacherForm.reset({
       firstName: teacher.firstName,
       lastName: teacher.lastName,
-      email: teacher.email,
       phone: teacher.phone ?? '',
+      subject: this.subjects.includes(teacher.specialization ?? '') ? teacher.specialization! : 'MATHEMATICS',
+      password: '',
+      confirmPassword: '',
+      bio: teacher.bio ?? '',
     });
     this.showFormDialog = true;
   }
 
-  saveTeacher() {
+  async saveTeacher() {
     this.error = '';
     if (this.teacherForm.invalid) {
       this.teacherForm.markAllAsTouched();
@@ -72,54 +86,70 @@ export class Teachers {
       return;
     }
     const form = this.teacherForm.getRawValue();
-    const emailExists = this.teachers().some(teacher =>
-      teacher.email.toLowerCase() === form.email.trim().toLowerCase() &&
-      teacher.id !== this.selectedTeacher?.id
-    );
-    if (emailExists) {
-      this.error = 'Email already exists.';
-      return;
-    }
-    if (!this.selectedTeacher) {
-      if (form.password.length < 8) {
-        this.error = 'Password must be at least 8 characters.';
-        return;
+    this.saving.set(true);
+    try {
+      if (this.selectedTeacher) {
+        await this.adminService.updateTeacher(this.selectedTeacher.id, {
+          firstName: form.firstName.trim(), lastName: form.lastName.trim(),
+          phone: form.phone.trim() || undefined,
+          subject: form.subject, bio: form.bio.trim(),
+          ...(form.password ? { password: form.password } : {}),
+        });
+      } else {
+        const invite = await this.adminService.createTeacherInvite({
+          firstName: form.firstName.trim() || undefined,
+          lastName: form.lastName.trim() || undefined,
+          phone: form.phone.trim() || undefined,
+          subject: form.subject,
+          note: form.bio.trim() || undefined,
+        });
+        if (!invite.signupUrl || !invite.token) {
+          throw new Error('The server created no usable invitation link. Check the API response and APP_FRONTEND_BASE_URL configuration.');
+        }
+        this.inviteUrl = invite.signupUrl;
+        this.inviteExpiresAt = invite.expiresAt;
+        this.inviteCopied = false;
       }
-      if (form.password !== form.confirmPassword) {
-        this.error = 'Passwords do not match.';
-        return;
+      if (this.selectedTeacher) {
+        this.showFormDialog = false;
+        this.selectedTeacher = null;
       }
+    } catch (error) {
+      this.error = this.errorMessage(error, 'Could not save teacher.');
+    } finally { this.saving.set(false); }
+  }
+
+  async copyInviteLink(): Promise<void> {
+    if (!this.inviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(this.inviteUrl);
+      this.inviteCopied = true;
+    } catch {
+      this.error = 'Could not copy automatically. Select and copy the link manually.';
     }
-    const teacher = {
-      firstName: form.firstName.trim(),
-      lastName: form.lastName.trim(),
-      email: form.email.trim(),
-      phone: form.phone.trim() || undefined,
-    };
-    if (!teacher.firstName || !teacher.lastName) {
-      this.error = 'First name and last name are required.';
-      return;
-    }
-    if (this.selectedTeacher) {
-      this.adminService.updateTeacher(this.selectedTeacher.id, teacher);
-    } else {
-      this.adminService.addTeacher(teacher);
-    }
-    this.teacherForm.reset();
-    this.showFormDialog = false;
   }
 
   openDeleteDialog(teacher: AdminTeacher) {
     this.selectedTeacher = teacher;
+    this.error = '';
     this.showDeleteDialog = true;
   }
 
-  deleteTeacher() {
-    if (this.selectedTeacher) {
-      this.adminService.deleteTeacher(this.selectedTeacher.id);
-    }
-    this.showDeleteDialog = false;
-    this.page.set(0);
-    this.selectedTeacher = null;
+  async deleteTeacher() {
+    if (!this.selectedTeacher) return;
+    this.saving.set(true);
+    try {
+      await this.adminService.deleteTeacher(this.selectedTeacher.id);
+      this.showDeleteDialog = false;
+      this.selectedTeacher = null;
+      this.page.set(0);
+    } catch (error) {
+      this.error = this.errorMessage(error, 'Could not delete teacher.');
+    } finally { this.saving.set(false); }
+  }
+
+  private errorMessage(error: unknown, fallback: string): string {
+    const value = error as { error?: { detail?: string; message?: string }; message?: string };
+    return value?.error?.detail ?? value?.error?.message ?? value?.message ?? fallback;
   }
 }

@@ -18,5 +18,8 @@ public record VerifyOtpRequest(
 
     @Schema(description = "OTP purpose (SIGNUP or PASSWORD_RESET)", example = "SIGNUP")
     @NotBlank(message = "Purpose is required.")
-    String purpose
+    String purpose,
+
+    @Schema(description = "Admin-issued teacher invitation token. Must match the token used when requesting the OTP.")
+    String inviteToken
 ) {}

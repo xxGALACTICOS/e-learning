@@ -14,7 +14,9 @@ public record LessonResponse(
         String description,
         @Schema(description = "Lesson type.", example = "TUTORIAL")
         LessonType type,
-        @Schema(description = "Section/module name.", example = "Week 1")
+        @Schema(description = "Section ID.")
+        String sectionId,
+        @Schema(description = "Section name.", example = "Week 1")
         String sectionName,
         @Schema(description = "Lesson position/order within the course.", example = "1")
         Integer position,
@@ -29,6 +31,7 @@ public record LessonResponse(
                 lesson.getName(),
                 lesson.getDescription(),
                 lesson.getType(),
+                lesson.getSectionId(),
                 lesson.getSectionName(),
                 lesson.getPosition(),
                 lesson.getMaterialId(),

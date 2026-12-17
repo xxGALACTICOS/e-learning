@@ -1,11 +1,24 @@
 <app-auth-layout
-  heading="Join Our Family"
-  submitLabel="Sign Up"
-  footerText="Already have an account?"
-  footerLinkText="Log in"
+  [heading]="token ? 'Teacher registration' : 'Join Our Family'"
+  [submitLabel]="success() ? 'Registration complete' : (token ? 'Create teacher account' : 'Sign Up')"
+  [submitDisabled]="inviteLoading() || (token !== null && !inviteValid()) || success()"
+  [footerText]="success() ? 'Your teacher account is ready.' : 'Already have an account?'"
+  [footerLinkText]="success() ? 'Log in now' : 'Log in'"
   footerLink="/login"
   (submitted)="onSubmit()"
 >
+  @if (success()) {
+    <div class="rounded-xl bg-green-50 p-5 text-center text-green-800">
+      <h2 class="font-bold">Your teacher account has been created.</h2>
+      <p class="mt-2 text-sm">You can now log in using your phone number and password.</p>
+    </div>
+  } @else if (inviteLoading()) {
+    <p class="text-center text-sm text-gray-600">Validating your invitation…</p>
+  } @else if (token && !inviteValid()) {
+    <div class="rounded-xl bg-red-50 p-5 text-sm text-red-700" role="alert">
+      {{ error() || 'This invitation is invalid, expired, or has already been used. Please ask the administrator for a new link.' }}
+    </div>
+  } @else {
   <div [formGroup]="form" class="space-y-5">
     <div class="grid grid-cols-2 gap-4">
       <div>
@@ -63,6 +76,25 @@
       }
     </div>
 
+    @if (token) {
+      <div>
+        <label for="teacher-subject" class="mb-2 block text-sm font-semibold text-[#263650]">Subject</label>
+        <select id="teacher-subject" formControlName="subject" class="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-[#263650]">
+          <option value="" disabled>Select your subject</option>
+          <option value="MATHEMATICS">Mathematics</option><option value="ARABIC">Arabic</option>
+          <option value="ENGLISH">English</option><option value="SCIENCE">Science</option>
+          <option value="SOCIAL_STUDIES">Social Studies</option>
+        </select>
+      </div>
+      <div>
+        <label for="teacher-specialization" class="mb-2 block text-sm font-semibold text-[#263650]">Specialization (optional)</label>
+        <input id="teacher-specialization" formControlName="specialization" placeholder="e.g. Algebra and Calculus" class="w-full rounded-lg border border-gray-300 px-4 py-3 text-[#263650]" />
+      </div>
+      <div>
+        <label for="teacher-bio" class="mb-2 block text-sm font-semibold text-[#263650]">Short bio (optional)</label>
+        <textarea id="teacher-bio" rows="3" formControlName="bio" class="w-full rounded-lg border border-gray-300 px-4 py-3 text-[#263650]"></textarea>
+      </div>
+    } @else {
     <div>
       <label for="year" class="mb-2 block text-sm font-semibold text-[#263650]">Year</label>
       <select
@@ -83,6 +115,7 @@
         <p class="mt-1 text-xs text-red-500">{{ yearError }}</p>
       }
     </div>
+    }
 
     <div>
       <label for="password" class="mb-2 block text-sm font-semibold text-[#263650]">Password</label>
@@ -121,7 +154,8 @@
     </div>
 
     @if (error()) {
-      <p class="text-sm text-red-500">{{ error() }}</p>
+      <p class="text-sm text-red-500" role="alert">{{ error() }}</p>
     }
   </div>
+  }
 </app-auth-layout>

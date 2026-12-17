@@ -1,8 +1,8 @@
 package e_learning.demo.teacher;
 
 import e_learning.demo.teacher.dto.TeacherProfileResponse;
-import e_learning.demo.teacher.dto.TeacherRegisterRequest;
-import e_learning.demo.teacher.dto.TeacherRegistrationResponse;
+import e_learning.demo.teacher.dto.TeacherDirectoryResponse;
+import java.util.List;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -25,18 +25,12 @@ public class TeacherController {
 
     private final TeacherService teacherService;
 
-    @PostMapping("/register")
-    @Operation(summary = "Register as a teacher (public)",
-            description = "Public. Submits a teacher registration request (subject to admin approval before login as teacher).")
-    @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Registration submitted", content = @Content(schema = @Schema(implementation = TeacherRegistrationResponse.class))),
-            @ApiResponse(responseCode = "400", description = "Invalid request", content = @Content),
-            @ApiResponse(responseCode = "409", description = "Phone/email already used", content = @Content)
-    })
-    public ResponseEntity<TeacherRegistrationResponse> register(
-            @Valid @RequestBody TeacherRegisterRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(teacherService.register(request));
+    @GetMapping
+    @Operation(summary = "List approved teachers (public)",
+            description = "Returns public profile fields for approved teachers only. Does not expose private contact details.")
+    @ApiResponse(responseCode = "200", description = "Approved teacher directory")
+    public ResponseEntity<List<TeacherDirectoryResponse>> getPublicDirectory() {
+        return ResponseEntity.ok(teacherService.getPublicDirectory());
     }
 
     @GetMapping("/me")

@@ -17,6 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 import e_learning.demo.Upload.UploadConfirmationService;
 import e_learning.demo.Upload.UploadConfirmationService.ConfirmationOutcome;
 import e_learning.demo.Upload.UploadConfirmationService.S3ObjectCreatedEvent;
+import e_learning.demo.Upload.UploadProgressService;
 import e_learning.demo.Webhook.dtos.WebhookResponse;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -31,16 +32,19 @@ public class S3WebhookService {
     private final ObjectMapper objectMapper;
     private final StringRedisTemplate redisTemplate;
     private final UploadConfirmationService uploadConfirmationService;
+    private final UploadProgressService uploadProgressService;
     private final String secret;
 
     public S3WebhookService(
             ObjectMapper objectMapper,
             StringRedisTemplate redisTemplate,
             UploadConfirmationService uploadConfirmationService,
+            UploadProgressService uploadProgressService,
             @Value("${webhook.s3.secret:}") String secret) {
         this.objectMapper = objectMapper;
         this.redisTemplate = redisTemplate;
         this.uploadConfirmationService = uploadConfirmationService;
+        this.uploadProgressService = uploadProgressService;
         this.secret = secret;
     }
 
@@ -82,6 +86,10 @@ public class S3WebhookService {
 
         // Mark event as seen only after successful handling so transient failures can be retried by AWS.
         markSeen(eventId);
+
+        if (outcome.uploadId() != null && outcome.status() != ConfirmationOutcome.Status.IGNORED) {
+            this.uploadProgressService.publishCompleted(outcome.uploadId(), outcome.elapsedMillis(), outcome.lessonId());
+        }
 
         return switch (outcome.status()) {
             case CONFIRMED -> WebhookResponse.confirmed(eventId, false, outcome.lessonId(), outcome.materialId());

@@ -24,21 +24,25 @@
 				space-between="12"
 				breakpoints='{"560":{"slidesPerView":3,"spaceBetween":16},"800":{"slidesPerView":5,"spaceBetween":15},"1100":{"slidesPerView":6,"spaceBetween":24}}'
 			>
-				@for (instructor of instructors; track instructor.name) {
+				@if (loading()) {
+					<swiper-slide><p class="py-8 text-center text-sm text-gray-500">Loading teachers...</p></swiper-slide>
+				} @else if (loadError()) {
+					<swiper-slide><p class="py-8 text-center text-sm text-red-600">Teachers are temporarily unavailable.</p></swiper-slide>
+				} @else {
+				@for (instructor of instructors(); track instructor.id ?? instructor.username) {
 					<swiper-slide class="h-auto">
 						<article class="flex flex-col items-center gap-[.8rem] px-0 pb-2 pt-1">
-							<img
-								class="aspect-square w-[clamp(76px,9vw,112px)] cursor-pointer rounded-full border-4 border-white object-cover shadow-[0_3px_14px_rgb(23_36_59_/_12%)] transition-transform duration-200 hover:scale-105"
-								[src]="instructor.image"
-								[alt]="instructor.name"
-								loading="lazy"
-								[routerLink]="['/instructor', instructor.username]"
-							/>
+							@if (instructor.image) {
+								<img class="aspect-square w-[clamp(76px,9vw,112px)] cursor-pointer rounded-full border-4 border-white object-cover shadow-[0_3px_14px_rgb(23_36_59_/_12%)] transition-transform duration-200 hover:scale-105" [src]="instructor.image" [alt]="instructor.name" loading="lazy" [routerLink]="['/instructor', instructor.username]" />
+							} @else {
+								<div class="grid aspect-square w-[clamp(76px,9vw,112px)] cursor-pointer place-items-center rounded-full border-4 border-white bg-[#e8efff] text-xl font-bold text-[#4378ea] shadow-[0_3px_14px_rgb(23_36_59_/_12%)]" [routerLink]="['/instructor', instructor.username]">{{ instructor.name.charAt(0) }}</div>
+							}
 							<h2 class="m-0 text-center text-[.9rem] font-bold text-[#263650]">
 								{{ instructor.name }}
 							</h2>
 						</article>
 					</swiper-slide>
+				}
 				}
 			</swiper-container>
 

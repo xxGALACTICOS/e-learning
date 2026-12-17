@@ -14,6 +14,5 @@ public class TeacherInvitePublicResponse {
     private String firstName;
     private String lastName;
     private String phone;
-    private String email;
     private SubjectEnum subject;
 }

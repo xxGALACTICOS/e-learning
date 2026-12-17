@@ -36,7 +36,7 @@ public class OtpController {
             @ApiResponse(responseCode = "502", description = "SMS delivery failed", content = @Content)
     })
     public ResponseEntity<OtpResponse> send(@Valid @RequestBody SendOtpRequest request) {
-        OtpResponse response = otpService.send(request.phone(), request.purpose());
+        OtpResponse response = otpService.send(request.phone(), request.purpose(), request.inviteToken());
         return ResponseEntity.ok(response);
     }
 
@@ -52,7 +52,8 @@ public class OtpController {
         String verificationToken = otpService.verify(
             request.phone(),
             request.purpose(),
-            request.code()
+            request.code(),
+            request.inviteToken()
         );
 
         OtpVerificationResponse response = new OtpVerificationResponse(

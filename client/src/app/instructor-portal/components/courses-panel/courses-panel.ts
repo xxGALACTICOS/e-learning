@@ -1,31 +1,28 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { NgIcon, provideIcons } from '@ng-icons/core';
-import { heroPencilSquareMicro, heroTrashMicro, heroXMarkMicro } from '@ng-icons/heroicons/micro';
+import { Router, RouterLink } from '@angular/router';
 import { Course } from '../../../courses/models/course.model';
-import { CourseService } from '../../../courses/services/course.service';
+import { InstructorCourseStore } from '../../../courses/api/instructor-course.store';
 import { ACADEMIC_YEARS } from '../../../data/mock-data';
 import { InstructorPortalService } from '../../services/instructor-portal.service';
 
 @Component({
   selector: 'app-courses-panel',
-  imports: [RouterLink, NgIcon],
-  viewProviders: [
-    provideIcons({
-      heroPencilSquareMicro,
-      heroTrashMicro,
-      heroXMarkMicro,
-    }),
-  ],
+  imports: [RouterLink],
   templateUrl: './courses-panel.html',
 })
 export class CoursesPanel {
-  private readonly courseService = inject(CourseService);
+  readonly courseStore = inject(InstructorCourseStore);
+  private readonly router = inject(Router);
   private readonly portalService = inject(InstructorPortalService);
 
   readonly gradeId = input<string | null>(null);
 
-  readonly courses = this.courseService.courses;
+  readonly courses = this.portalService.courses;
+  readonly gradeCards = computed(() => this.portalService.grades().filter((grade) => grade.courseCount > 0));
+  readonly showGradeCreator = signal(false);
+  readonly selectedNewGrade = signal('3rd Secondary');
+  readonly totalLessons = computed(() => this.gradeCards().reduce((sum, grade) => sum + grade.lessonCount, 0));
+  readonly totalCourses = computed(() => this.gradeCards().reduce((sum, grade) => sum + grade.courseCount, 0));
   readonly visibleCourses = computed(() => {
     const id = this.gradeId();
     if (!id) return this.courses();
@@ -53,6 +50,10 @@ export class CoursesPanel {
   ]);
   readonly statusMessage = signal<string | null>(null);
 
+  constructor() {
+    this.courseStore.loadCourses();
+  }
+
   updateYearFilter(event: Event): void {
     const year = (event.target as HTMLSelectElement).value;
     if (year === '' || this.years().includes(year)) this.selectedYear.set(year);
@@ -65,6 +66,18 @@ export class CoursesPanel {
     }
   }
 
+  openGradeCreator(): void {
+    const first = this.years()[0] ?? '3rd Secondary';
+    this.selectedNewGrade.set(first);
+    this.showGradeCreator.set(true);
+  }
+
+  createGradeWorkspace(): void {
+    const year = this.selectedNewGrade();
+    this.showGradeCreator.set(false);
+    void this.router.navigate(['/instructor-portal', 'courses', 'new'], { queryParams: { year } });
+  }
+
   clearFilters(): void {
     this.selectedYear.set('');
     this.selectedStatus.set('All');
@@ -73,8 +86,10 @@ export class CoursesPanel {
   deleteCourse(course: Course): void {
     if (!window.confirm(`Delete "${course.title}" and all of its content?`)) return;
 
-    this.courseService.deleteCourse(course.id);
-    this.notify(`Removed "${course.title}".`);
+    this.courseStore.deleteCourse(course.id).subscribe({
+      next: () => this.notify(`Removed "${course.title}".`),
+      error: () => this.notify(this.courseStore.error() ?? 'Could not delete this course.'),
+    });
   }
 
   countCourseLectures(course: Course): number {

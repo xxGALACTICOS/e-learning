@@ -27,7 +27,7 @@ public class OpenApiConfig {
                                 - Clear the session with `POST /api/auth/logout`.
 
                                 ## Access control (summary)
-                                - **Public:** `/api/auth/register`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/reset-password`, `/api/auth/otp/**`, `/api/v1/teachers/register`, `/api/v1/webhooks/**`, `/v3/api-docs/**`, `/swagger-ui/**`, `/api/v1/e2e/**`.
+                                - **Public:** `/api/auth/register`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/reset-password`, `/api/auth/otp/**`, `/api/v1/webhooks/**`, `/v3/api-docs/**`, `/swagger-ui/**`, `/api/v1/e2e/**`.
                                 - **Any authenticated user:** `GET /api/auth/me`, `GET /api/v1/courses/*/lessons`, `GET /api/v1/courses/*/lessons/*`.
                                 - **ADMIN:** `/api/v1/admin/**`, `POST /api/v1/access-codes`.
                                 - **TEACHER (approved):** `GET /api/v1/teachers/me`.

@@ -49,7 +49,7 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    @Operation(summary = "Login", description = "Public. Authenticates by phone/email + password and sets the HttpOnly access_token cookie.")
+    @Operation(summary = "Login", description = "Public. Authenticates by phone + password and sets the HttpOnly access_token cookie.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Authenticated; auth cookie set", content = @Content(schema = @Schema(implementation = AuthResponse.class))),
             @ApiResponse(responseCode = "401", description = "Invalid credentials", content = @Content),

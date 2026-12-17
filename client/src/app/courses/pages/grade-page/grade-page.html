@@ -1,0 +1,59 @@
+<div class="min-h-screen bg-[#f5f7fc]">
+  <header class="relative isolate overflow-hidden bg-[#101b35] text-white">
+    <div aria-hidden="true" class="absolute -right-24 -top-44 -z-10 size-[34rem] rounded-full bg-blue-500/25 blur-3xl"></div>
+    <div aria-hidden="true" class="absolute -bottom-48 left-1/4 -z-10 size-[28rem] rounded-full bg-indigo-500/20 blur-3xl"></div>
+    <div class="mx-auto max-w-7xl px-5 pb-14 pt-8 sm:px-8 sm:pb-20">
+      <a routerLink="/" class="inline-flex items-center gap-2 text-sm font-bold text-white/65 transition hover:text-white">← All grades</a>
+      @if (grade(); as grade) {
+        <div class="mt-12 max-w-3xl">
+          <p class="text-xs font-extrabold uppercase tracking-[.24em] text-blue-300">{{ grade.stage }} stage · Grade {{ grade.number }}</p>
+          <h1 class="mt-4 text-4xl font-black tracking-tight sm:text-6xl">{{ grade.label }} <span class="text-blue-300">courses.</span></h1>
+          <p class="mt-5 max-w-xl text-base leading-7 text-white/65 sm:text-lg">Find the right course, explore what you'll learn, and start making progress.</p>
+        </div>
+      }
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
+    <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <p class="text-xs font-extrabold uppercase tracking-[.2em] text-blue-600">Explore the catalogue</p>
+        <h2 class="mt-2 text-2xl font-black tracking-tight text-[#14213d] sm:text-3xl">Courses for your grade</h2>
+        @if (!loading()) {
+          <p class="mt-2 text-sm text-slate-500">{{ courses().length }} {{ courses().length === 1 ? 'course' : 'courses' }} available</p>
+        }
+      </div>
+      <label class="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm sm:max-w-sm">
+        <span aria-hidden="true" class="text-slate-400">⌕</span>
+        <input class="min-w-0 flex-1 bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400" type="search" placeholder="Search courses or subjects..." [value]="search()" (input)="search.set($any($event.target).value)" />
+      </label>
+    </div>
+
+    @if (loading()) {
+      <div class="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+        @for (i of [1,2,3]; track i) { <div class="h-[27rem] animate-pulse rounded-[2rem] bg-white shadow-sm"></div> }
+      </div>
+    } @else if (failed()) {
+      <div class="rounded-3xl border border-rose-100 bg-white p-12 text-center">
+        <p class="font-bold text-slate-800">We couldn't load these courses.</p>
+        <p class="mt-2 text-sm text-slate-500">Please go back and try again.</p>
+        <a routerLink="/" class="mt-5 inline-flex rounded-full bg-[#14213d] px-6 py-3 text-sm font-bold text-white">Back to grades</a>
+      </div>
+    } @else {
+      <div class="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+        @for (course of visibleCourses(); track course.id; let i = $index) {
+          <app-course-card class="block h-full rise" [style.animation-delay.ms]="i * 65"
+            [id]="course.id" [image]="course.coverImage ?? ''" [title]="course.name"
+            [description]="course.description" [subject]="course.subject ?? ''"
+            [year]="grade()?.label ?? ''" [price]="course.price" />
+        } @empty {
+          <div class="col-span-full rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
+            <span class="mx-auto grid size-14 place-items-center rounded-2xl bg-blue-50 text-2xl text-blue-600">⌕</span>
+            <h3 class="mt-5 text-lg font-extrabold text-[#14213d]">{{ search() ? 'No matching courses' : 'No courses published yet' }}</h3>
+            <p class="mt-2 text-sm text-slate-500">{{ search() ? 'Try another course name or subject.' : 'New courses for this grade will appear here.' }}</p>
+          </div>
+        }
+      </div>
+    }
+  </main>
+</div>

@@ -18,5 +18,8 @@ public record CreateCourseRequest(
         Integer price,
 
         @Schema(description = "Optional cover image URL/path.", example = "https://cdn.example.com/covers/algebra.png", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
-        String coverImage) {
+        String coverImage,
+
+        @Schema(description = "Course subject", example = "Mathematics")
+        String subject) {
 }

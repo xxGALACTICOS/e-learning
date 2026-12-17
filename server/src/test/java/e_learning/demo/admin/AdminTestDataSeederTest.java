@@ -23,7 +23,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AdminTestDataSeederTest {
 
     private static final String ADMIN_PHONE = "01099990000";
-    private static final String ADMIN_EMAIL = "admin.postman.test@elearning.local";
     private static final String ADMIN_PASSWORD = "Admin@12345-Test";
 
     @Autowired private UserAccountRepository userRepository;
@@ -47,7 +46,6 @@ class AdminTestDataSeederTest {
             user.setFirstName("Postman");
             user.setLastName("Admin");
             user.setPhone(ADMIN_PHONE);
-            user.setEmail(ADMIN_EMAIL);
             user.setPassword(passwordEncoder.encode(ADMIN_PASSWORD));
             user.setRole(Role.ADMIN);
             user = userRepository.saveAndFlush(user);

@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import e_learning.demo.Course.Course;
 import e_learning.demo.Course.CourseRepository;
+import e_learning.demo.Course.SectionRepository;
 import e_learning.demo.Lesson.Lesson;
 import e_learning.demo.Lesson.LessonRepository;
 import e_learning.demo.Lesson.Types.Attachment.Attachment;
@@ -27,6 +28,7 @@ public class UploadConfirmationService {
     private final PendingUploadRepository pendingUploadRepository;
     private final CourseRepository courseRepository;
     private final LessonRepository lessonRepository;
+    private final SectionRepository sectionRepository;
     private final TutorialRepository tutorialRepository;
     private final AttachmentRepository attachmentRepository;
     private final HomeworkRepository homeworkRepository;
@@ -36,6 +38,7 @@ public class UploadConfirmationService {
             PendingUploadRepository pendingUploadRepository,
             CourseRepository courseRepository,
             LessonRepository lessonRepository,
+            SectionRepository sectionRepository,
             TutorialRepository tutorialRepository,
             AttachmentRepository attachmentRepository,
             HomeworkRepository homeworkRepository,
@@ -43,6 +46,7 @@ public class UploadConfirmationService {
         this.pendingUploadRepository = pendingUploadRepository;
         this.courseRepository = courseRepository;
         this.lessonRepository = lessonRepository;
+        this.sectionRepository = sectionRepository;
         this.tutorialRepository = tutorialRepository;
         this.attachmentRepository = attachmentRepository;
         this.homeworkRepository = homeworkRepository;
@@ -68,22 +72,25 @@ public class UploadConfirmationService {
         }
         if (pending.isConfirmed()) {
             log.info("Pending upload already confirmed objectKey={} lessonId={}", event.objectKey(), pending.getLessonId());
-            return ConfirmationOutcome.alreadyConfirmed(pending.getLessonId(), pending.getMaterialId());
+            return ConfirmationOutcome.alreadyConfirmed(pending.getId(), pending.getLessonId(), pending.getMaterialId(), UploadProgressService.elapsedMillis(pending));
         }
 
         Course course = this.courseRepository.findById(pending.getCourseId())
                 .orElseThrow(() -> new EntityNotFoundException("Course not found: " + pending.getCourseId()));
 
         String materialId = createMaterial(pending, event);
-        Lesson lesson = createLesson(pending, course, materialId);
+        Lesson lesson = pending.getTargetLessonId() == null
+                ? createLesson(pending, course, materialId)
+                : replaceLessonMaterial(pending, course, materialId);
 
         pending.confirm(materialId, lesson.getId(), event.etag());
         this.pendingUploadRepository.save(pending);
+        long elapsedMillis = UploadProgressService.elapsedMillis(pending);
 
         log.info("Confirmed upload objectKey={} materialId={} lessonId={} courseId={}",
                 pending.getObjectKey(), materialId, lesson.getId(), course.getId());
 
-        return ConfirmationOutcome.confirmed(lesson.getId(), materialId);
+        return ConfirmationOutcome.confirmed(pending.getId(), lesson.getId(), materialId, elapsedMillis);
     }
 
     private String createMaterial(PendingUpload pending, S3ObjectCreatedEvent event) {
@@ -105,12 +112,28 @@ public class UploadConfirmationService {
         };
     }
 
+    private Lesson replaceLessonMaterial(PendingUpload pending, Course course, String materialId) {
+        Lesson lesson = lessonRepository.findByIdAndCourseId(pending.getTargetLessonId(), course.getId())
+                .orElseThrow(() -> new EntityNotFoundException("Lesson not found: " + pending.getTargetLessonId()));
+        lesson.setName(pending.getLessonName());
+        lesson.setDescription(pending.getLessonDescription());
+        lesson.setType(pending.getType());
+        lesson.setSection(sectionRepository.findByIdAndCourse_Id(pending.getSectionId(), course.getId())
+                .orElseThrow(() -> new EntityNotFoundException("Section not found: " + pending.getSectionId())));
+        lesson.setPosition(pending.getPosition());
+        lesson.setMaterialId(materialId);
+        Lesson saved = lessonRepository.save(lesson);
+        saved.setCourseId(course.getId());
+        return saved;
+    }
+
     private Lesson createLesson(PendingUpload pending, Course course, String materialId) {
         Lesson lesson = new Lesson(
                 pending.getLessonName(),
                 pending.getLessonDescription(),
                 pending.getType(),
-                pending.getSectionName(),
+                sectionRepository.findByIdAndCourse_Id(pending.getSectionId(), pending.getCourseId())
+                        .orElseThrow(() -> new EntityNotFoundException("Section not found: " + pending.getSectionId())),
                 pending.getPosition(),
                 materialId,
                 course);
@@ -149,8 +172,10 @@ public class UploadConfirmationService {
 
     public record ConfirmationOutcome(
             Status status,
+            String uploadId,
             String lessonId,
             String materialId,
+            long elapsedMillis,
             String reason) {
 
         public enum Status {
@@ -159,16 +184,16 @@ public class UploadConfirmationService {
             IGNORED
         }
 
-        public static ConfirmationOutcome confirmed(String lessonId, String materialId) {
-            return new ConfirmationOutcome(Status.CONFIRMED, lessonId, materialId, null);
+        public static ConfirmationOutcome confirmed(String uploadId, String lessonId, String materialId, long elapsedMillis) {
+            return new ConfirmationOutcome(Status.CONFIRMED, uploadId, lessonId, materialId, elapsedMillis, null);
         }
 
-        public static ConfirmationOutcome alreadyConfirmed(String lessonId, String materialId) {
-            return new ConfirmationOutcome(Status.ALREADY_CONFIRMED, lessonId, materialId, null);
+        public static ConfirmationOutcome alreadyConfirmed(String uploadId, String lessonId, String materialId, long elapsedMillis) {
+            return new ConfirmationOutcome(Status.ALREADY_CONFIRMED, uploadId, lessonId, materialId, elapsedMillis, null);
         }
 
         public static ConfirmationOutcome ignored(String reason) {
-            return new ConfirmationOutcome(Status.IGNORED, null, null, reason);
+            return new ConfirmationOutcome(Status.IGNORED, null, null, null, 0, reason);
         }
     }
 }

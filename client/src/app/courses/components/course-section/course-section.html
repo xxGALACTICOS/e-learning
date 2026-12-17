@@ -1,14 +1,46 @@
-<div class="py-2">
-  <h2 class="px-5 pb-2 pt-4 text-lg font-bold text-[#4378ea] sm:px-8">
-    {{ section.title }}
-  </h2>
+<details class="group/section overflow-hidden rounded-[1.75rem] border border-slate-200/80 bg-white shadow-[0_8px_28px_rgba(15,23,42,.04)] transition open:shadow-[0_18px_45px_rgba(15,23,42,.07)]" [open]="number() === 1">
+  <summary class="flex cursor-pointer list-none items-center gap-4 px-5 py-5 transition hover:bg-slate-50/80 sm:px-6 [&::-webkit-details-marker]:hidden">
+    <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#14213d] text-base font-black text-white shadow-lg shadow-[#14213d]/15">{{ number() < 10 ? '0' + number() : number() }}</span>
+    <span class="min-w-0 flex-1">
+      <span class="block text-base font-extrabold tracking-tight text-[#14213d] sm:text-lg">{{ section().name }}</span>
+      <span class="mt-1 block text-xs font-semibold text-slate-400">{{ section().lessons.length }} {{ section().lessons.length === 1 ? 'lesson' : 'lessons' }} <span class="mx-1">·</span> Learning module {{ number() }}</span>
+    </span>
+    <span aria-hidden="true" class="grid size-9 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-500 transition group-open/section:rotate-180 group-open/section:bg-blue-50 group-open/section:text-blue-600">⌄</span>
+  </summary>
 
-  @for (lecture of section.lectures; track lecture.id; let i = $index) {
-    <app-lecture-row
-      [lecture]="lecture"
-      [courseId]="courseId"
-      [isPurchased]="isPurchased"
-      [alt]="i % 2 === 1"
-    />
-  }
-</div>
+  <div class="border-t border-slate-100 px-4 py-2 sm:px-6">
+    @for (lesson of section().lessons; track lesson.id; let i = $index) {
+      <details class="group/lesson border-b border-slate-100 last:border-0" [open]="i === 0 && number() === 1">
+        <summary class="flex cursor-pointer list-none items-center gap-3 py-4 [&::-webkit-details-marker]:hidden">
+          <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-blue-50 text-xs font-black text-blue-700">{{ i + 1 < 10 ? '0' + (i + 1) : i + 1 }}</span>
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-sm font-extrabold text-slate-800">{{ lesson.name }}</span>
+            <span class="mt-1 block text-[11px] font-semibold text-slate-400">{{ labels[lesson.type] }} material</span>
+          </span>
+          <span aria-hidden="true" class="text-slate-400 transition group-open/lesson:rotate-180">⌄</span>
+        </summary>
+
+        <div class="mb-4 ml-3 border-l-2 border-blue-100 pl-5 sm:ml-4">
+          @if (lesson.description && lesson.description !== lesson.name) {
+            <p class="mb-3 max-w-2xl text-sm leading-6 text-slate-500">{{ lesson.description }}</p>
+          }
+          <div class="flex flex-col gap-3 rounded-2xl bg-[#f6f8fc] p-4 sm:flex-row sm:items-center">
+            <span aria-hidden="true" class="grid size-11 shrink-0 place-items-center rounded-xl"
+              [class]="lesson.type === 'TUTORIAL' ? 'bg-blue-100 text-blue-700' : lesson.type === 'ATTACHMENT' ? 'bg-orange-100 text-orange-700' : lesson.type === 'QUIZ' ? 'bg-violet-100 text-violet-700' : 'bg-emerald-100 text-emerald-700'">
+              {{ lesson.type === 'TUTORIAL' ? '▶' : lesson.type === 'ATTACHMENT' ? '▤' : lesson.type === 'QUIZ' ? '?' : '✎' }}
+            </span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm font-extrabold text-[#14213d]">{{ labels[lesson.type] }}</span>
+              <span class="mt-1 block truncate text-xs text-slate-400">{{ formatSize(lesson.sizeBytes) || (lesson.type === 'TUTORIAL' ? 'Watch the lesson' : lesson.type === 'QUIZ' ? 'Test your understanding' : 'Open lesson material') }}</span>
+            </span>
+            @if (unlocked()) {
+              <a [routerLink]="['/course', courseId(), 'lesson', lesson.id]" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#14213d] px-5 py-3 text-xs font-extrabold text-white transition hover:bg-blue-600">View material <span>→</span></a>
+            } @else {
+              <span class="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-400"><span>⌑</span> Enroll to unlock</span>
+            }
+          </div>
+        </div>
+      </details>
+    }
+  </div>
+</details>

@@ -8,10 +8,11 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
+/** Creates a quiz lesson inside an existing course section. */
 public record CreateQuizRequest(
         @NotBlank String name,
         @NotBlank String description,
-        @NotBlank String sectionName,
+        @NotBlank String sectionId,
         @NotNull @Positive Integer position,
         @NotEmpty @Valid List<QuestionRequest> questions) {
 

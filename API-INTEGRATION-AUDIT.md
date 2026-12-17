@@ -204,3 +204,101 @@ Frontend signup validates password length >= 8. Backend registration additionall
 - No live server requests, browser network traces, or end-to-end test execution were performed.
 - A TypeScript generic such as `http.post<AuthResponse>` does not validate the actual JSON at runtime; the auth mismatch was established by comparing the frontend interface with the backend DTO/controller.
 - No source code, configuration, database, or deployment settings were changed.
+
+
+---
+
+## Implementation update — 2026-12-17
+
+The first instructor course/lesson integration slice has now been implemented on branch `fix/api-integration-contracts`.
+
+### Added frontend API boundary
+
+New files under `client/src/app/courses/api/`:
+
+- `course-api.models.ts`: transport DTOs that mirror the backend course, paginated response, lesson, material, upload-watch response, and request shapes.
+- `course-api.service.ts`: typed HTTP methods for course CRUD, course details, lesson CRUD, materials, and the enrollment-protected watch URL.
+- `course-api.mapper.ts`: explicit mapping from backend grade enums and flat lesson resources into the existing Angular course view model.
+- `instructor-course.store.ts`: instructor-facing state and API orchestration for course listing, detail loading, create/update/delete, and lesson mutations.
+
+### Instructor workflow now connected
+
+- Instructor course listing loads `GET /api/v1/courses` and unwraps Spring's `Page.content`.
+- Course creation, update, and deletion use the real backend endpoints.
+- Opening an instructor course loads `GET /api/v1/courses/{id}` and hydrates the shared UI model.
+- YouTube tutorial creation uses the production course-scoped lesson endpoint with `type: TUTORIAL` and `youtubeUrl`.
+- Lesson metadata update and lesson deletion use the production lesson endpoints.
+- Renaming or deleting a course section/lesson group is translated into updates/deletions of its contained backend lessons.
+- The frontend no longer treats backend DTOs as if they were the richer nested UI model.
+
+### Deliberate adapter behavior
+
+The backend has no persisted Section or Lecture entities. It has ordered lessons with `sectionName` and `position`. The adapter therefore groups backend lessons by `sectionName` and exposes one UI lecture container per section. Empty sections and the lecture container are UI-only until a first lesson is created. The editor prevents creating multiple lecture containers for a backend-backed section.
+
+### Known contract gaps still open
+
+1. **File upload is not yet wired into the instructor editor.** Production uploads must use `POST /api/v1/uploads` with `Idempotency-Key`, PUT the file to the presigned S3 URL, then wait for the S3 webhook to materialize the lesson. The public E2E upload endpoints must not be used.
+2. **Quiz creation is a separate workflow.** It must use `POST /api/v1/courses/{courseId}/quizzes`; the generic lesson endpoint rejects `QUIZ`.
+3. **Article-only content has no backend resource contract.** It is not silently mapped to a lesson.
+4. **Course subject, instructor, and publication status are absent from the backend Course entity/DTO.** The frontend keeps these as UI metadata where possible; publication status is not persisted.
+5. **Student-facing course catalog/detail and watch screens are not yet fully switched to the production API.** The course list/detail management endpoints are currently ADMIN/TEACHER restricted. Student playback must use the STUDENT enrollment-protected `/watch` endpoint.
+6. **Reordering lesson positions and the editor's nested per-lecture subsections still need explicit persistence semantics.**
+
+### Validation after this implementation slice
+
+- Angular production build succeeds.
+- Frontend test suite: 50/50 tests pass.
+- Mapper tests cover grade conversion, flat-lesson grouping/order, and lesson-type mapping.
+- API service tests cover paginated course listing, production lesson creation, and the protected watch URL.
+- No live backend/browser contract test has been run yet; the backend/database must be running for that verification.
+
+### Public homepage discovery integration — 2026-12-17
+
+- Replaced the homepage instructor carousel's `INSTRUCTORS` mock array with `GET /api/v1/teachers`; the backend returns only APPROVED teachers and exposes only public profile fields (name, specialization, bio, subject), never phone/email.
+- Added a read-only public teacher directory endpoint. `/api/v1/teachers/me` remains TEACHER-protected.
+- Replaced the homepage course section's mock-backed `CourseService.publishedCourses` with `GET /api/v1/catalog/courses`, a dedicated public, paginated read-only catalogue endpoint. Existing `/api/v1/courses` management/list endpoints remain role-protected.
+- Homepage sections show loading, empty, and API-error states; they do not silently fall back to demo teacher/course data.
+- Current backend model limitation: `Course` has no publication status and no teacher-owner relationship. Therefore the public catalogue currently exposes all existing course rows, and course cards cannot truthfully display a teacher name or distinguish drafts from published courses. Add explicit publication state and a teacher-course association before enforcing those semantics. Teacher directory only includes APPROVED, non-soft-deleted accounts.
+- Validation: Angular production build succeeded; 25 frontend test files / 50 tests passed; Maven backend compile succeeded. No live API/database test was run in this environment.
+
+## Admin dashboard API integration — 2026-12-17
+
+- Replaced admin mock-backed AdminService collections with HTTP-backed signals and explicit wire DTOs.
+- Dashboard overview now reads GET /api/v1/admin/stats; recent student and teacher tables use the real admin list endpoints.
+- Student directory now reads GET /api/v1/admin/students, including server-provided profile IDs, phone, email, and grade. Removed edit/delete/enrollment UI because the backend currently exposes no admin student mutation or admin student-enrollment listing endpoints; the previous local-only actions falsely implied persistence.
+- Teacher directory now reads GET /api/v1/admin/teachers. Existing teacher update/delete use PATCH/DELETE /api/v1/admin/teachers/{teacherId}. New teacher creation uses the invitation flow described below; the admin no longer chooses or stores a teacher password.
+- Course management now reads the paginated GET /api/v1/courses Page contract and uses POST/PATCH/DELETE /api/v1/courses for create/update/delete. Errors from conflicts/related-record deletion are surfaced rather than mutating local arrays.
+- Access-code batches now load per course from GET /api/v1/access-codes?courseId=...; generation uses POST /api/v1/access-codes/generate. Batch details/export/print use backend-issued codes and usage state.
+- Added loading and error states for admin dashboard, students, teachers, and courses. No fallback to mock admin data.
+- Backend gaps remaining: admin student update/delete endpoints are not present; admin student-to-course enrollment listing/management is not exposed (only student /api/v1/enrollments/me); teacher-to-course ownership is not modeled. Those capabilities remain unavailable rather than being simulated locally.
+- Validation: Angular production build passed. Admin service HTTP tests passed (2/2). Full frontend suite passed: 25 test files / 50 tests. Live authenticated browser/API verification not performed in this pass.
+
+
+### Admin-issued teacher signup invitations — 2026-12-17
+
+- The admin Add Teacher action now creates an invitation with POST /api/v1/admin/teachers/invites and displays the backend-generated signup URL with a copy action. Optional name, phone, email, subject, and internal note can be prefilled; the teacher chooses their own password.
+- The shared frontend route is retained: `/signup` remains student registration, while `/signup?token=...` activates the teacher invitation flow. No separate teacher signup page or route was introduced.
+- The shared signup component validates the token with GET /api/v1/teachers/invites/{token}, prefills available details, and sends invited teachers through the shared OTP screen before completing registration. Student signup continues to use the same OTP flow without an invitation token.
+- Backend-generated URLs now use the agreed `token` query parameter. Invitation tokens are cryptographically random, only their SHA-256 hashes are persisted, and invitations expire after 72 hours by default and can only be completed once. Completion creates the UserAccount and Teacher profile transactionally, hashes the password with the shared PasswordEncoder, and approves the invited teacher. A pessimistic row lock serializes concurrent completion attempts.
+- The invite completion contract currently requires an Egyptian mobile phone number; email is optional. Admin-prefilled phone/email values are enforced during completion. The token is not an authentication session: the teacher creates a password and logs in normally after registration.
+- Validation: Angular development build passed; targeted admin/signup tests passed (2 test files, 3 tests); Maven backend compile passed. Live authenticated browser/API flow has not yet been exercised.
+
+
+### Teacher invitation + OTP registration hardening — 2026-12-17
+
+- Teacher signup now uses the shared OTP endpoints. `POST /api/auth/otp/send` and `/verify` accept the admin-issued `inviteToken` for teacher signup; both endpoints validate the invitation, and the OTP pending Redis record stores `registrationType=TEACHER` plus the invitation hash alongside the OTP digest; student signup stores `registrationType=STUDENT`.
+- OTP verification tickets now encode the registration context: `phone|SIGNUP|STUDENT` for students and `phone|SIGNUP|TEACHER|{inviteHash}` for teachers. Tickets remain single-use and short-lived. Password-reset tickets retain their separate purpose context.
+- `POST /api/v1/teachers/invites/{token}/complete` now requires `verificationToken`, validates/locks the invitation, and consumes a ticket bound to the same phone and invitation before creating the `TEACHER` account and profile.
+- The public legacy `POST /api/v1/teachers/register` path was removed because it created teacher accounts without OTP or an admin invitation.
+- The frontend sends invited teachers through the existing OTP screen and only submits teacher registration after successful OTP verification. Student signup remains unchanged.
+- Admin invite generation now uses a signal-backed loading state and validates the server response contains an invitation ID, token, and shareable signup URL.
+- The admin client supplies its current browser origin when creating an invitation, so the returned signup URL uses the same reachable frontend host. `APP_FRONTEND_BASE_URL` is the fallback for non-browser callers; local development defaults to `http://localhost:4200`.
+
+## Course authoring alignment — 2026-12-17
+
+- Course authoring now keeps `price` on the course and treats it as an integer. The course API also persists `subject`; `description` is the course overview and `coverImage` is optional.
+- The instructor editor renders `Course -> Sections -> Lessons`. It no longer exposes lecture creation, lecture pricing, or lecture descriptions. New section-based lesson routes are used by the editor.
+- The backend represents a section through `Lesson.sectionName`; lesson ordering is sent as `position`. There is no standalone Section table or section endpoint, so an empty section is client-side until its first lesson is created.
+- Lesson types use the backend enum: `TUTORIAL`, `ATTACHMENT`, `QUIZ`, and `HOMEWORK`. YouTube tutorials use the lesson endpoint; file-backed tutorials, attachments, and homework use the presigned `/api/v1/uploads` flow; quizzes use `/api/v1/courses/{courseId}/quizzes` with question payloads.
+- Course catalog/detail and instructor course lists now load from the backend. The `MOCK_COURSES` seed was removed; course API errors no longer fall back to demo courses.
+- The legacy lecture-shaped view model remains only as an internal compatibility adapter for older read-only course components. It is not exposed in the authoring UI or API requests.

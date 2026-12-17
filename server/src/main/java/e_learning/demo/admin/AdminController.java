@@ -41,7 +41,7 @@ public class AdminController {
             @ApiResponse(responseCode = "400", description = "Invalid request", content = @Content),
             @ApiResponse(responseCode = "401", description = "Not authenticated", content = @Content),
             @ApiResponse(responseCode = "403", description = "Not ADMIN", content = @Content),
-            @ApiResponse(responseCode = "409", description = "Conflict (e.g. phone/email already used)", content = @Content)
+            @ApiResponse(responseCode = "409", description = "Conflict (e.g. phone already used)", content = @Content)
     })
     public ResponseEntity<CreateTeacherResponse> createTeacher(
             @Valid @RequestBody CreateTeacherRequest request,

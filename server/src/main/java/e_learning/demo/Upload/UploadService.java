@@ -14,7 +14,9 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 import e_learning.demo.Course.CourseRepository;
+import e_learning.demo.Course.SectionRepository;
 import e_learning.demo.Lesson.LessonType;
+import e_learning.demo.Lesson.LessonRepository;
 import e_learning.demo.Upload.dtos.CreateUploadRequest;
 import e_learning.demo.Upload.dtos.UploadIntent;
 import e_learning.demo.Upload.dtos.UploadResponse;
@@ -37,6 +39,8 @@ public class UploadService {
     private final ObjectMapper objectMapper;
     private final CourseRepository courseRepository;
     private final PendingUploadRepository pendingUploadRepository;
+    private final SectionRepository sectionRepository;
+    private final LessonRepository lessonRepository;
 
     public UploadService(
             S3Presigner s3Presigner,
@@ -44,13 +48,17 @@ public class UploadService {
             StringRedisTemplate redisTemplate,
             ObjectMapper objectMapper,
             CourseRepository courseRepository,
-            PendingUploadRepository pendingUploadRepository) {
+            PendingUploadRepository pendingUploadRepository,
+            SectionRepository sectionRepository,
+            LessonRepository lessonRepository) {
         this.s3Presigner = s3Presigner;
         this.awsProperties = awsProperties;
         this.redisTemplate = redisTemplate;
         this.objectMapper = objectMapper;
         this.courseRepository = courseRepository;
         this.pendingUploadRepository = pendingUploadRepository;
+        this.sectionRepository = sectionRepository;
+        this.lessonRepository = lessonRepository;
     }
 
     @Transactional
@@ -64,6 +72,12 @@ public class UploadService {
         if (!this.courseRepository.existsById(request.courseId())) {
             throw new EntityNotFoundException("Course not found: " + request.courseId());
         }
+        if (this.sectionRepository.findByIdAndCourse_Id(request.sectionId(), request.courseId()).isEmpty()) {
+            throw new EntityNotFoundException("Section not found in this course: " + request.sectionId());
+        }
+        if (request.lessonId() != null && !this.lessonRepository.findByIdAndCourseId(request.lessonId(), request.courseId()).isPresent()) {
+            throw new EntityNotFoundException("Lesson not found in this course: " + request.lessonId());
+        }
         ensureBucketConfigured();
 
         String cacheKey = KEY_PREFIX + idempotencyKey;
@@ -76,8 +90,9 @@ public class UploadService {
                 request.type(),
                 request.lessonName(),
                 request.lessonDescription(),
-                request.sectionName(),
-                request.position());
+                request.sectionId(),
+                request.position(),
+                request.lessonId());
 
         Boolean stored = this.redisTemplate.opsForValue()
                 .setIfAbsent(cacheKey, serialize(proposed), IDEMPOTENCY_TTL);
@@ -102,13 +117,14 @@ public class UploadService {
         // Persist the upload intent so the S3 webhook can confirm it later and
         // create the material + lesson as a single chain.
         final UploadIntent toPersist = effective;
-        this.pendingUploadRepository.findByObjectKey(toPersist.objectKey())
+        PendingUpload pending = this.pendingUploadRepository.findByObjectKey(toPersist.objectKey())
                 .orElseGet(() -> this.pendingUploadRepository.save(toPendingUpload(toPersist)));
 
         String presignedUrl = presignPut(effective.objectKey(), effective.contentType());
         int expiryMinutes = this.awsProperties.s3().presignedUrlExpiryMinutes();
 
         return new UploadResponse(
+                pending.getId(),
                 presignedUrl,
                 effective.objectKey(),
                 "PUT",
@@ -127,8 +143,9 @@ public class UploadService {
                 intent.type(),
                 intent.lessonName(),
                 intent.lessonDescription(),
-                intent.sectionName(),
-                intent.position());
+                intent.sectionId(),
+                intent.position(),
+                intent.lessonId());
     }
 
     private String buildObjectKey(CreateUploadRequest request) {

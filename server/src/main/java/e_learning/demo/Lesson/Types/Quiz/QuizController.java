@@ -5,12 +5,15 @@ import java.net.URI;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import e_learning.demo.Lesson.Types.Quiz.dto.CreateQuizRequest;
 import e_learning.demo.Lesson.Types.Quiz.dto.QuizMaterialResponse;
+import e_learning.demo.Lesson.Types.Quiz.dto.UpdateQuizRequest;
 import e_learning.demo.auth.AuthenticatedUser;
 import e_learning.demo.auth.CurrentUser;
 import e_learning.demo.user.Role;
@@ -33,6 +36,29 @@ public class QuizController {
 
     public QuizController(QuizService quizService) {
         this.quizService = quizService;
+    }
+
+    @GetMapping("/{lessonId}/preview")
+    @Operation(summary = "Preview quiz content as a teacher",
+            description = "Requires ADMIN or TEACHER JWT. Includes correct answers for author review.",
+            security = @SecurityRequirement(name = "cookieAuth"))
+    public ResponseEntity<QuizMaterialResponse> previewQuiz(
+            @PathVariable String courseId,
+            @PathVariable String lessonId,
+            @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser) {
+        currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
+        return ResponseEntity.ok(this.quizService.previewQuiz(courseId, lessonId));
+    }
+
+    @PutMapping("/{lessonId}")
+    @Operation(summary = "Replace quiz questions", description = "Replaces all questions for an existing quiz lesson. Requires ADMIN or TEACHER.", security = @SecurityRequirement(name = "cookieAuth"))
+    public ResponseEntity<QuizMaterialResponse> updateQuiz(
+            @PathVariable String courseId,
+            @PathVariable String lessonId,
+            @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser,
+            @Valid @RequestBody UpdateQuizRequest request) {
+        currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
+        return ResponseEntity.ok(this.quizService.updateQuiz(courseId, lessonId, request));
     }
 
     @PostMapping

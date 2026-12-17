@@ -38,10 +38,10 @@ public class AuthService {
 
     @Transactional
     public AuthResult register(RegisterRequest request) {
-        otpService.consumeVerificationTicket(
+        otpService.consumeSignupVerificationTicket(
             request.getVerificationToken(),
             request.getPhone(),
-            OtpPurpose.SIGNUP
+            null
         );
 
         if (userRepository.existsByPhone(request.getPhone())) {
@@ -68,10 +68,8 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public AuthResult login(LoginRequest request) {
-        String identifier = request.getIdentifier().trim();
-        UserAccount user = (identifier.contains("@")
-            ? userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(identifier)
-            : userRepository.findByPhoneAndDeletedAtIsNull(identifier))
+        String phone = request.getPhone().trim();
+        UserAccount user = userRepository.findByPhoneAndDeletedAtIsNull(phone)
             .orElseThrow(this::invalidCredentials);
 
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
@@ -147,7 +145,7 @@ public class AuthService {
     private ResponseStatusException invalidCredentials() {
         return new ResponseStatusException(
             HttpStatus.UNAUTHORIZED,
-            "Invalid email, phone or password."
+            "Invalid phone number or password."
         );
     }
 

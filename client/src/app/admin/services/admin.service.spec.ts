@@ -1,64 +1,60 @@
-﻿import { describe, it, expect, beforeEach } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AdminService } from './admin.service';
 
 describe('AdminService', () => {
   let service: AdminService;
-  beforeEach(() => { service = new AdminService(); });
+  let http: HttpTestingController;
 
-  it('adds, updates and deletes teachers without reusing IDs', () => {
-    const data = { firstName: 'Test', lastName: 'Teacher', email: 'test@example.com' };
-    service.addTeacher(data);
-    const teacher = service.teachers().at(-1)!;
-    service.updateTeacher(teacher.id, { ...data, firstName: 'Updated' });
-    expect(service.getTeacherById(teacher.id)?.firstName).toBe('Updated');
-    service.deleteTeacher(teacher.id);
-    expect(service.getTeacherById(teacher.id)).toBeUndefined();
-    service.addTeacher(data);
-    expect(service.teachers().at(-1)!.id).toBeGreaterThan(teacher.id);
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    service = TestBed.inject(AdminService);
+    http = TestBed.inject(HttpTestingController);
   });
 
-  it('prevents duplicate and invalid enrollments', () => {
-    expect(service.enrollStudent(1, '1')).not.toBe('');
-    expect(service.enrollStudent(-1, '1')).not.toBe('');
-    expect(service.enrollStudent(1, 'missing')).not.toBe('');
-    expect(service.enrollStudent(1, '2')).toBe('');
-    expect(service.getStudentCourses(1).some(e => e.courseId === '2')).toBe(true);
+  afterEach(() => http.verify());
+
+  async function flushInitialRequests() {
+    http.expectOne('/api/v1/admin/stats').flush({ totalStudents: 2, totalTeachers: 1, totalCourses: 3, pendingTeachers: 1 });
+    http.expectOne('/api/v1/admin/students').flush([
+      { id: 10, firstName: 'Student', lastName: 'One', phone: '01000000000', year: 'SEC_1' },
+    ]);
+    http.expectOne('/api/v1/admin/teachers').flush([
+      { teacherId: 20, userId: 30, firstName: 'Teacher', lastName: 'One', phone: '01000000001', specialization: 'MATHEMATICS', bio: null, status: 'APPROVED', registeredAt: null },
+    ]);
+    http.expectOne(request => request.url === '/api/v1/courses' && request.params.get('size') === '100').flush({
+      content: [{ id: 'course-1', name: 'Algebra', description: 'Basics', grade: 'SEC_1', price: 100, coverImage: null, createdAt: null }],
+      totalElements: 1, totalPages: 1, number: 0, size: 100,
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    http.expectOne(request => request.url === '/api/v1/access-codes' && request.params.get('courseId') === 'course-1').flush([]);
+    await Promise.resolve();
+  }
+
+  it('loads dashboard stats and real admin directory data', async () => {
+    await flushInitialRequests();
+    expect(service.stats()?.totalStudents).toBe(2);
+    expect(service.students()[0].id).toBe(10);
+    expect(service.teachers()[0].id).toBe(20);
+    expect(service.courses()[0].name).toBe('Algebra');
+    expect(service.batches()).toEqual([]);
   });
 
-  it('removes enrollments when deleting a student', () => {
-    service.deleteStudent(1);
-    expect(service.getStudentById(1)).toBeUndefined();
-    expect(service.getStudentCourses(1)).toHaveLength(0);
-  });
-
-  it('updates and deletes an unassigned course and protects enrolled courses', () => {
-    const data = { name: 'Test course', description: 'Test', grade: 'SEC_1', price: 100, coverImage: null };
-    service.addCourse(data);
-    const course = service.courses().at(-1)!;
-    service.updateCourse(course.id, { ...data, price: 150 });
-    expect(service.getCourseById(course.id)?.price).toBe(150);
-    service.generateCodes(course.id, 2);
-    expect(service.deleteCourse(course.id)).toBe('');
-    expect(service.getCourseById(course.id)).toBeUndefined();
-    expect(service.codes().some(c => c.courseId === course.id)).toBe(false);
-    expect(service.deleteCourse('1')).not.toBe('');
-  });
-
-  it('generates unique unused codes and rejects invalid requests', () => {
-    const initial = service.codes().length;
-    service.generateCodes('1', 100);
-    service.generateCodes('2', 10);
-    const codes = service.codes();
-    expect(codes).toHaveLength(initial + 110);
-    expect(service.batches()).toHaveLength(2);
-    expect(new Set(codes.map(c => c.code)).size).toBe(codes.length);
-    expect(codes.slice(0, 110).every(c => c.usedBy === null && c.usedAt === null && c.usedLectureId === null)).toBe(true);
-    service.generateCodes('1', 1001);
-    service.generateCodes('missing', 1);
-    service.generateCodes('1', 1.5);
-    expect(service.codes()).toHaveLength(initial + 110);
+  it('creates a teacher invitation and returns the shareable signup URL', async () => {
+    await flushInitialRequests();
+    const request = service.createTeacherInvite({ firstName: 'New', subject: 'ENGLISH' });
+    const inviteRequest = http.expectOne('/api/v1/admin/teachers/invites');
+    expect(inviteRequest.request.body.frontendBaseUrl).toBe(window.location.origin);
+    inviteRequest.flush({
+      inviteId: 'invite-1', token: 'opaque-token',
+      signupUrl: 'http://localhost:4200/signup?token=opaque-token',
+      expiresAt: '2026-12-20T12:00:00',
+    });
+    const invite = await request;
+    expect(invite.inviteId).toBe('invite-1');
+    expect(invite.signupUrl).toBe('http://localhost:4200/signup?token=opaque-token');
   });
 });
-
-
-

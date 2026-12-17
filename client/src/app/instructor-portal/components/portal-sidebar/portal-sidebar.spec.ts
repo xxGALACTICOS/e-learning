@@ -38,7 +38,6 @@ describe('PortalSidebar', () => {
     );
 
     http.expectOne('/api/auth/register').flush({
-      token: 'test-jwt-token',
       id: 1,
       firstName: 'Maya',
       lastName: 'Hassan',
@@ -51,6 +50,8 @@ describe('PortalSidebar', () => {
     const button = (fixture.nativeElement as HTMLElement).querySelector('button');
     expect(button?.textContent).toContain('Log out');
     button?.click();
+    http.expectOne('/api/auth/logout').flush(null);
+    await fixture.whenStable();
 
     expect(auth.isLoggedIn()).toBe(false);
     expect(navigateSpy).toHaveBeenCalledWith('/');

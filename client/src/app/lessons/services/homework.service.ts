@@ -1,5 +1,4 @@
 import { Injectable, signal } from '@angular/core';
-import { MOCK_HOMEWORK_SUBMISSIONS } from '../../data/mock-data';
 import { HomeworkSubmission, HomeworkUploadInput } from '../models/homework.model';
 
 function formatTimestamp(date = new Date()): string {
@@ -21,9 +20,7 @@ function submissionId(): string {
   providedIn: 'root',
 })
 export class HomeworkService {
-  private readonly submissionsState = signal<HomeworkSubmission[]>(
-    structuredClone(MOCK_HOMEWORK_SUBMISSIONS),
-  );
+  private readonly submissionsState = signal<HomeworkSubmission[]>([]);
 
   readonly submissions = this.submissionsState.asReadonly();
 

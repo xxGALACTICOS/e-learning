@@ -41,31 +41,20 @@ describe('InstructorPortalService', () => {
     );
     expect(courseService.updateSection(created.id, section!.id, '  ')).toBe(false);
 
-    const lecture = courseService.addLecture(created.id, section!.id, {
-      title: 'Antiderivatives',
-      description: 'Core rules',
-      price: 60,
-    });
-    expect(lecture).toBeTruthy();
-    expect(
-      courseService.updateLecture(created.id, section!.id, lecture!.id, {
-        title: 'Antiderivative Rules',
-        description: 'Core rules and examples',
-        price: null,
-      }),
-    ).toBe(true);
+    const lessonContainer = section!.lectures[0];
+    expect(lessonContainer).toBeTruthy();
 
-    const material = courseService.addLessonItem(created.id, lecture!.id, {
+    const material = courseService.addLessonItem(created.id, lessonContainer.id, {
       type: 'video',
       title: 'Power rule in reverse',
       duration: 18,
     });
-    const quiz = courseService.addLessonItem(created.id, lecture!.id, {
+    const quiz = courseService.addLessonItem(created.id, lessonContainer.id, {
       type: 'quiz',
       title: 'Antiderivatives checkpoint',
       duration: 12,
     });
-    const pdf = courseService.addLessonItem(created.id, lecture!.id, {
+    const pdf = courseService.addLessonItem(created.id, lessonContainer.id, {
       type: 'pdf',
       title: 'Integration formula sheet',
       duration: 8,
@@ -83,14 +72,13 @@ describe('InstructorPortalService', () => {
     });
 
     const updatedCourse = courseService.getCourseById(created.id);
-    const updatedLecture = updatedCourse?.sections[1].lectures[0];
-    expect(updatedCourse?.sections[1].title).toBe('Integration Techniques');
-    expect(updatedLecture?.title).toBe('Antiderivative Rules');
-    expect(updatedLecture?.items.length).toBe(3);
-    expect(updatedLecture?.duration).toBe('38m');
+    const updatedSection = updatedCourse?.sections[1];
+    const updatedLessons = updatedSection?.lectures[0].items ?? [];
+    expect(updatedSection?.title).toBe('Integration Techniques');
+    expect(updatedLessons.length).toBe(3);
 
-    courseService.updateLessonItem(created.id, lecture!.id, material!.id, { title: 'Power rule' });
-    courseService.toggleLessonItemStatus(created.id, lecture!.id, material!.id);
+    courseService.updateLessonItem(created.id, lessonContainer.id, material!.id, { title: 'Power rule' });
+    courseService.toggleLessonItemStatus(created.id, lessonContainer.id, material!.id);
     expect(
       courseService
         .getCourseById(created.id)
@@ -102,51 +90,16 @@ describe('InstructorPortalService', () => {
     expect(courseService.getCourseById(created.id)?.sections).toHaveLength(1);
   });
 
-  it('creates and administers assessments and grades student submissions', () => {
-    const pendingBefore = portalService.pendingSubmissionsCount();
-
-    const assessment = portalService.createAssessment({
-      courseId: '1',
-      title: 'Derivatives Checkpoint',
-      type: 'Quiz',
-      dueDate: 'Dec 29, 2026',
-      durationMinutes: 20,
-      maxScore: 25,
-      status: 'Draft',
-    });
-
-    expect(assessment).toBeTruthy();
-    expect(assessment?.status).toBe('Draft');
-
-    const question = portalService.addQuestion(assessment!.id, {
-      prompt: 'What is d/dx(x^2)?',
-      points: 25,
-      options: ['x', '2x', 'x^2'],
-      correctOptionIndex: 1,
-    });
-    expect(question).toBeTruthy();
-
-    portalService.setAssessmentStatus(assessment!.id, 'Published');
-    const refreshed = portalService.assessments().find((a) => a.id === assessment!.id);
-    expect(refreshed?.status).toBe('Published');
-    expect(refreshed?.questions.length).toBe(1);
-
-    const pendingSubmission = portalService.submissions().find((s) => s.status === 'Pending');
-    expect(pendingSubmission).toBeTruthy();
-
-    const graded = portalService.gradeSubmission(
-      pendingSubmission!.id,
-      pendingSubmission!.maxScore - 1,
-      'Great work!',
-    );
-    expect(graded).toBe(true);
-    expect(portalService.pendingSubmissionsCount()).toBe(pendingBefore - 1);
+  it('does not seed mock assessments or student submissions', () => {
+    expect(portalService.assessments()).toEqual([]);
+    expect(portalService.submissions()).toEqual([]);
+    expect(portalService.pendingSubmissionsCount()).toBe(0);
   });
 
-  it('exposes student progress and engagement metrics', () => {
-    expect(portalService.studentProgress().length).toBeGreaterThan(0);
-    expect(portalService.averageCompletion()).toBeGreaterThan(0);
-    expect(portalService.atRiskCount()).toBeGreaterThan(0);
+  it('does not seed mock student progress or engagement metrics', () => {
+    expect(portalService.studentProgress()).toEqual([]);
+    expect(portalService.averageCompletion()).toBe(0);
+    expect(portalService.atRiskCount()).toBe(0);
   });
 
   it('adds a grade track and rejects duplicate names', () => {

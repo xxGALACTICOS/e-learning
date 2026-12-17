@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -15,18 +16,31 @@ import {
 } from '@ng-icons/heroicons/micro';
 import { map } from 'rxjs';
 import { CourseService, CreateLessonItemInput } from '../../../courses/services/course.service';
+import { Section } from '../../../courses/models/course-section.model';
+import { CourseApiService } from '../../../courses/api/course-api.service';
+import { InstructorCourseStore } from '../../../courses/api/instructor-course.store';
 import {
-  ContentPublishStatus,
   LessonEditorType,
   LessonItem,
 } from '../../../lessons/models/lesson.model';
-import { QuizDurationControl } from '../../../quiz/components/quiz-duration-control/quiz-duration-control';
 import { QuizWorkspace } from '../../../quiz/components/quiz-workspace/quiz-workspace';
 import { QuizService } from '../../../quiz/services/quiz.service';
 import { PortalBreadcrumbs } from '../../components/portal-breadcrumbs/portal-breadcrumbs';
 import type { PortalBreadcrumb } from '../../components/portal-breadcrumbs/portal-breadcrumbs';
 
 type VideoSourceMode = 'link' | 'upload';
+
+type LessonLoadState = 'idle' | 'loading' | 'ready' | 'not-found' | 'error';
+
+type EditorViewState =
+  | 'loading-course'
+  | 'course-not-found'
+  | 'request-failed'
+  | 'section-not-found'
+  | 'loading-lesson'
+  | 'lesson-not-found'
+  | 'ready-create'
+  | 'ready-edit';
 
 interface ParsedVideoLink {
   kind: 'youtube' | 'file' | 'invalid';
@@ -75,6 +89,8 @@ const TYPE_META: Record<
 
 function toEditorType(value: string | null | undefined): LessonEditorType {
   if (value === 'quiz') return 'quiz';
+  if (value === 'tutorial') return 'video';
+  if (value === 'attachment') return 'article';
   if (value === 'homework') return 'homework';
   if (value === 'article' || value === 'pdf') return 'article';
   return 'video';
@@ -82,7 +98,7 @@ function toEditorType(value: string | null | undefined): LessonEditorType {
 
 @Component({
   selector: 'app-lesson-item-editor-page',
-  imports: [ReactiveFormsModule, NgIcon, QuizWorkspace, QuizDurationControl, PortalBreadcrumbs],
+  imports: [ReactiveFormsModule, NgIcon, QuizWorkspace, PortalBreadcrumbs],
   viewProviders: [
     provideIcons({
       heroArrowUpTrayMicro,
@@ -101,15 +117,17 @@ export class LessonItemEditorPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly courseService = inject(CourseService);
+  private readonly courseStore = inject(InstructorCourseStore);
+  private readonly courseApi = inject(CourseApiService);
   private readonly quizService = inject(QuizService);
 
   readonly courseId = toSignal(this.route.paramMap.pipe(map((params) => params.get('courseId'))), {
     initialValue: this.route.snapshot.paramMap.get('courseId'),
   });
-  readonly lectureId = toSignal(
-    this.route.paramMap.pipe(map((params) => params.get('lectureId'))),
-    { initialValue: this.route.snapshot.paramMap.get('lectureId') },
-  );
+  // The route carries the persisted section ID.
+  readonly sectionId = toSignal(this.route.paramMap.pipe(map((params) => params.get('sectionId'))), {
+    initialValue: this.route.snapshot.paramMap.get('sectionId'),
+  });
   readonly lessonId = toSignal(this.route.paramMap.pipe(map((params) => params.get('lessonId'))), {
     initialValue: this.route.snapshot.paramMap.get('lessonId'),
   });
@@ -117,25 +135,22 @@ export class LessonItemEditorPage {
     this.route.paramMap.pipe(map((params) => params.get('type'))),
     { initialValue: this.route.snapshot.paramMap.get('type') },
   );
-  private readonly sectionParam = this.route.snapshot.queryParamMap.get('section');
 
   readonly course = computed(() => {
     const id = this.courseId();
     return id ? (this.courseService.getCourseById(id) ?? null) : null;
   });
-  readonly lecture = computed(() => {
-    const lectureId = this.lectureId();
-    if (!lectureId) return null;
-    for (const section of this.course()?.sections ?? []) {
-      const lecture = section.lectures.find((entry) => entry.id === lectureId);
-      if (lecture) return lecture;
-    }
-    return null;
+  readonly section = computed<Section | null>(() => {
+    const sectionId = this.sectionId();
+    if (!sectionId) return null;
+    return this.course()?.sections.find((entry) => entry.id === sectionId) ?? null;
   });
+  readonly sectionItems = computed(() => this.section()?.lectures[0]?.items ?? []);
+  readonly lecture = computed(() => this.section()?.lectures[0] ?? null);
   readonly existingItem = computed<LessonItem | null>(() => {
     const lessonId = this.lessonId();
     if (!lessonId) return null;
-    return this.lecture()?.items.find((item) => item.id === lessonId) ?? null;
+    return this.sectionItems().find((item) => item.id === lessonId) ?? null;
   });
 
   readonly editorType = computed<LessonEditorType>(() => {
@@ -144,10 +159,33 @@ export class LessonItemEditorPage {
     return toEditorType(this.typeParam());
   });
   readonly typeMeta = computed(() => TYPE_META[this.editorType()]);
-  readonly isEditing = computed(() => !!this.existingItem());
-  readonly notFound = computed(
-    () => !this.course() || !this.lecture() || (!!this.lessonId() && !this.existingItem()),
-  );
+  readonly isEditing = computed(() => !!this.lessonId());
+
+  private readonly lessonState = signal<LessonLoadState>('idle');
+  readonly viewState = computed<EditorViewState>(() => {
+    const courseId = this.courseId();
+    if (!courseId) return 'course-not-found';
+
+    // Even when a course is present in the shared cache, wait for this editor's own load to
+    // finish before deciding that a section or lesson is missing.
+    const courseState = this.courseStore.courseState(courseId);
+    if (courseState === 'not-found') return 'course-not-found';
+    if (courseState === 'error') return 'request-failed';
+    if (courseState !== 'ready') return 'loading-course';
+
+    const course = this.course();
+    if (!course) return 'loading-course';
+    if (!this.sectionId() || !this.section()) return 'section-not-found';
+
+    const lessonId = this.lessonId();
+    if (!lessonId) return 'ready-create';
+
+    const state = this.lessonState();
+    if (state === 'not-found') return 'lesson-not-found';
+    if (state === 'error') return 'request-failed';
+    if (state !== 'ready' || !this.existingItem()) return 'loading-lesson';
+    return 'ready-edit';
+  });
 
   readonly breadcrumbs = computed<PortalBreadcrumb[]>(() => {
     const courseId = this.courseId();
@@ -158,29 +196,33 @@ export class LessonItemEditorPage {
         link: `/instructor-portal/courses/${courseId}`,
       });
     }
-    const lecture = this.lecture();
-    if (lecture) items.push({ label: lecture.title });
+    const section = this.section();
+    if (section) items.push({ label: section.title });
     items.push({
       label: `${this.isEditing() ? 'Edit' : 'New'} ${this.typeMeta().label.toLowerCase()}`,
     });
     return items;
   });
 
+  private readonly loadedQuiz = signal<import('../../../quiz/models/quiz.model').Quiz | null>(null);
   readonly questions = this.quizService.questions;
   readonly totalPoints = this.quizService.totalPoints;
 
   readonly videoMode = signal<VideoSourceMode>('link');
+  readonly videoFile = signal<File | null>(null);
+  readonly homeworkFile = signal<File | null>(null);
   readonly videoFileName = signal('');
   readonly videoFileSize = signal('');
+  readonly articleFile = signal<File | null>(null);
   readonly articleFileName = signal('');
   readonly articleFileSize = signal('');
+  readonly uploadProgress = signal<number | null>(null);
+  readonly uploadStage = signal<'idle' | 'preparing' | 'transferring' | 'processing' | 'complete'>('idle');
+  readonly uploadElapsedMs = signal<number | null>(null);
+  private uploadEvents: EventSource | null = null;
 
   readonly form = new FormGroup({
     title: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    duration: new FormControl(TYPE_META.video.defaultDuration, {
-      nonNullable: true,
-      validators: [Validators.required, Validators.min(1)],
-    }),
     videoLink: new FormControl('', { nonNullable: true }),
     videoUrl: new FormControl('', { nonNullable: true }),
     articleContent: new FormControl('', { nonNullable: true }),
@@ -195,12 +237,75 @@ export class LessonItemEditorPage {
       nonNullable: true,
       validators: [Validators.min(0), Validators.max(100)],
     }),
-    status: new FormControl<ContentPublishStatus>('Published', { nonNullable: true }),
   });
   readonly formError = signal<string | null>(null);
+  private formInitializedKey: string | null = null;
 
   constructor() {
-    this.initialize();
+    effect(() => {
+      const courseId = this.courseId();
+      if (courseId) this.courseStore.loadCourse(courseId);
+    });
+
+    // Editing retrieves the lesson by its actual id. A new-lesson route has no lesson id, so
+    // no lesson GET is ever issued for it.
+    effect(() => {
+      const courseId = this.courseId();
+      const lessonId = this.lessonId();
+      if (!courseId || !lessonId) return;
+      if (this.courseStore.courseState(courseId) !== 'ready') return;
+      if (this.lessonState() !== 'idle') return;
+      this.lessonState.set('loading');
+      this.courseApi.getLesson(courseId, lessonId).subscribe({
+        next: () => {
+          const item = this.existingItem();
+          if (!item) { this.lessonState.set('not-found'); return; }
+          if (item.type !== 'quiz') { this.lessonState.set('ready'); return; }
+          this.courseApi.getQuizPreview(courseId, lessonId).subscribe({
+            next: (apiQuiz) => {
+              const questions = apiQuiz.questions.map((question, questionIndex) => {
+                const choices = question.choices.map((choice, choiceIndex) => ({
+                  id: `choice-${questionIndex}-${choiceIndex}`,
+                  label: String.fromCharCode(65 + choiceIndex),
+                  text: choice,
+                }));
+                return {
+                  id: `question-${questionIndex}`,
+                  prompt: question.question,
+                  imageUrl: null,
+                  points: 1,
+                  choices,
+                  correctChoiceId: choices.find((choice) => choice.text === question.correctAnswer)?.id ?? null,
+                };
+              });
+              this.loadedQuiz.set({
+                id: apiQuiz.id,
+                title: apiQuiz.name,
+                courseTitle: this.course()?.title ?? '',
+                durationSeconds: 1800,
+                questions,
+              });
+              this.lessonState.set('ready');
+            },
+            error: () => this.lessonState.set('error'),
+          });
+        },
+        error: (error: unknown) => {
+          this.lessonState.set(
+            error instanceof HttpErrorResponse && error.status === 404 ? 'not-found' : 'error',
+          );
+        },
+      });
+    });
+
+    effect(() => {
+      const state = this.viewState();
+      const key = `${this.courseId()}|${this.sectionId()}|${this.lessonId() ?? 'new'}`;
+      if ((state === 'ready-create' || state === 'ready-edit') && this.formInitializedKey !== key) {
+        this.formInitializedKey = key;
+        this.initialize();
+      }
+    });
   }
 
   private initialize(): void {
@@ -208,23 +313,23 @@ export class LessonItemEditorPage {
     const item = this.existingItem();
     const lecture = this.lecture();
     const course = this.course();
-    const meta = TYPE_META[type];
 
     if (type === 'quiz') {
-      if (item?.quiz) {
+      const loadedQuiz = this.loadedQuiz();
+      if (loadedQuiz) {
+        this.quizService.loadQuiz(loadedQuiz);
+      } else if (item?.quiz) {
         this.quizService.loadQuiz(item.quiz);
       } else {
         const title = item?.title ?? `${lecture?.title ?? 'Lesson'} quiz`;
         this.quizService.startNewQuiz(
           title,
           course?.title ?? '',
-          item?.duration ?? TYPE_META.quiz.defaultDuration,
+          TYPE_META.quiz.defaultDuration,
         );
       }
     }
 
-    const quizDuration = Math.max(1, Math.round(this.quizService.quiz().durationSeconds / 60));
-    const duration = type === 'quiz' ? quizDuration : (item?.duration ?? meta.defaultDuration);
 
     if (type === 'video' && item?.videoUrl) {
       if (item.videoUrl.startsWith('blob:')) {
@@ -245,7 +350,6 @@ export class LessonItemEditorPage {
 
     this.form.reset({
       title: item?.title ?? (type === 'quiz' ? `${lecture?.title ?? 'Lesson'} quiz` : ''),
-      duration,
       videoLink: item?.videoId ? `https://www.youtube.com/watch?v=${item.videoId}` : linkedVideoUrl,
       videoUrl: item?.videoUrl ?? '',
       articleContent: item?.articleContent ?? '',
@@ -254,20 +358,7 @@ export class LessonItemEditorPage {
       dueDate: item?.dueDate ?? '',
       maxScore: item?.maxScore ?? 20,
       passScore: item?.passScore ?? 70,
-      status: item?.status ?? 'Published',
     });
-  }
-
-  syncQuizDuration(): void {
-    const parsed = Number(this.form.controls.duration.value);
-    if (!Number.isFinite(parsed)) return;
-    this.quizService.setDurationMinutes(parsed);
-  }
-
-  setDurationMinutes(minutes: number): void {
-    const safe = Math.min(240, Math.max(1, Math.round(minutes)));
-    this.form.controls.duration.setValue(safe, { emitEvent: false });
-    this.quizService.setDurationMinutes(safe);
   }
 
   setVideoMode(mode: VideoSourceMode): void {
@@ -313,12 +404,14 @@ export class LessonItemEditorPage {
       return;
     }
     this.formError.set(null);
+    this.videoFile.set(file);
     this.form.controls.videoUrl.setValue(URL.createObjectURL(file));
     this.videoFileName.set(file.name);
     this.videoFileSize.set(formatBytes(file.size));
   }
 
   removeVideoFile(): void {
+    this.videoFile.set(null);
     this.form.controls.videoUrl.setValue('');
     this.videoFileName.set('');
     this.videoFileSize.set('');
@@ -352,15 +445,31 @@ export class LessonItemEditorPage {
       return;
     }
     this.formError.set(null);
+    this.articleFile.set(file);
     this.form.controls.articleFileUrl.setValue(URL.createObjectURL(file));
     this.articleFileName.set(file.name);
     this.articleFileSize.set(formatBytes(file.size));
   }
 
   removeArticleFile(): void {
+    this.articleFile.set(null);
     this.form.controls.articleFileUrl.setValue('');
     this.articleFileName.set('');
     this.articleFileSize.set('');
+  }
+
+  onHomeworkFileInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    if (file && (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) {
+      this.formError.set('Homework submissions must be a PDF.');
+    } else if (file && file.size > 10 * 1024 * 1024) {
+      this.formError.set('PDFs must be 10 MB or smaller.');
+    } else {
+      this.homeworkFile.set(file);
+      this.formError.set(null);
+    }
+    input.value = '';
   }
 
   save(): void {
@@ -373,12 +482,10 @@ export class LessonItemEditorPage {
     }
 
     const course = this.course();
-    const lecture = this.lecture();
-    if (!course || !lecture) return;
+    if (!course || !this.section()) return;
 
     const type = this.editorType();
     if (type === 'quiz') {
-      this.syncQuizDuration();
       const problem = this.validateQuiz();
       if (problem) {
         this.formError.set(problem);
@@ -389,13 +496,13 @@ export class LessonItemEditorPage {
       const quiz = structuredClone(this.quizService.quiz());
       quiz.title = title;
       quiz.courseTitle = course.title;
-      this.persist(course.id, lecture.id, {
+      this.persist(course.id, {
         type: 'quiz',
         title,
-        duration: Math.max(1, Math.round(quiz.durationSeconds / 60)),
+        duration: TYPE_META.quiz.defaultDuration,
         questionCount: quiz.questions.length,
         passScore: this.form.controls.passScore.value,
-        status: this.form.controls.status.value,
+        status: 'Published',
         quiz,
       });
       return;
@@ -408,51 +515,52 @@ export class LessonItemEditorPage {
         return;
       }
 
-      this.persist(course.id, lecture.id, {
+      this.persist(course.id, {
         type: 'video',
         title,
-        duration: Math.max(1, Math.round(this.form.controls.duration.value || 10)),
+        duration: TYPE_META.video.defaultDuration,
         videoId: video.videoId,
         videoUrl: video.videoUrl,
         fileName: video.fileName,
         fileSize: video.fileSize,
-        status: this.form.controls.status.value,
+        status: 'Published',
       });
       return;
     }
 
     if (type === 'homework') {
+      if (!this.isEditing() && !this.homeworkFile()) {
+        this.formError.set('Attach the homework PDF before saving.');
+        return;
+      }
       const instructions = this.form.controls.instructions.value.trim();
       const dueDate = this.form.controls.dueDate.value.trim();
 
-      this.persist(course.id, lecture.id, {
+      this.persist(course.id, {
         type: 'homework',
         title,
-        duration: 1,
+        duration: TYPE_META.homework.defaultDuration,
         instructions: instructions || undefined,
         dueDate: dueDate || undefined,
         maxScore: Math.max(1, Math.round(this.form.controls.maxScore.value || 20)),
-        status: this.form.controls.status.value,
+        status: 'Published',
       });
       return;
     }
 
-    const content = this.form.controls.articleContent.value.trim();
-    const pdfUrl = this.form.controls.articleFileUrl.value;
-    if (!content && !pdfUrl) {
-      this.formError.set('Write the article content or attach a PDF before saving.');
+    if (!this.isEditing() && !this.articleFile()) {
+      this.formError.set('Attach a PDF file before saving this attachment lesson.');
       return;
     }
 
-    this.persist(course.id, lecture.id, {
+    this.persist(course.id, {
       type: 'article',
       title,
-      duration: Math.max(1, Math.round(this.form.controls.duration.value || 10)),
-      articleContent: content || undefined,
-      fileUrl: pdfUrl || '',
-      fileName: pdfUrl ? this.articleFileName() || undefined : undefined,
-      fileSize: pdfUrl ? this.articleFileSize() || undefined : undefined,
-      status: this.form.controls.status.value,
+      duration: TYPE_META.article.defaultDuration,
+      fileUrl: this.form.controls.articleFileUrl.value,
+      fileName: this.articleFileName() || undefined,
+      fileSize: this.articleFileSize() || undefined,
+      status: 'Published',
     });
   }
 
@@ -486,14 +594,15 @@ export class LessonItemEditorPage {
     const quiz = this.quizService.quiz();
     if (!quiz.questions.length) return 'Add at least one question to this quiz.';
 
-    const missingContent = quiz.questions.findIndex(
-      (question) => !question.prompt.trim() && !question.imageUrl,
-    );
+    const missingContent = quiz.questions.findIndex((question) => !question.prompt.trim());
     if (missingContent !== -1) {
       return `Question ${missingContent + 1} needs a prompt or an image.`;
     }
 
-    const missingAnswer = quiz.questions.findIndex((question) => !question.correctChoiceId);
+    const missingChoices = quiz.questions.findIndex((question) => question.choices.length < 2 || question.choices.some((choice) => !choice.text.trim()));
+    if (missingChoices !== -1) return `Question ${missingChoices + 1} needs at least two completed choices.`;
+
+    const missingAnswer = quiz.questions.findIndex((question) => !question.correctChoiceId || !question.choices.some((choice) => choice.id === question.correctChoiceId && choice.text.trim()));
     if (missingAnswer !== -1) {
       return `Mark the correct answer for question ${missingAnswer + 1}.`;
     }
@@ -501,26 +610,233 @@ export class LessonItemEditorPage {
     return null;
   }
 
-  private persist(courseId: string, lectureId: string, input: CreateLessonItemInput): void {
-    const item = this.existingItem();
-    if (item) {
-      this.courseService.updateLessonItem(courseId, lectureId, item.id, input);
-      this.notifyAndReturn(`Updated "${input.title}".`);
+  private persist(courseId: string, input: CreateLessonItemInput): void {
+    // Use the resolved section, which may be the empty section reconstructed from the route.
+    const section = this.section();
+    const lessonContainer = section?.lectures[0];
+    const sectionId = section?.id ?? '';
+    if (!sectionId) { this.formError.set('Choose a valid course section before saving.'); return; }
+    if (!lessonContainer) return;
+
+    const existing = this.existingItem();
+    const position = existing
+      ? lessonContainer.items.findIndex((entry) => entry.id === existing.id) + 1
+      : lessonContainer.items.length + 1;
+    const description = input.description?.trim() || input.instructions?.trim() || input.title;
+
+    if (existing) {
+      this.courseStore.updateLesson(courseId, existing.id, { name: input.title, description, sectionId, position }).subscribe({
+        next: () => {
+          if (input.type === 'quiz' && input.quiz) {
+            const questions = input.quiz.questions.map((question) => ({
+              question: question.prompt.trim(),
+              choices: question.choices.map((choice) => choice.text.trim()),
+              correctAnswer: question.choices.find((choice) => choice.id === question.correctChoiceId)?.text.trim() ?? '',
+            }));
+            this.courseStore.updateQuiz(courseId, existing.id, { questions }).subscribe({
+              next: () => this.notifyAndReturn(`Updated quiz "${input.title}" and saved ${questions.length} questions.`),
+              error: () => this.formError.set(this.courseStore.error() ?? 'Lesson details were saved, but quiz questions could not be updated.'),
+            });
+            return;
+          }
+
+          const replacementFile = input.type === 'video' ? this.videoFile()
+            : input.type === 'article' ? this.articleFile()
+            : input.type === 'homework' ? this.homeworkFile() : null;
+          if (replacementFile) {
+            const apiType = input.type === 'video' ? 'TUTORIAL' : input.type === 'article' ? 'ATTACHMENT' : 'HOMEWORK';
+            this.uploadMaterialFile(courseId, existing.id, sectionId, position, input, description, replacementFile, apiType);
+            return;
+          }
+
+          if (input.type === 'video') {
+            const replacementUrl = input.videoId
+              ? `https://www.youtube.com/watch?v=${input.videoId}`
+              : input.videoUrl ?? '';
+            const currentUrl = existing.videoId
+              ? `https://www.youtube.com/watch?v=${existing.videoId}`
+              : existing.videoUrl ?? '';
+            if (replacementUrl && replacementUrl !== currentUrl) {
+              this.courseStore.replaceTutorialMaterial(courseId, existing.id, replacementUrl).subscribe({
+                next: () => this.notifyAndReturn(`Updated "${input.title}" and replaced its video.`),
+                error: () => this.formError.set(this.courseStore.error() ?? 'Could not replace this video.'),
+              });
+              return;
+            }
+          }
+          this.notifyAndReturn(`Updated "${input.title}".`);
+        },
+        error: () => this.formError.set(this.courseStore.error() ?? 'Could not update this lesson.'),
+      });
       return;
     }
 
-    const section = this.sectionParam;
-    const sectionExists =
-      !!section && !!this.lecture()?.sections?.some((entry) => entry.id === section);
-    const created = this.courseService.addLessonItem(courseId, lectureId, {
-      ...input,
-      sectionId: sectionExists ? section : undefined,
-    });
-    if (!created) {
-      this.formError.set('This lesson could not be saved.');
+    if (input.type === 'quiz') {
+      const quiz = input.quiz;
+      if (!quiz) { this.formError.set('Quiz content is missing.'); return; }
+      const questions = quiz.questions.map((question) => ({
+        question: question.prompt.trim(),
+        choices: question.choices.map((choice) => choice.text.trim()),
+        correctAnswer: question.choices.find((choice) => choice.id === question.correctChoiceId)?.text.trim() ?? '',
+      }));
+      this.courseStore.createQuiz(courseId, {
+        name: input.title,
+        description,
+        sectionId,
+        position,
+        questions,
+      }).subscribe({
+        next: () => this.notifyAndReturn(`Created quiz lesson "${input.title}".`),
+        error: () => this.formError.set(this.courseStore.error() ?? 'Could not create this quiz lesson.'),
+      });
       return;
     }
-    this.notifyAndReturn(`Added "${created.title}".`);
+
+    if (input.type === 'video' && input.videoId) {
+      this.courseStore.createLesson(courseId, { name: input.title, description, type: 'TUTORIAL', sectionId, position, youtubeUrl: `https://www.youtube.com/watch?v=${input.videoId}` }).subscribe({
+        next: () => this.notifyAndReturn(`Added tutorial "${input.title}".`),
+        error: () => this.formError.set(this.courseStore.error() ?? 'Could not create this tutorial.'),
+      });
+      return;
+    }
+
+    const file = input.type === 'video' ? this.videoFile()
+      : input.type === 'article' ? this.articleFile()
+      : input.type === 'homework' ? this.homeworkFile() : null;
+    if (!file) {
+      this.formError.set('Choose the file for this lesson before saving.');
+      return;
+    }
+    const apiType = input.type === 'video' ? 'TUTORIAL'
+      : input.type === 'article' ? 'ATTACHMENT' : 'HOMEWORK';
+
+    this.uploadMaterialFile(courseId, undefined, sectionId, position, input, description, file, apiType);
+  }
+
+
+  private uploadMaterialFile(
+    courseId: string,
+    lessonId: string | undefined,
+    sectionId: string,
+    position: number,
+    input: CreateLessonItemInput,
+    description: string,
+    file: File,
+    apiType: 'TUTORIAL' | 'ATTACHMENT' | 'HOMEWORK',
+  ): void {
+    this.uploadStage.set('preparing');
+    this.uploadProgress.set(0);
+    this.uploadElapsedMs.set(null);
+    this.courseStore.createUploadIntent({
+      fileName: file.name,
+      contentType: file.type || (apiType === 'TUTORIAL' ? 'video/mp4' : 'application/pdf'),
+      sizeBytes: file.size,
+      courseId,
+      type: apiType,
+      lessonName: input.title,
+      lessonDescription: description,
+      sectionId,
+      position,
+      ...(lessonId ? { lessonId } : {}),
+    }, crypto.randomUUID()).subscribe({
+      next: (intent) => this.transferAndAwaitConfirmation(intent, file, input.title),
+      error: () => {
+        this.uploadStage.set('idle');
+        this.uploadProgress.set(null);
+        this.formError.set(this.courseStore.error() ?? 'Could not prepare the lesson upload.');
+      },
+    });
+  }
+
+  private transferAndAwaitConfirmation(
+    intent: { uploadId: string; presignedUrl: string; method: string; requiredHeaders: Record<string, string> },
+    file: File,
+    lessonTitle: string,
+  ): void {
+    // Non-browser test/SSR runtimes may not expose EventSource. Keep the direct upload
+    // functional there; real browsers use the authenticated SSE confirmation stream.
+    if (typeof EventSource === 'undefined') {
+      this.uploadStage.set('transferring');
+      fetch(intent.presignedUrl, {
+        method: intent.method || 'PUT',
+        headers: intent.requiredHeaders,
+        body: file,
+      }).then((response) => {
+        if (!response.ok) throw new Error('File upload failed (' + response.status + ').');
+        this.uploadProgress.set(100);
+        this.uploadStage.set('processing');
+      }).catch((error: unknown) => {
+        this.uploadStage.set('idle');
+        this.formError.set(error instanceof Error ? error.message : 'Could not upload this lesson file.');
+      });
+      return;
+    }
+
+    this.uploadEvents?.close();
+    const events = new EventSource(`/api/v1/uploads/${encodeURIComponent(intent.uploadId)}/events`, {
+      withCredentials: true,
+    });
+    this.uploadEvents = events;
+    events.addEventListener('upload-progress', (rawEvent: Event) => {
+      const message = rawEvent as MessageEvent<string>;
+      let update: { status: string; elapsedMillis?: number; lessonId?: string };
+      try {
+        update = JSON.parse(message.data) as typeof update;
+      } catch {
+        return;
+      }
+      if (update.status === 'PRESIGNED') return;
+      if (update.status === 'CONFIRMED') {
+        this.uploadStage.set('complete');
+        this.uploadProgress.set(100);
+        this.uploadElapsedMs.set(update.elapsedMillis ?? 0);
+        events.close();
+        this.uploadEvents = null;
+        this.notifyAndReturn(`"${lessonTitle}" is uploaded and ready. Storage confirmed it in ${this.formatElapsed(update.elapsedMillis ?? 0)}.`);
+      }
+    });
+    events.onerror = () => {
+      if (events.readyState === EventSource.CLOSED && this.uploadStage() !== 'complete') {
+        this.formError.set('The upload status stream disconnected. The file may still be processing; refresh the course in a moment.');
+      }
+    };
+
+    this.uploadStage.set('transferring');
+    const request = new XMLHttpRequest();
+    request.open(intent.method || 'PUT', intent.presignedUrl);
+    for (const [name, value] of Object.entries(intent.requiredHeaders)) request.setRequestHeader(name, value);
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) this.uploadProgress.set(Math.round((event.loaded / event.total) * 100));
+    };
+    request.onload = () => {
+      if (request.status < 200 || request.status >= 300) {
+        events.close();
+        this.uploadEvents = null;
+        this.uploadStage.set('idle');
+        this.formError.set(`File upload failed (${request.status}).`);
+        return;
+      }
+      this.uploadProgress.set(100);
+      this.uploadStage.set('processing');
+    };
+    request.onerror = () => {
+      events.close();
+      this.uploadEvents = null;
+      this.uploadStage.set('idle');
+      this.formError.set('Network error while uploading the file. Please try again.');
+    };
+    request.onabort = () => {
+      events.close();
+      this.uploadEvents = null;
+      this.uploadStage.set('idle');
+      this.formError.set('The upload was cancelled.');
+    };
+    request.send(file);
+  }
+
+  formatElapsed(milliseconds: number): string {
+    if (milliseconds < 1000) return `${milliseconds} ms`;
+    return `${(milliseconds / 1000).toFixed(1)} s`;
   }
 
   private notifyAndReturn(notice: string): void {

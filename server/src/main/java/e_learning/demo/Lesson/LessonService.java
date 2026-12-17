@@ -9,6 +9,8 @@ import org.springframework.util.StringUtils;
 
 import e_learning.demo.Course.Course;
 import e_learning.demo.Course.CourseRepository;
+import e_learning.demo.Course.Section;
+import e_learning.demo.Course.SectionRepository;
 import e_learning.demo.Lesson.Types.Attachment.Attachment;
 import e_learning.demo.Lesson.Types.Attachment.AttachmentRepository;
 import e_learning.demo.Lesson.Types.Homework.Homework;
@@ -32,6 +34,7 @@ public class LessonService {
 
     private final LessonRepository lessonRepository;
     private final CourseRepository courseRepository;
+    private final SectionRepository sectionRepository;
     private final TutorialRepository tutorialRepository;
     private final AttachmentRepository attachmentRepository;
     private final HomeworkRepository homeworkRepository;
@@ -42,6 +45,7 @@ public class LessonService {
     public LessonService(
             LessonRepository lessonRepository,
             CourseRepository courseRepository,
+            SectionRepository sectionRepository,
             TutorialRepository tutorialRepository,
             AttachmentRepository attachmentRepository,
             HomeworkRepository homeworkRepository,
@@ -50,6 +54,7 @@ public class LessonService {
             EnrollmentService enrollmentService) {
         this.lessonRepository = lessonRepository;
         this.courseRepository = courseRepository;
+        this.sectionRepository = sectionRepository;
         this.tutorialRepository = tutorialRepository;
         this.attachmentRepository = attachmentRepository;
         this.homeworkRepository = homeworkRepository;
@@ -66,7 +71,7 @@ public class LessonService {
                 request.name(),
                 request.description(),
                 request.type(),
-                request.sectionName(),
+                requireSection(request.sectionId(), request.courseId()),
                 request.position(),
                 request.materialId(),
                 course);
@@ -82,14 +87,14 @@ public class LessonService {
             case TUTORIAL -> createTutorialMaterial(request);
             case ATTACHMENT -> createAttachment(request);
             case HOMEWORK -> createHomework(request);
-            case QUIZ -> throw new BadRequestException("Quiz lessons are not supported yet");
+            case QUIZ -> throw new BadRequestException("Create quiz lessons through the quiz endpoint");
         };
 
         Lesson lesson = new Lesson(
                 request.name(),
                 request.description(),
                 request.type(),
-                request.sectionName(),
+                requireSection(request.sectionId(), courseId),
                 request.position(),
                 materialId,
                 course);
@@ -133,6 +138,13 @@ public class LessonService {
     public LessonWatchResponse getLessonWatch(String courseId, String lessonId, Long studentId) {
         requireCourse(courseId);
         this.enrollmentService.requireEnrollment(studentId, courseId);
+        return buildWatchResponse(courseId, lessonId);
+    }
+
+    /** Teacher/admin material preview. Authorization is enforced by the controller. */
+    @Transactional(readOnly = true)
+    public LessonWatchResponse getLessonPreview(String courseId, String lessonId) {
+        requireCourse(courseId);
         return buildWatchResponse(courseId, lessonId);
     }
 
@@ -189,6 +201,19 @@ public class LessonService {
     }
 
     @Transactional
+    public Lesson replaceTutorialUrl(String courseId, String lessonId, String url) {
+        Lesson lesson = getLessonByCourse(courseId, lessonId);
+        if (lesson.getType() != LessonType.TUTORIAL) throw new BadRequestException("Only tutorial lessons accept a video URL");
+        String normalized = url == null ? "" : url.trim();
+        boolean youtube = isSupportedYoutubeUrl(normalized);
+        boolean directVideo = normalized.matches("(?i)^https?://\\S+\\.(mp4|webm|ogg|ogv|mov|m4v)([?#]\\S*)?$");
+        if (!youtube && !directVideo) throw new BadRequestException("Provide a valid YouTube or direct video URL");
+        Tutorial tutorial = new Tutorial(null, normalized, null, youtube ? "video/youtube" : "video/mp4");
+        lesson.setMaterialId(tutorialRepository.save(tutorial).getId());
+        return lessonRepository.save(lesson);
+    }
+
+    @Transactional
     public Lesson updateLesson(String courseId, String lessonId, UpdateLessonRequest request) {
         Lesson lesson = getLessonByCourse(courseId, lessonId);
 
@@ -204,11 +229,8 @@ public class LessonService {
             }
             lesson.setDescription(request.description().trim());
         }
-        if (request.sectionName() != null) {
-            if (!StringUtils.hasText(request.sectionName())) {
-                throw new BadRequestException("sectionName must not be blank");
-            }
-            lesson.setSectionName(request.sectionName().trim());
+        if (request.sectionId() != null) {
+            lesson.setSection(requireSection(request.sectionId(), courseId));
         }
         if (request.position() != null) {
             if (request.position() < 1) {
@@ -226,6 +248,11 @@ public class LessonService {
     public void deleteLesson(String courseId, String lessonId) {
         Lesson lesson = getLessonByCourse(courseId, lessonId);
         this.lessonRepository.delete(lesson);
+    }
+
+    private Section requireSection(String sectionId, String courseId) {
+        return sectionRepository.findByIdAndCourse_Id(sectionId, courseId)
+                .orElseThrow(() -> new EntityNotFoundException("Section not found in this course: " + sectionId));
     }
 
     private Course requireCourse(String courseId) {

@@ -1,5 +1,4 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { MOCK_QUIZ } from '../data/mock-quiz';
 import { Quiz, QuizAnswers, QuizQuestion } from '../models/quiz.model';
 
 const CHOICE_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -34,7 +33,7 @@ function buildBlankQuestion(): QuizQuestion {
   providedIn: 'root',
 })
 export class QuizService {
-  private readonly quizState = signal<Quiz>(structuredClone(MOCK_QUIZ));
+  private readonly quizState = signal<Quiz>({ id: '', title: '', courseTitle: '', durationSeconds: 1800, questions: [] });
   private readonly answersState = signal<QuizAnswers>({});
 
   readonly quiz = this.quizState.asReadonly();

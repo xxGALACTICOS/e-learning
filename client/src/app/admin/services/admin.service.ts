@@ -1,122 +1,211 @@
-﻿import { AdminCodeBatch } from '../models/admin-code-batch.model';
-import { AdminEnrollment } from '../models/admin-enrollment.model';
-import { AdminAccessCode } from '../models/admin-access-code.model';
-import { Injectable, signal, computed } from '@angular/core';
-import { mockStudents, mockTeachers, mockAdminCourses } from '../../data/admin-mock-data';
-import { AdminStudent } from '../models/admin-student.model';
-import { AdminTeacher } from '../models/admin-teacher.model';
-import { AdminCourse } from '../models/admin-course.model';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+
+export interface AdminStudent {
+  id: number;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  year: string;
+}
+export interface AdminTeacher {
+  id: number;
+  userId: number | null;
+  firstName: string;
+  lastName: string;
+  phone: string | null;
+  specialization: string | null;
+  bio: string | null;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  registeredAt: string | null;
+}
+export interface AdminCourse {
+  id: string;
+  name: string;
+  description: string;
+  subject?: string | null;
+  grade: string;
+  price: number;
+  coverImage: string | null;
+  createdAt: string | null;
+}
+interface PageResponse<T> {
+  content: T[];
+  totalElements: number;
+  totalPages: number;
+  number: number;
+  size: number;
+}
+export interface AdminAccessCode {
+  id: number;
+  code: string;
+  courseId: string;
+  batchId: string;
+  used: boolean;
+  usedBy: string | null;
+  usedAt: string | null;
+  createdAt: string;
+}
+export interface AdminCodeBatch {
+  batchId: string;
+  courseId: string;
+  createdAt: string;
+  codes: AdminAccessCode[];
+}
+export interface AdminStats {
+  totalStudents: number;
+  totalTeachers: number;
+  totalCourses: number;
+  pendingTeachers: number;
+}
 
 @Injectable({ providedIn: 'root' })
 export class AdminService {
-  private readonly studentsState = signal<AdminStudent[]>(mockStudents);
-  private readonly teachersState = signal<AdminTeacher[]>(mockTeachers);
-  private readonly coursesState = signal<AdminCourse[]>(mockAdminCourses);
-
-  private lastTeacherId = Math.max(0, ...mockTeachers.map(t => t.id));
+  private readonly http = inject(HttpClient);
+  private readonly studentsState = signal<AdminStudent[]>([]);
+  private readonly teachersState = signal<AdminTeacher[]>([]);
+  private readonly coursesState = signal<AdminCourse[]>([]);
+  private readonly statsState = signal<AdminStats | null>(null);
+  private readonly batchesState = signal<AdminCodeBatch[]>([]);
+  private readonly loadingState = signal({ stats: false, students: false, teachers: false, courses: false });
+  private readonly errorState = signal({ stats: '', students: '', teachers: '', courses: '' });
 
   readonly students = this.studentsState.asReadonly();
   readonly teachers = this.teachersState.asReadonly();
   readonly courses = this.coursesState.asReadonly();
-
-  readonly totalStudents = computed(() => this.students().length);
-  readonly totalTeachers = computed(() => this.teachers().length);
-  readonly totalCourses = computed(() => this.courses().length);
-
-  getStudentById(id: number) {
-    return this.students().find(student => student.id === id);
-  }
-
-  getTeacherById(id: number) {
-    return this.teachers().find(teacher => teacher.id === id);
-  }
-
-  getCourseById(id: string) {
-    return this.courses().find(course => course.id === id);
-  }
-
-  addTeacher(teacher: Omit<AdminTeacher, 'id' | 'createdAt'>) {
-    const id = ++this.lastTeacherId;
-    const newTeacher: AdminTeacher = { ...teacher, id, createdAt: new Date().toISOString() };
-    this.teachersState.update(teachers => [...teachers, newTeacher]);
-  }
-
-  updateTeacher(id: number, data: Omit<AdminTeacher, 'id' | 'createdAt'>) {
-    this.teachersState.update(teachers =>
-      teachers.map(teacher => teacher.id === id ? { ...teacher, ...data } : teacher)
-    );
-  }
-
-  deleteTeacher(id: number) {
-    this.teachersState.update(teachers => teachers.filter(teacher => teacher.id !== id));
-  }
-
-  private readonly enrollments = signal<AdminEnrollment[]>([
-    {id:1,studentId:1,courseId:'1',enrolledAt:'2026-12-05'},
-    {id:2,studentId:2,courseId:'2',enrolledAt:'2026-12-06'},
-  ]);
-  private readonly accessCodes = signal<AdminAccessCode[]>([]);
-  private readonly batchesState = signal<AdminCodeBatch[]>([]);
-  readonly codes = this.accessCodes.asReadonly();
+  readonly stats = this.statsState.asReadonly();
   readonly batches = this.batchesState.asReadonly();
+  readonly loading = this.loadingState.asReadonly();
+  readonly errors = this.errorState.asReadonly();
+  readonly totalStudents = computed(() => this.stats()?.totalStudents ?? this.students().length);
+  readonly totalTeachers = computed(() => this.stats()?.totalTeachers ?? this.teachers().length);
+  readonly totalCourses = computed(() => this.stats()?.totalCourses ?? this.courses().length);
 
-  generateCodes(courseId: string, count: number) {
-    if (!this.getCourseById(courseId) ||
-        !Number.isInteger(count) || count < 1 || count > 1000) return;
-    const existing = new Set(this.codes().map(item => item.code));
-    let id = Math.max(0, ...this.codes().map(item => item.id));
-    const createdAt = new Date().toISOString();
-    const batchId = crypto.randomUUID();
-    const generated: AdminAccessCode[] = [];
-    for (let i = 0; i < count; i++) {
-      let code: string;
-      do {
-        code = crypto.randomUUID().replace(/-/g, '').slice(0, 16).toUpperCase();
-      } while (existing.has(code));
-      existing.add(code);
-      generated.push({ id: ++id, code, courseId, usedLectureId: null, batchId, usedBy: null, createdAt, usedAt: null });
+  constructor() {
+    void this.loadDashboard();
+    void this.loadStudents();
+    void this.loadTeachers();
+    void this.loadCourses();
+  }
+
+  async loadDashboard(): Promise<void> {
+    this.setLoading('stats', true);
+    try {
+      this.statsState.set(await firstValueFrom(this.http.get<AdminStats>('/api/v1/admin/stats')));
+      this.setError('stats', '');
+    } catch (error) {
+      this.setError('stats', this.message(error, 'Could not load dashboard statistics.'));
+    } finally { this.setLoading('stats', false); }
+  }
+
+  async loadStudents(): Promise<void> {
+    this.setLoading('students', true);
+    try {
+      this.studentsState.set(await firstValueFrom(this.http.get<AdminStudent[]>('/api/v1/admin/students')));
+      this.setError('students', '');
+    } catch (error) {
+      this.setError('students', this.message(error, 'Could not load students.'));
+    } finally { this.setLoading('students', false); }
+  }
+
+  async loadTeachers(): Promise<void> {
+    this.setLoading('teachers', true);
+    try {
+      const response = await firstValueFrom(this.http.get<Array<Omit<AdminTeacher, 'id'> & { teacherId: number }>>('/api/v1/admin/teachers'));
+      this.teachersState.set(response.map(({ teacherId, ...teacher }) => ({ ...teacher, id: teacherId })));
+      this.setError('teachers', '');
+    } catch (error) {
+      this.setError('teachers', this.message(error, 'Could not load teachers.'));
+    } finally { this.setLoading('teachers', false); }
+  }
+
+  async loadCourses(grade?: string): Promise<void> {
+    this.setLoading('courses', true);
+    try {
+      const baseParams = new HttpParams().set('size', 100);
+      const firstParams = grade ? baseParams.set('grade', grade).set('page', 0) : baseParams.set('page', 0);
+      const firstPage = await firstValueFrom(this.http.get<PageResponse<AdminCourse>>('/api/v1/courses', { params: firstParams }));
+      const remainingPages = Array.from({ length: Math.max(0, firstPage.totalPages - 1) }, (_, index) => index + 1);
+      const rest = await Promise.all(remainingPages.map(page => {
+        const params = grade ? baseParams.set('grade', grade).set('page', page) : baseParams.set('page', page);
+        return firstValueFrom(this.http.get<PageResponse<AdminCourse>>('/api/v1/courses', { params }));
+      }));
+      this.coursesState.set([...(firstPage.content ?? []), ...rest.flatMap(response => response.content ?? [])]);
+      this.setError('courses', '');
+      await this.loadAccessCodeBatches();
+    } catch (error) {
+      this.setError('courses', this.message(error, 'Could not load courses.'));
+    } finally { this.setLoading('courses', false); }
+  }
+
+  async loadAccessCodeBatches(): Promise<void> {
+    try {
+      const batches = await Promise.all(this.courses().map(course =>
+        firstValueFrom(this.http.get<AdminCodeBatch[]>('/api/v1/access-codes', {
+          params: new HttpParams().set('courseId', course.id),
+        }))
+      ));
+      this.batchesState.set(batches.flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+    } catch {
+      this.batchesState.set([]);
     }
-    this.accessCodes.update(list => [...generated, ...list]);
-    this.batchesState.update(list => [{ id: batchId, courseId, createdAt }, ...list]);
   }
 
-  updateStudent(id:number, data:Omit<AdminStudent,'id'|'createdAt'>) {
-    this.studentsState.update(list => list.map(s => s.id === id ? {...s,...data} : s));
-  }
-  deleteStudent(id:number) {
-    this.studentsState.update(list => list.filter(s => s.id !== id));
-    this.enrollments.update(list => list.filter(e => e.studentId !== id));
-  }
-  getStudentCourses(studentId:number) {
-    return this.enrollments().filter(e => e.studentId === studentId);
-  }
-  enrollStudent(studentId:number, courseId:string):string {
-    if (!this.getStudentById(studentId)) return 'Student not found.';
-    if (!this.getCourseById(courseId)) return 'Course not found.';
-    if (this.getStudentCourses(studentId).some(e => e.courseId === courseId)) return 'Student is already enrolled in this course.';
-    const now = new Date().toISOString();
-    const id = Math.max(0,...this.enrollments().map(e => e.id))+1;
-    this.enrollments.update(list => [...list,{id,studentId,courseId,enrolledAt:now}]);
-    return '';
+  async generateAccessCodes(courseId: string, count: number): Promise<void> {
+    await firstValueFrom(this.http.post<AdminCodeBatch>('/api/v1/access-codes/generate', { courseId, count }));
+    await this.loadAccessCodeBatches();
   }
 
-  addCourse(data: Omit<AdminCourse, 'id' | 'createdAt'>) {
-    this.coursesState.update(list => [...list, { ...data, id: crypto.randomUUID(), createdAt: new Date().toISOString() }]);
-  }
-
-  updateCourse(id: string, data: Omit<AdminCourse, 'id' | 'createdAt'>) {
-    this.coursesState.update(list => list.map(course => course.id === id ? { ...course, ...data } : course));
-  }
-
-  deleteCourse(id: string): string {
-    if (this.enrollments().some(e => e.courseId === id)) {
-      return 'Cannot delete a course with enrolled students.';
+  async createTeacherInvite(data: {
+    firstName?: string; lastName?: string; phone?: string; subject?: string; note?: string;
+  }): Promise<{ inviteId: string; token: string; signupUrl: string; expiresAt: string }> {
+    const response = await firstValueFrom(this.http.post<{ inviteId: string; token: string; signupUrl: string; expiresAt: string }>(
+      '/api/v1/admin/teachers/invites', { ...data, frontendBaseUrl: window.location.origin },
+    ));
+    if (!response?.inviteId || !response.token || !response.signupUrl) {
+      throw new Error('The server response did not include a complete teacher invitation link.');
     }
-    this.accessCodes.update(list => list.filter(code => code.courseId !== id));
-    this.batchesState.update(list => list.filter(batch => batch.courseId !== id));
-    this.coursesState.update(list => list.filter(course => course.id !== id));
-    return '';
+    return response;
+  }
+
+  async updateTeacher(id: number, data: Partial<Pick<AdminTeacher, 'firstName' | 'lastName' | 'phone' | 'bio'>> & { subject?: string; password?: string }): Promise<void> {
+    await firstValueFrom(this.http.patch(`/api/v1/admin/teachers/${id}`, data));
+    await Promise.all([this.loadTeachers(), this.loadDashboard()]);
+  }
+
+  async deleteTeacher(id: number): Promise<void> {
+    await firstValueFrom(this.http.delete<void>(`/api/v1/admin/teachers/${id}`));
+    await Promise.all([this.loadTeachers(), this.loadDashboard()]);
+  }
+
+  async createCourse(data: Omit<AdminCourse, 'id' | 'createdAt'>): Promise<void> {
+    await firstValueFrom(this.http.post('/api/v1/courses', data));
+    await Promise.all([this.loadCourses(), this.loadDashboard()]);
+  }
+
+  async updateCourse(id: string, data: Partial<Omit<AdminCourse, 'id' | 'createdAt'>>): Promise<void> {
+    await firstValueFrom(this.http.patch(`/api/v1/courses/${id}`, data));
+    await Promise.all([this.loadCourses(), this.loadDashboard()]);
+  }
+
+  async deleteCourse(id: string): Promise<void> {
+    await firstValueFrom(this.http.delete<void>(`/api/v1/courses/${id}`));
+    await Promise.all([this.loadCourses(), this.loadDashboard()]);
+  }
+
+  getStudentById(id: number) { return this.students().find(item => item.id === id); }
+  getTeacherById(id: number) { return this.teachers().find(item => item.id === id); }
+  getCourseById(id: string) { return this.courses().find(item => item.id === id); }
+
+  private setLoading(key: keyof ReturnType<typeof this.loadingState>, value: boolean) {
+    this.loadingState.update(state => ({ ...state, [key]: value }));
+  }
+  private setError(key: keyof ReturnType<typeof this.errorState>, value: string) {
+    this.errorState.update(state => ({ ...state, [key]: value }));
+  }
+  private message(error: unknown, fallback: string): string {
+    const candidate = error as { error?: { detail?: string; message?: string }; message?: string };
+    return candidate?.error?.detail ?? candidate?.error?.message ?? candidate?.message ?? fallback;
   }
 }
-
-

@@ -46,17 +46,18 @@ export class AuthService {
   readonly user = this.session.asReadonly();
   readonly isLoggedIn = computed(() => this.session() !== null);
 
-  async sendOtp(phone: string, purpose: 'SIGNUP' | 'PASSWORD_RESET'): Promise<OtpSendResponse> {
-    return firstValueFrom(this.http.post<OtpSendResponse>(`${API}/otp/send`, { phone, purpose }));
+  async sendOtp(phone: string, purpose: 'SIGNUP' | 'PASSWORD_RESET', inviteToken?: string): Promise<OtpSendResponse> {
+    return firstValueFrom(this.http.post<OtpSendResponse>(`${API}/otp/send`, { phone, purpose, ...(inviteToken ? { inviteToken } : {}) }));
   }
 
   async verifyOtp(
     phone: string,
     code: string,
     purpose: 'SIGNUP' | 'PASSWORD_RESET',
+    inviteToken?: string,
   ): Promise<OtpVerifyResponse> {
     return firstValueFrom(
-      this.http.post<OtpVerifyResponse>(`${API}/otp/verify`, { phone, code, purpose }),
+      this.http.post<OtpVerifyResponse>(`${API}/otp/verify`, { phone, code, purpose, ...(inviteToken ? { inviteToken } : {}) }),
     );
   }
 
@@ -79,10 +80,30 @@ export class AuthService {
     this.setSession(response);
   }
 
+  async validateTeacherInvite(token: string): Promise<{
+    valid: boolean; expiresAt: string; firstName: string | null; lastName: string | null;
+    phone: string | null; subject: string | null;
+  }> {
+    return firstValueFrom(this.http.get<{
+      valid: boolean; expiresAt: string; firstName: string | null; lastName: string | null;
+      phone: string | null; subject: string | null;
+    }>(`/api/v1/teachers/invites/${encodeURIComponent(token)}`));
+  }
+
+  async completeTeacherInvite(token: string, data: {
+    firstName: string; lastName: string; phone: string;
+    password: string; subject: string; specialization?: string; bio?: string;
+    verificationToken: string;
+  }): Promise<void> {
+    await firstValueFrom(this.http.post(
+      `/api/v1/teachers/invites/${encodeURIComponent(token)}/complete`, data,
+    ));
+  }
+
   async login(phone: string, password: string): Promise<void> {
     const response = await firstValueFrom(
       this.http.post<AuthResponse>(`${API}/login`, {
-        identifier: phone,
+        phone,
         password,
       }),
     );

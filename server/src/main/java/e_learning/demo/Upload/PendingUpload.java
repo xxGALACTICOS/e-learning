@@ -48,8 +48,8 @@ public class PendingUpload {
     @Column(name = "lesson_description", nullable = false)
     private String lessonDescription;
 
-    @Column(name = "section_name", nullable = false)
-    private String sectionName;
+    @Column(name = "section_id", nullable = true)
+    private String sectionId;
 
     @Column(nullable = false)
     private Integer position;
@@ -63,6 +63,9 @@ public class PendingUpload {
 
     @Column(name = "lesson_id")
     private String lessonId;
+
+    @Column(name = "target_lesson_id")
+    private String targetLessonId;
 
     private String etag;
 
@@ -88,8 +91,9 @@ public class PendingUpload {
             LessonType type,
             String lessonName,
             String lessonDescription,
-            String sectionName,
-            Integer position) {
+            String sectionId,
+            Integer position,
+            String targetLessonId) {
         this.objectKey = objectKey;
         this.fileName = fileName;
         this.contentType = contentType;
@@ -98,8 +102,9 @@ public class PendingUpload {
         this.type = type;
         this.lessonName = lessonName;
         this.lessonDescription = lessonDescription;
-        this.sectionName = sectionName;
+        this.sectionId = sectionId;
         this.position = position;
+        this.targetLessonId = targetLessonId;
         this.status = UploadStatus.PENDING;
     }
 
@@ -151,8 +156,8 @@ public class PendingUpload {
         return lessonDescription;
     }
 
-    public String getSectionName() {
-        return sectionName;
+    public String getSectionId() {
+        return sectionId;
     }
 
     public Integer getPosition() {
@@ -169,6 +174,10 @@ public class PendingUpload {
 
     public String getLessonId() {
         return lessonId;
+    }
+
+    public String getTargetLessonId() {
+        return targetLessonId;
     }
 
     public String getEtag() {

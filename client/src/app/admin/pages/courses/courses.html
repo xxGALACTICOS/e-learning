@@ -1,8 +1,10 @@
-﻿<section>
+<section>
   <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
     <div><h1 class="text-2xl font-bold">Courses</h1><p class="mt-1 text-gray-500">Manage your platform courses.</p></div>
     <button class="primary-btn" (click)="openForm()"><ng-icon name="heroPlus" size="20" /> Add Course</button>
   </div>
+  @if (service.errors().courses) { <p class="mb-3 text-sm text-red-600" role="alert">{{ service.errors().courses }}</p><button class="secondary-btn mb-4" (click)="service.loadCourses()">Retry</button> }
+  @if (service.loading().courses) { <p class="mb-3 text-sm text-gray-500" role="status">Loading courses…</p> }
   <div class="mb-5 flex flex-wrap items-center gap-4">
     <div class="search-box flex-1"><ng-icon name="heroMagnifyingGlass" size="20" /><input #q placeholder="Search courses..." aria-label="Search courses" (input)="search.set(q.value); page.set(0)" /></div>
     <select class="student-select" aria-label="Filter by grade" #g (change)="grade.set(g.value); page.set(0)">
@@ -44,19 +46,20 @@
   <p-dialog [header]="selected ? 'Edit Course' : 'Add Course'" [(visible)]="showForm" [modal]="true" [draggable]="false" styleClass="admin-dialog" maskStyleClass="admin-mask" [style]="{width:'480px',maxWidth:'95vw'}">
     <form [formGroup]="form" (ngSubmit)="save()" class="flex flex-col gap-4">
       <div class="form-field"><label for="cn">Course Name *</label><input id="cn" formControlName="name" /></div>
-      <div class="form-field"><label for="cd">Description *</label><textarea id="cd" rows="3" class="student-select" formControlName="description"></textarea></div>
+      <div class="form-field"><label for="cd">Course overview *</label><textarea id="cd" rows="3" class="student-select" formControlName="description"></textarea></div>
+      <div class="form-field"><label for="cs">Subject</label><input id="cs" formControlName="subject" placeholder="e.g. Mathematics" /></div>
       <div class="grid grid-cols-2 gap-4">
         <div class="form-field"><label for="cg">Grade *</label><select id="cg" class="student-select" formControlName="grade"><option value="">Select grade</option>@for (year of years; track year) { <option [value]="year">{{ year }}</option> }</select></div>
         <div class="form-field"><label for="cp">Price (EGP) *</label><input id="cp" type="number" min="0" step="1" formControlName="price" /></div>
       </div>
       <div class="form-field"><label for="ci">Cover Image URL</label><input id="ci" formControlName="coverImage" /></div>
-      @if (error) { <p class="text-sm text-red-600">{{ error }}</p> }
-      <div class="flex justify-end gap-3"><button type="button" class="secondary-btn" (click)="showForm=false">Cancel</button><button class="primary-btn" type="submit">Save Course</button></div>
+        @if (error) { <p class="text-sm text-red-600" role="alert">{{ error }}</p> }
+      <div class="flex justify-end gap-3"><button type="button" class="secondary-btn" (click)="showForm=false">Cancel</button><button class="primary-btn" type="submit" [disabled]="saving">{{ saving ? 'Saving…' : 'Save Course' }}</button></div>
     </form>
   </p-dialog>
   <p-dialog header="Delete Course" [(visible)]="showDelete" [modal]="true" [draggable]="false" styleClass="admin-dialog" maskStyleClass="admin-mask" [style]="{width:'400px',maxWidth:'95vw'}">
     <p>Are you sure you want to delete <strong>{{ selected?.name }}</strong>?</p>
     @if (error) { <p class="mt-3 text-sm text-red-600">{{ error }}</p> }
-    <div class="mt-6 flex justify-end gap-3"><button class="secondary-btn" (click)="showDelete=false">Cancel</button><button class="delete-btn" (click)="deleteCourse()">Delete</button></div>
+    <div class="mt-6 flex justify-end gap-3"><button class="secondary-btn" (click)="showDelete=false">Cancel</button><button class="delete-btn" [disabled]="saving" (click)="deleteCourse()">{{ saving ? 'Deleting…' : 'Delete' }}</button></div>
   </p-dialog>
 </section>

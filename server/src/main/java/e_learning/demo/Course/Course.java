@@ -34,6 +34,9 @@ public class Course {
     @Column(nullable = false)
     private String description;
 
+    @Column(name = "subject")
+    private String subject;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private GradeEnum grade;
@@ -63,11 +66,16 @@ public class Course {
     }
 
     public Course(String name, String description, GradeEnum grade, Integer price, String coverImage) {
+        this(name, description, grade, price, coverImage, null);
+    }
+
+    public Course(String name, String description, GradeEnum grade, Integer price, String coverImage, String subject) {
         this.name = name;
         this.description = description;
         this.grade = grade;
         this.price = price;
         this.coverImage = coverImage;
+        this.subject = subject;
     }
 
     public String getId() {
@@ -89,6 +97,10 @@ public class Course {
     public String getDescription() {
         return description;
     }
+
+    public String getSubject() { return subject; }
+
+    public void setSubject(String subject) { this.subject = subject; }
 
     public void setDescription(String description) {
         this.description = description;

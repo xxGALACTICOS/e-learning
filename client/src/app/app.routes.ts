@@ -1,10 +1,9 @@
 import { Routes } from '@angular/router';
+import { roleGuard } from './auth/guards/role.guard';
 import { lectureAccessGuard } from './lectures/guards/lecture-access.guard';
 import {
-  coursePageTitle,
   instructorPageTitle,
   lecturePageTitle,
-  lessonEditorTitle,
   lessonPageTitle,
   portalCourseTitle,
   portalGradeTitle,
@@ -12,7 +11,12 @@ import {
 } from './shared/page-title/page-title';
 
 export const routes: Routes = [
-  { path: 'admin', loadChildren: () => import('./admin/admin.routes').then((m) => m.adminRoutes) },
+  {
+    path: 'admin',
+    canActivate: [roleGuard],
+    data: { roles: ['ADMIN'] },
+    loadChildren: () => import('./admin/admin.routes').then((m) => m.adminRoutes),
+  },
   { path: '', loadComponent: () => import('./home/pages/home').then((m) => m.Home), title: 'Home' },
   {
     path: 'login',
@@ -41,6 +45,8 @@ export const routes: Routes = [
   },
   {
     path: 'instructor-portal',
+    canActivate: [roleGuard],
+    data: { roles: ['TEACHER'] },
     loadComponent: () =>
       import('./instructor-portal/pages/instructor-portal-page/instructor-portal-page').then(
         (m) => m.InstructorPortalPage,
@@ -49,11 +55,7 @@ export const routes: Routes = [
       {
         path: '',
         pathMatch: 'full',
-        loadComponent: () =>
-          import('./instructor-portal/pages/instructor-overview-page/instructor-overview-page').then(
-            (m) => m.InstructorOverviewPage,
-          ),
-        title: 'Overview',
+        redirectTo: 'courses',
       },
       {
         path: 'courses/new',
@@ -72,20 +74,20 @@ export const routes: Routes = [
         title: portalGradeTitle,
       },
       {
-        path: 'courses/:courseId/lectures/:lectureId/lessons/new/:type',
+        path: 'courses/:courseId/sections/:sectionId/lessons/new/:type',
         loadComponent: () =>
           import('./instructor-portal/pages/lesson-item-editor-page/lesson-item-editor-page').then(
             (m) => m.LessonItemEditorPage,
           ),
-        title: lessonEditorTitle,
+        title: 'Lesson editor',
       },
       {
-        path: 'courses/:courseId/lectures/:lectureId/lessons/:lessonId/edit',
+        path: 'courses/:courseId/sections/:sectionId/lessons/:lessonId/edit',
         loadComponent: () =>
           import('./instructor-portal/pages/lesson-item-editor-page/lesson-item-editor-page').then(
             (m) => m.LessonItemEditorPage,
           ),
-        title: lessonEditorTitle,
+        title: 'Lesson editor',
       },
       { path: 'courses/:gradeId/:courseId', redirectTo: 'courses/:courseId' },
       {
@@ -158,6 +160,16 @@ export const routes: Routes = [
     title: quizPageTitle,
   },
   {
+    path: 'grade/:grade',
+    loadComponent: () =>
+      import('./courses/pages/grade-page/grade-page').then((m) => m.GradePage),
+  },
+  {
+    path: 'course/:courseID/lesson/:lessonId',
+    loadComponent: () =>
+      import('./lessons/pages/material-page/material-page').then((m) => m.MaterialPage),
+  },
+  {
     path: 'course/:courseID/lecture/:lec_id/lesson/:lesson_id',
     loadComponent: () =>
       import('./lessons/pages/lesson-page/lesson-page').then((m) => m.LessonPage),
@@ -175,7 +187,6 @@ export const routes: Routes = [
     path: 'course/:courseID',
     loadComponent: () =>
       import('./courses/pages/course-page/course-page').then((m) => m.CoursePage),
-    title: coursePageTitle,
   },
   {
     path: 'tests/upload-flow',

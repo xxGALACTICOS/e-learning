@@ -106,13 +106,6 @@ public class AdminService {
         }
         if (request.getFirstName() != null && !request.getFirstName().isBlank()) user.setFirstName(request.getFirstName().trim());
         if (request.getLastName() != null && !request.getLastName().isBlank()) user.setLastName(request.getLastName().trim());
-        if (request.getEmail() != null) {
-            String email = request.getEmail().isBlank() ? null : request.getEmail().trim().toLowerCase();
-            if (email != null && !email.equalsIgnoreCase(user.getEmail()) && userRepository.existsByEmailIgnoreCase(email)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "This email is already registered.");
-            }
-            user.setEmail(email);
-        }
         if (request.getSubject() != null) { teacher.setSubject(request.getSubject()); teacher.setSpecialization(request.getSubject().name()); }
         if (request.getBio() != null) teacher.setBio(request.getBio().trim());
         if (request.getPassword() != null && !request.getPassword().isBlank()) user.setPassword(passwordEncoder.encode(request.getPassword()));
@@ -164,7 +157,6 @@ public class AdminService {
                 user != null ? user.getFirstName() : null,
                 user != null ? user.getLastName() : null,
                 user != null ? user.getPhone() : null,
-                user != null ? user.getEmail() : null,
                 teacher.getSpecialization(),
                 teacher.getBio(),
                 teacher.getStatus(),
@@ -178,7 +170,6 @@ public class AdminService {
                 user != null ? user.getFirstName() : null,
                 user != null ? user.getLastName() : null,
                 user != null ? user.getPhone() : null,
-                user != null ? user.getEmail() : null,
                 student.getYear());
     }
 }

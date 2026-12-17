@@ -3,10 +3,17 @@ package e_learning.demo.auth.otp;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.anyString;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import e_learning.demo.auth.otp.dto.OtpPurpose;
-import e_learning.demo.auth.otp.provider.AuthevoOtpService;
+import e_learning.demo.auth.otp.provider.SmsMessageService;
 import e_learning.demo.user.UserAccountRepository;
+import e_learning.demo.teacher.invite.TeacherInviteRepository;
+import e_learning.demo.teacher.invite.TeacherInvite;
+import java.time.LocalDateTime;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,15 +41,17 @@ class OtpServiceIntegrationTests {
 
     @Test
     void verificationAndTicketAreBothSingleUse() {
-        OtpService service = createService(true);
+        OtpService service = createService();
         service.send(PHONE_SUCCESS, OtpPurpose.SIGNUP);
+        assertEquals("STUDENT", redis.opsForHash().get("otp:pending:SIGNUP:" + PHONE_SUCCESS, "registrationType"));
 
         String ticket = service.verify(PHONE_SUCCESS, "SIGNUP", "123456");
-        service.consumeVerificationTicket(ticket, PHONE_SUCCESS, OtpPurpose.SIGNUP);
+        assertEquals(PHONE_SUCCESS + "|SIGNUP|STUDENT", redis.opsForValue().get("otp:ticket:" + ticket));
+        service.consumeSignupVerificationTicket(ticket, PHONE_SUCCESS, null);
 
         assertThrows(
             ResponseStatusException.class,
-            () -> service.consumeVerificationTicket(ticket, PHONE_SUCCESS, OtpPurpose.SIGNUP)
+            () -> service.consumeSignupVerificationTicket(ticket, PHONE_SUCCESS, null)
         );
         assertThrows(
             ResponseStatusException.class,
@@ -52,7 +61,7 @@ class OtpServiceIntegrationTests {
 
     @Test
     void fiveWrongCodesInvalidateTheOtp() {
-        OtpService service = createService(false);
+        OtpService service = createService();
         service.send(PHONE_ATTEMPTS, OtpPurpose.SIGNUP);
 
         for (int attempt = 0; attempt < 5; attempt++) {
@@ -68,19 +77,53 @@ class OtpServiceIntegrationTests {
         );
     }
 
-    private OtpService createService(boolean verificationResult) {
+
+    @Test
+    void teacherOtpTicketIsBoundToTheInvitationAndPhone() {
+        TeacherInviteRepository invites = mock(TeacherInviteRepository.class);
+        TeacherInvite invite = new TeacherInvite();
+        invite.setTokenHash(sha256("teacher-invite-token"));
+        invite.setPhone(PHONE_SUCCESS);
+        invite.setExpiresAt(LocalDateTime.now().plusHours(2));
+        when(invites.findByTokenHash(anyString())).thenReturn(Optional.of(invite));
+        OtpService service = createService(invites);
+
+        service.send(PHONE_SUCCESS, OtpPurpose.SIGNUP, "teacher-invite-token");
+        assertEquals("TEACHER", redis.opsForHash().get("otp:pending:SIGNUP:" + PHONE_SUCCESS, "registrationType"));
+        String ticket = service.verify(PHONE_SUCCESS, "SIGNUP", "123456", "teacher-invite-token");
+        String storedContext = redis.opsForValue().get("otp:ticket:" + ticket);
+        assertTrue(storedContext.startsWith(PHONE_SUCCESS + "|SIGNUP|TEACHER|"));
+
+        service.consumeSignupVerificationTicket(ticket, PHONE_SUCCESS, "teacher-invite-token");
+        assertThrows(ResponseStatusException.class,
+            () -> service.consumeSignupVerificationTicket(ticket, PHONE_SUCCESS, "teacher-invite-token"));
+    }
+
+    private static String sha256(String value) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(digest);
+        } catch (Exception exception) {
+            throw new RuntimeException(exception);
+        }
+    }
+
+    private OtpService createService() {
+        return createService(mock(TeacherInviteRepository.class));
+    }
+
+    private OtpService createService(TeacherInviteRepository invites) {
         UserAccountRepository users = mock(UserAccountRepository.class);
         when(users.existsByPhone(PHONE_SUCCESS)).thenReturn(false);
         when(users.existsByPhone(PHONE_ATTEMPTS)).thenReturn(false);
         when(users.existsByPhoneAndDeletedAtIsNull(PHONE_SUCCESS)).thenReturn(false);
         when(users.existsByPhoneAndDeletedAtIsNull(PHONE_ATTEMPTS)).thenReturn(false);
 
-        AuthevoOtpService authevo = mock(AuthevoOtpService.class);
-        when(authevo.send(PHONE_SUCCESS, "en")).thenReturn(600);
-        when(authevo.send(PHONE_ATTEMPTS, "en")).thenReturn(600);
-        when(authevo.verify(PHONE_SUCCESS, "123456")).thenReturn(verificationResult);
-        when(authevo.verify(PHONE_ATTEMPTS, "000000")).thenReturn(verificationResult);
+        SmsMessageService sms = mock(SmsMessageService.class);
+        OtpCodeGenerator codeGenerator = mock(OtpCodeGenerator.class);
+        when(codeGenerator.generate()).thenReturn("123456");
 
-        return new OtpService(redis, users, authevo);
+        return new OtpService(redis, users, sms, invites, codeGenerator, "test-otp-secret");
     }
 }

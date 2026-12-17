@@ -1,11 +1,29 @@
-<div class="relative">
-    <img src="images/hero.png" alt="Hero Image" class="">
-    <div class="hidden md:flex absolute hero-actions hero-actions-desktop">
-        <button class="login" routerLink="/login">Login</button>
-        <button class="signup" routerLink="/signup">Sign Up</button>
+<section class="px-3 pt-3 sm:px-5 sm:pt-5">
+  <div class="relative isolate flex min-h-[520px] items-center overflow-hidden rounded-[32px] bg-[#0b3fae]">
+    <!-- The artwork has its old headline baked into the left side; the wash below covers it. -->
+    <img src="images/hero.png" alt="" class="absolute inset-y-0 right-0 -z-20 h-full w-full object-cover object-[78%_center]" />
+    <div class="wash absolute inset-0 -z-10"></div>
+
+    <div class="rise w-full px-7 py-16 text-white sm:px-14 lg:max-w-[720px]">
+      <p class="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-1.5 text-xs font-bold backdrop-blur">
+        <span class="size-2 rounded-full bg-[#ffd166]"></span> Primary, Prep and Secondary
+      </p>
+      <h1 class="mt-6 text-[clamp(2.4rem,5.4vw,4.4rem)] leading-[1.05] font-extrabold tracking-tight">
+        Take your knowledge to <span class="text-[#ffd166]">another level</span>
+      </h1>
+      <p class="mt-5 max-w-md text-base leading-7 text-white/80 sm:text-lg">
+        Choose your grade, pick a course, and learn section by section at your own pace.
+      </p>
+      <div class="mt-9 flex flex-wrap gap-3">
+        <button type="button" (click)="showGrades()" class="cursor-pointer rounded-full bg-white px-7 py-3.5 text-sm font-extrabold text-[#14213d] shadow-xl transition hover:-translate-y-0.5">
+          Find my grade ↓
+        </button>
+        @if (!user()) {
+          <a routerLink="/signup" class="rounded-full border border-white/40 px-7 py-3.5 text-sm font-extrabold text-white transition hover:bg-white/10">
+            Create account
+          </a>
+        }
+      </div>
     </div>
-    <div class="md:hidden flex hero-actions hero-actions-mobile mt-3 items-center justify-center">
-        <button class="login" routerLink="/login">Login</button>
-        <button class="signup" routerLink="/signup">Sign Up</button>
-    </div>
-</div>
+  </div>
+</section>

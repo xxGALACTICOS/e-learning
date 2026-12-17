@@ -11,7 +11,6 @@ public class TeacherProfileResponse {
     private String firstName;
     private String lastName;
     private String phone;
-    private String email;
     private String specialization;
     private String bio;
     private TeacherStatus status;

@@ -3,6 +3,8 @@ package e_learning.demo.Course.dtos;
 import java.util.List;
 
 import e_learning.demo.Course.Course;
+import e_learning.demo.Course.Section;
+import e_learning.demo.Course.sections.dto.SectionResponse;
 import e_learning.demo.Lesson.dtos.LessonDetailResponse;
 import e_learning.demo.constants.GradeEnum;
 
@@ -13,9 +15,11 @@ public record CourseLessonsResponse(
         GradeEnum grade,
         Integer price,
         String coverImage,
+        String subject,
+        List<SectionResponse> sections,
         List<LessonDetailResponse> lessons) {
 
-    public static CourseLessonsResponse from(Course course, List<LessonDetailResponse> lessons) {
+    public static CourseLessonsResponse from(Course course, List<Section> sections, List<LessonDetailResponse> lessons) {
         return new CourseLessonsResponse(
                 course.getId(),
                 course.getName(),
@@ -23,6 +27,8 @@ public record CourseLessonsResponse(
                 course.getGrade(),
                 course.getPrice(),
                 course.getCoverImage(),
+                course.getSubject(),
+                sections.stream().map(SectionResponse::from).toList(),
                 lessons);
     }
 }

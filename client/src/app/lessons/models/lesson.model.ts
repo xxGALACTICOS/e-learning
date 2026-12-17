@@ -17,6 +17,8 @@ export interface LessonItem {
   description?: string;
   fileName?: string;
   fileSize?: string;
+  contentType?: string;
+  materialUrl?: string;
   articleContent?: string;
   sectionId?: string;
   instructions?: string;

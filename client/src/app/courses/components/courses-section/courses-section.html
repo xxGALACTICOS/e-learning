@@ -1,19 +1,52 @@
-<section class="px-5 py-[clamp(1.5rem,4vw,3rem)]">
-  <h1 class="text-center font-bold text-[clamp(1.25rem,2.4vw,1.75rem)] mb-10">Check Out Our <span class="text-[#4378ea] underline">Latest Courses</span></h1>
-	<div class="mx-auto grid w-full max-w-[1240px] grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
-		@for (course of courses(); track course.id) {
-			<app-course-card
-				class="block h-full"
-				[id]="course.id"
-				[image]="course.image"
-				[title]="course.title"
-				[instructor]="course.instructor"
-				[year]="course.year"
-			/>
-		} @empty {
-			<p class="col-span-full rounded-xl border border-dashed border-gray-300 p-8 text-center text-sm text-gray-500">
-				No published courses are available yet.
-			</p>
-		}
-	</div>
+<section id="grades" class="relative isolate min-h-[calc(100vh-5rem)] overflow-hidden bg-[#f5f7fc] px-5 py-14 sm:py-20">
+  <div aria-hidden="true" class="pointer-events-none absolute -right-40 -top-48 -z-10 size-[36rem] rounded-full bg-blue-100/70 blur-3xl"></div>
+  <div aria-hidden="true" class="pointer-events-none absolute -bottom-56 -left-40 -z-10 size-[34rem] rounded-full bg-indigo-100/60 blur-3xl"></div>
+  <div class="mx-auto w-full max-w-7xl">
+    <div class="mx-auto max-w-3xl text-center">
+      <span class="inline-flex items-center gap-2 rounded-full border border-blue-100 bg-white/80 px-4 py-2 text-[11px] font-extrabold uppercase tracking-[.2em] text-blue-700 shadow-sm"><span class="size-2 rounded-full bg-emerald-500"></span> Your next chapter starts here</span>
+      <h1 class="mt-7 text-4xl font-black leading-[1.08] tracking-tight text-[#14213d] sm:text-6xl">Choose your grade.<br /><span class="text-blue-600">Find your momentum.</span></h1>
+      <p class="mx-auto mt-5 max-w-xl text-base leading-7 text-slate-500 sm:text-lg">Focused courses, clear learning paths, and everything you need to move forward — one lesson at a time.</p>
+    </div>
+
+    <div class="mt-14 flex flex-col gap-5 sm:mt-20">
+      @if (loading()) {
+        <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          @for (i of [1, 2, 3]; track i) { <div class="h-56 animate-pulse rounded-[2rem] bg-white shadow-sm"></div> }
+        </div>
+      } @else if (loadError()) {
+        <div class="rounded-3xl border border-rose-100 bg-white p-8 text-center">
+          <p class="text-sm font-semibold text-rose-700">We couldn't load the grades right now.</p>
+          <button type="button" (click)="load()" class="mt-4 rounded-full bg-[#14213d] px-6 py-3 text-sm font-bold text-white">Try again</button>
+        </div>
+      } @else {
+        <div class="mb-1 flex items-end justify-between gap-4">
+          <div><p class="text-xs font-extrabold uppercase tracking-[.2em] text-blue-600">The catalogue</p><h2 class="mt-2 text-2xl font-black tracking-tight text-[#14213d] sm:text-3xl">Pick up where your ambition is.</h2></div>
+          <span class="hidden rounded-full bg-white px-4 py-2 text-xs font-bold text-slate-500 shadow-sm sm:inline-flex">{{ grades().length }} grades with courses</span>
+        </div>
+        <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          @for (grade of grades(); track grade.id; let i = $index) {
+            <a [routerLink]="['/grade', grade.id]"
+              class="rise group relative flex min-h-60 flex-col justify-between overflow-hidden rounded-[2rem] bg-gradient-to-br p-7 text-white shadow-[0_18px_45px_rgba(20,33,61,.13)] transition duration-300 hover:-translate-y-2 hover:shadow-[0_28px_60px_rgba(20,33,61,.22)] focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-blue-300"
+              [class]="grade.gradient" [style.animation-delay.ms]="i * 65">
+              <span aria-hidden="true" class="pointer-events-none absolute -right-5 -top-12 text-[15rem] font-black leading-none text-white/[.12] transition duration-500 group-hover:-translate-y-3 group-hover:scale-105">{{ grade.number }}</span>
+              <span aria-hidden="true" class="pointer-events-none absolute -bottom-20 -left-16 size-64 rounded-full border-[34px] border-white/[.09]"></span>
+              <div class="relative flex items-center justify-between gap-3">
+                <span class="rounded-full border border-white/20 bg-white/15 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[.16em] backdrop-blur">{{ grade.stage }} stage</span>
+                <span class="text-xs font-bold text-white/75">{{ grade.count }} {{ grade.count === 1 ? 'course' : 'courses' }}</span>
+              </div>
+              <div class="relative mt-12">
+                <p class="text-xs font-bold uppercase tracking-[.2em] text-white/65">Your learning path</p>
+                <h3 class="mt-2 text-3xl font-black tracking-tight">{{ grade.label }}</h3>
+                <span class="mt-5 inline-flex items-center gap-3 text-sm font-extrabold text-white">Explore courses <span class="grid size-9 place-items-center rounded-full bg-white/20 transition group-hover:translate-x-1 group-hover:bg-white group-hover:text-[#14213d]">→</span></span>
+              </div>
+            </a>
+          } @empty {
+            <div class="col-span-full rounded-3xl border border-dashed border-slate-300 bg-white/80 p-12 text-center">
+              <p class="font-bold text-[#14213d]">The catalogue is getting ready.</p><p class="mt-2 text-sm text-slate-500">Published courses will appear here.</p>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </div>
 </section>

@@ -19,6 +19,7 @@ export class Otp {
   private readonly auth = inject(AuthService);
 
   readonly phone = this.route.snapshot.queryParamMap.get('phone') ?? '';
+  readonly inviteToken = this.route.snapshot.queryParamMap.get('inviteToken');
   readonly purpose =
     this.route.snapshot.queryParamMap.get('purpose') === 'signup' ? 'SIGNUP' : 'PASSWORD_RESET';
   readonly signupData = (
@@ -26,6 +27,10 @@ export class Otp {
     history.state?.['signupData']
   ) as SignupData | undefined;
   readonly isSignup = this.purpose === 'SIGNUP';
+  readonly teacherSignupData = (
+    this.router.getCurrentNavigation()?.extras.state?.['teacherSignupData'] ??
+    history.state?.['teacherSignupData']
+  ) as { firstName: string; lastName: string; phone: string; password: string; subject: string; specialization?: string; bio?: string } | undefined;
   readonly error = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
   readonly busy = signal(false);
@@ -62,7 +67,9 @@ export class Otp {
       this.error.set('Phone number is missing. Please start again.');
     } else if (!this.isSignup) {
       void this.sendInitialCode();
-    } else if (!this.signupData) {
+    } else if (this.inviteToken && !this.teacherSignupData) {
+      this.error.set('Your teacher registration details are no longer available. Please reopen the invitation link.');
+    } else if (!this.inviteToken && !this.signupData) {
       this.error.set(
         'Your sign-up details are no longer available. Please return to sign up and try again.',
       );
@@ -146,7 +153,7 @@ export class Otp {
       this.error.set('Phone number is missing. Please start again.');
       return;
     }
-    if (this.isSignup && !this.signupData) {
+    if (this.isSignup && !this.inviteToken && !this.signupData) {
       this.error.set(
         'Your sign-up details are no longer available. Please return to sign up and try again.',
       );
@@ -156,8 +163,11 @@ export class Otp {
     this.busy.set(true);
     try {
       const code = Object.values(this.form.getRawValue()).join('');
-      const result = await this.auth.verifyOtp(this.phone, code, this.purpose);
-      if (this.isSignup && this.signupData) {
+      const result = await this.auth.verifyOtp(this.phone, code, this.purpose, this.inviteToken ?? undefined);
+      if (this.isSignup && this.inviteToken && this.teacherSignupData) {
+        await this.auth.completeTeacherInvite(this.inviteToken, { ...this.teacherSignupData, verificationToken: result.verificationToken });
+        await this.router.navigate(['/login'], { queryParams: { registered: 'teacher' } });
+      } else if (this.isSignup && this.signupData) {
         await this.auth.signup(this.signupData, result.verificationToken);
         await this.router.navigateByUrl('/');
       } else {
@@ -184,7 +194,7 @@ export class Otp {
 
     this.busy.set(true);
     try {
-      const response = await this.auth.sendOtp(this.phone, this.purpose);
+      const response = await this.auth.sendOtp(this.phone, this.purpose, this.inviteToken ?? undefined);
       this.form.reset();
       this.successMessage.set(response.message || 'Verification code has been sent successfully.');
       this.getInputs().forEach((input) => (input.value = ''));

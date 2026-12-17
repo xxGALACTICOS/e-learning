@@ -8,7 +8,6 @@ import {
   LessonItem,
 } from '../../lessons/models/lesson.model';
 import type { Quiz } from '../../quiz/models/quiz.model';
-import { MOCK_COURSES } from '../../data/mock-data';
 
 export interface CreateCourseInput {
   title: string;
@@ -54,7 +53,7 @@ export interface CreateLessonItemInput {
   providedIn: 'root',
 })
 export class CourseService {
-  private readonly coursesState = signal<Course[]>(structuredClone(MOCK_COURSES));
+  private readonly coursesState = signal<Course[]>([]);
 
   readonly courses = this.coursesState.asReadonly();
   readonly publishedCourses = computed(() =>
@@ -67,6 +66,18 @@ export class CourseService {
 
   getCourseById(id: string): Course | undefined {
     return this.coursesState().find((course) => course.id === id);
+  }
+
+  /** Merge an API-backed course into the shared view-model cache. */
+  upsertCourse(course: Course): void {
+    this.coursesState.update((courses) => [
+      course,
+      ...courses.filter((entry) => entry.id !== course.id),
+    ]);
+  }
+
+  replaceCourses(courses: Course[]): void {
+    this.coursesState.set(courses);
   }
 
   createCourse(input: CreateCourseInput): Course {
@@ -83,7 +94,7 @@ export class CourseService {
       code: input.code?.trim() || `${codePrefix}-${Math.floor(100 + Math.random() * 900)}`,
       term: input.term?.trim() || 'Term One',
       status: input.status ?? 'Published',
-      price: input.price ?? 150,
+      price: input.price ?? 0,
       enrolledStudents: 0,
       updatedAt: 'Just now',
       isPurchased: false,
@@ -181,9 +192,9 @@ export class CourseService {
     if (!cleanTitle) return null;
 
     const section: Section = {
-      id: `${courseId}-sec-${Date.now()}`,
+      id: cleanTitle,
       title: cleanTitle,
-      lectures: [],
+      lectures: [{ id: cleanTitle, title: cleanTitle, description: '', publishedAt: '', duration: '0 lessons', price: null, items: [] }],
     };
 
     this.coursesState.update((list) =>
@@ -209,7 +220,7 @@ export class CourseService {
         const sections = course.sections.map((section) => {
           if (section.id !== sectionId) return section;
           updated = true;
-          return { ...section, title: cleanTitle };
+          return { ...section, title: cleanTitle, lectures: section.lectures.map((lecture) => ({ ...lecture, title: cleanTitle })) };
         });
 
         return updated ? { ...course, sections, updatedAt: 'Just now' } : course;

@@ -1,15 +1,20 @@
-import { Component, Input } from '@angular/core';
-import { LectureRow } from '../../../lectures/components/lecture-row/lecture-row';
-import { Section } from '../../models/course-section.model';
+import { Component, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { MATERIAL_LABELS } from '../../catalog';
+import { CurriculumSection, formatSize } from '../../curriculum';
 
 @Component({
   selector: 'app-course-section',
-  imports: [LectureRow],
+  imports: [RouterLink],
   templateUrl: './course-section.html',
   styleUrl: './course-section.css',
 })
 export class CourseSection {
-  @Input({ required: true }) section!: Section;
-  @Input({ required: true }) courseId!: string;
-  @Input() isPurchased = false;
+  readonly section = input.required<CurriculumSection>();
+  readonly courseId = input.required<string>();
+  readonly number = input(1);
+  readonly unlocked = input(false);
+
+  readonly labels = MATERIAL_LABELS;
+  readonly formatSize = formatSize;
 }

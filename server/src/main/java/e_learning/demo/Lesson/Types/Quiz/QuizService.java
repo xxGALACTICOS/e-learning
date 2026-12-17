@@ -10,6 +10,7 @@ import org.springframework.util.StringUtils;
 
 import e_learning.demo.Course.Course;
 import e_learning.demo.Course.CourseRepository;
+import e_learning.demo.Course.SectionRepository;
 import e_learning.demo.Lesson.Lesson;
 import e_learning.demo.Lesson.LessonRepository;
 import e_learning.demo.Lesson.LessonType;
@@ -24,11 +25,13 @@ public class QuizService {
     private final QuizRepository quizRepository;
     private final LessonRepository lessonRepository;
     private final CourseRepository courseRepository;
+    private final SectionRepository sectionRepository;
 
-    public QuizService(QuizRepository quizRepository, LessonRepository lessonRepository, CourseRepository courseRepository) {
+    public QuizService(QuizRepository quizRepository, LessonRepository lessonRepository, CourseRepository courseRepository, SectionRepository sectionRepository) {
         this.quizRepository = quizRepository;
         this.lessonRepository = lessonRepository;
         this.courseRepository = courseRepository;
+        this.sectionRepository = sectionRepository;
     }
 
     @Transactional
@@ -44,7 +47,8 @@ public class QuizService {
                 request.name(),
                 request.description(),
                 LessonType.QUIZ,
-                request.sectionName(),
+                sectionRepository.findByIdAndCourse_Id(request.sectionId(), courseId)
+                        .orElseThrow(() -> new EntityNotFoundException("Section not found in this course: " + request.sectionId())),
                 request.position(),
                 quiz.getId(),
                 course);
@@ -52,6 +56,32 @@ public class QuizService {
         savedLesson.setCourseId(course.getId());
 
         return new QuizMaterialResponse(quiz.getId(), savedLesson.getId(), courseId, savedLesson.getName(), quiz.getQuestions());
+    }
+
+    @Transactional
+    public QuizMaterialResponse updateQuiz(String courseId, String lessonId, e_learning.demo.Lesson.Types.Quiz.dto.UpdateQuizRequest request) {
+        Lesson lesson = this.lessonRepository.findByIdAndCourseId(lessonId, courseId)
+                .orElseThrow(() -> new EntityNotFoundException("Lesson not found: " + lessonId));
+        if (lesson.getType() != LessonType.QUIZ || lesson.getMaterialId() == null) {
+            throw new BadRequestException("Lesson is not a quiz");
+        }
+        Quiz quiz = this.quizRepository.findById(lesson.getMaterialId())
+                .orElseThrow(() -> new EntityNotFoundException("Quiz material not found"));
+        quiz.setQuestions(toQuestions(request.questions()));
+        Quiz saved = this.quizRepository.save(quiz);
+        return new QuizMaterialResponse(saved.getId(), lesson.getId(), courseId, lesson.getName(), saved.getQuestions());
+    }
+
+    @Transactional(readOnly = true)
+    public QuizMaterialResponse previewQuiz(String courseId, String lessonId) {
+        Lesson lesson = this.lessonRepository.findByIdAndCourseId(lessonId, courseId)
+                .orElseThrow(() -> new EntityNotFoundException("Lesson not found: " + lessonId));
+        if (lesson.getType() != LessonType.QUIZ || lesson.getMaterialId() == null) {
+            throw new BadRequestException("Lesson is not a quiz");
+        }
+        Quiz quiz = this.quizRepository.findById(lesson.getMaterialId())
+                .orElseThrow(() -> new EntityNotFoundException("Quiz material not found"));
+        return new QuizMaterialResponse(quiz.getId(), lesson.getId(), courseId, lesson.getName(), quiz.getQuestions());
     }
 
     private List<Question> toQuestions(List<CreateQuizRequest.QuestionRequest> requests) {

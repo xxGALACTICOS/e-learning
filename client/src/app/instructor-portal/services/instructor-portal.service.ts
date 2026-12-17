@@ -1,21 +1,15 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { AuthService } from '../../auth/services/auth.service';
+import type { Instructor, InstructorDetailGroup } from '../../data/mock-data';
 import { Course } from '../../courses/models/course.model';
+import { InstructorCourseStore } from '../../courses/api/instructor-course.store';
 import { CourseService } from '../../courses/services/course.service';
 import {
-  INSTRUCTOR_DETAILS,
-  INSTRUCTORS,
-  MOCK_INSTRUCTOR_ASSESSMENTS,
-  MOCK_STUDENT_PROGRESS,
-  MOCK_STUDENT_SUBMISSIONS,
   STUDIO_GRADES,
-  Instructor,
-  InstructorDetailGroup,
 } from '../../data/mock-data';
 import { HomeworkService } from '../../lessons/services/homework.service';
 import {
-  AssessmentQuestion,
   AssessmentStatus,
-  AssessmentType,
   InstructorAssessment,
   StudentCourseProgress,
   StudentSubmission,
@@ -31,43 +25,18 @@ export interface GradeSummary extends StudioGrade {
   studentCount: number;
 }
 
-export interface CreateAssessmentInput {
-  courseId: string;
-  title: string;
-  type: AssessmentType;
-  dueDate: string;
-  durationMinutes: number;
-  maxScore: number;
-  status: AssessmentStatus;
-}
-
-export interface CreateQuestionInput {
-  prompt: string;
-  points: number;
-  options: string[];
-  correctOptionIndex: number;
-}
-
 @Injectable({
   providedIn: 'root',
 })
 export class InstructorPortalService {
+  private readonly courseStore = inject(InstructorCourseStore);
+  private readonly auth = inject(AuthService);
   private readonly courseService = inject(CourseService);
   private readonly homeworkService = inject(HomeworkService);
 
-  private readonly instructorState = signal<Instructor>(structuredClone(INSTRUCTORS[0]));
-  private readonly instructorDetailsState = signal<InstructorDetailGroup[]>(
-    structuredClone(INSTRUCTOR_DETAILS),
-  );
-  private readonly assessmentsState = signal<InstructorAssessment[]>(
-    structuredClone(MOCK_INSTRUCTOR_ASSESSMENTS),
-  );
-  private readonly submissionsState = signal<StudentSubmission[]>(
-    structuredClone(MOCK_STUDENT_SUBMISSIONS),
-  );
-  private readonly progressState = signal<StudentCourseProgress[]>(
-    structuredClone(MOCK_STUDENT_PROGRESS),
-  );
+  private readonly profileState = signal({ image: '', bio: '' });
+  private readonly instructorDetailsState = signal<InstructorDetailGroup[]>([]);
+  private readonly progressState = signal<StudentCourseProgress[]>([]);
   private readonly extraGradesState = signal<StudioGrade[]>([]);
 
   /** Homework lessons surface as graded assessments, so their uploads land here. */
@@ -123,27 +92,24 @@ export class InstructorPortalService {
     () => this.homeworkSubmissionRows().filter((item) => item.status === 'Pending').length,
   );
 
-  readonly instructor = this.instructorState.asReadonly();
+  readonly instructor = computed<Instructor>(() => ({
+    username: this.auth.user()?.phone ?? '',
+    name: [this.auth.user()?.firstName, this.auth.user()?.lastName].filter(Boolean).join(' ') || 'Teacher',
+    image: this.profileState().image,
+    bio: this.profileState().bio,
+    subject: 'math',
+  }));
   readonly instructorDetails = this.instructorDetailsState.asReadonly();
   readonly courses = this.courseService.courses;
-  readonly assessments = computed<InstructorAssessment[]>(() => [
-    ...this.homeworkAssessments(),
-    ...this.assessmentsState(),
-  ]);
-  readonly submissions = computed<StudentSubmission[]>(() => [
-    ...this.homeworkSubmissionRows(),
-    ...this.submissionsState(),
-  ]);
+  readonly assessments = this.homeworkAssessments;
+  readonly submissions = this.homeworkSubmissionRows;
   readonly studentProgress = this.progressState.asReadonly();
 
-  updateInstructorProfile(
-    profile: Pick<Instructor, 'name' | 'image' | 'bio'>,
-    details: InstructorDetailGroup[],
-  ): void {
-    this.instructorState.update((instructor) => ({ ...instructor, ...profile }));
-    this.instructorDetailsState.set(
-      details.map((group) => ({ ...group, badges: [...group.badges] })),
-    );
+
+  updateInstructorProfile(profile: Pick<Instructor, 'name' | 'image' | 'bio'>, details: InstructorDetailGroup[]): void {
+    // The name is owned by the authenticated account; only non-auth profile metadata is editable here.
+    this.profileState.set({ image: profile.image, bio: profile.bio });
+    this.instructorDetailsState.set(details.map((group) => ({ ...group, badges: [...group.badges] })));
   }
 
   readonly grades = computed<GradeSummary[]>(() => {
@@ -169,10 +135,7 @@ export class InstructorPortalService {
           ),
         0,
       );
-      const studentCount = gradeCourses.reduce(
-        (sum, course) => sum + (course.enrolledStudents ?? 0),
-        0,
-      );
+      const studentCount = 0; // Student enrollment is not connected to a real endpoint yet.
 
       return {
         ...grade,
@@ -198,9 +161,7 @@ export class InstructorPortalService {
     () => this.courses().filter((course) => (course.status ?? 'Published') === 'Published').length,
   );
 
-  readonly totalEnrolledStudents = computed(() =>
-    this.courses().reduce((sum, course) => sum + (course.enrolledStudents ?? 0), 0),
-  );
+  readonly totalEnrolledStudents = computed(() => 0);
 
   readonly averageGradedScore = computed(() => {
     const graded = this.submissions().filter(
@@ -302,83 +263,8 @@ export class InstructorPortalService {
     return grade;
   }
 
-  createAssessment(input: CreateAssessmentInput): InstructorAssessment | null {
-    const course = this.courseService.getCourseById(input.courseId);
-    const cleanTitle = input.title.trim();
-
-    if (!course || !cleanTitle) return null;
-
-    const assessment: InstructorAssessment = {
-      id: `assess-${Date.now()}-${Math.floor(Math.random() * 100)}`,
-      courseId: course.id,
-      courseTitle: course.title,
-      title: cleanTitle,
-      type: input.type,
-      dueDate: input.dueDate.trim() || 'Dec 30, 2026',
-      durationMinutes: Math.max(5, Math.round(input.durationMinutes || 30)),
-      maxScore: Math.max(1, Math.round(input.maxScore || 20)),
-      status: input.status,
-      questions: [],
-    };
-
-    this.assessmentsState.update((list) => [assessment, ...list]);
-    return assessment;
-  }
-
-  setAssessmentStatus(assessmentId: string, status: AssessmentStatus): void {
-    this.assessmentsState.update((list) =>
-      list.map((item) => (item.id === assessmentId ? { ...item, status } : item)),
-    );
-  }
-
-  addQuestion(assessmentId: string, input: CreateQuestionInput): AssessmentQuestion | null {
-    const cleanPrompt = input.prompt.trim();
-    const cleanOptions = input.options.map((opt) => opt.trim()).filter(Boolean);
-
-    if (!cleanPrompt || cleanOptions.length < 2) return null;
-
-    const question: AssessmentQuestion = {
-      id: `q-${Date.now()}-${Math.floor(Math.random() * 100)}`,
-      prompt: cleanPrompt,
-      points: Math.max(1, Math.round(input.points || 10)),
-      options: cleanOptions,
-      correctOptionIndex: Math.min(Math.max(0, input.correctOptionIndex), cleanOptions.length - 1),
-    };
-
-    this.assessmentsState.update((list) =>
-      list.map((item) =>
-        item.id === assessmentId ? { ...item, questions: [...item.questions, question] } : item,
-      ),
-    );
-
-    return question;
-  }
-
   gradeSubmission(submissionId: string, score: number, feedback: string): boolean {
-    if (this.homeworkService.submissions().some((item) => item.id === submissionId)) {
-      return this.homeworkService.grade(submissionId, score, feedback);
-    }
-
-    const target = this.submissionsState().find((item) => item.id === submissionId);
-    if (!target) return false;
-
-    const boundedScore = Math.min(target.maxScore, Math.max(0, Math.round(score)));
-    const cleanFeedback = feedback.trim();
-
-    this.submissionsState.update((list) =>
-      list.map((item) =>
-        item.id === submissionId
-          ? {
-              ...item,
-              score: boundedScore,
-              feedback: cleanFeedback,
-              status: 'Graded',
-            }
-          : item,
-      ),
-    );
-
-    return true;
+    return this.homeworkService.grade(submissionId, score, feedback);
   }
 
   saveStudentNote(progressId: string, note: string): void {
@@ -394,11 +280,6 @@ export class InstructorPortalService {
     const cleanTitle = title.trim();
     if (!cleanTitle) return;
 
-    this.assessmentsState.update((list) =>
-      list.map((item) =>
-        item.courseId === courseId ? { ...item, courseTitle: cleanTitle } : item,
-      ),
-    );
     this.progressState.update((list) =>
       list.map((item) =>
         item.courseId === courseId ? { ...item, courseTitle: cleanTitle } : item,

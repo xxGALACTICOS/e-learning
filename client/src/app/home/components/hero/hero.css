@@ -1,56 +1,9 @@
-*{
-    user-select: none;
+.wash {
+  background: linear-gradient(90deg, #08297a 0%, #0b3fae 46%, rgb(11 63 174 / 55%) 62%, transparent 82%);
 }
 
-img {
-    width: 100%;
-}
-
-button {
-    background-color: white;
-    padding: 0.2em clamp(0.6em, 1.2vw, 1em);
-    font-size: clamp(0.9rem, 1.4vw, 1.4rem);
-    font-weight: bold;
-    border-radius: clamp(8px, 1vw, 15px);
-    cursor: pointer;
-    transition: all 0.3s ease;
-}
-
-.hero-actions {
-    gap: clamp(0.5rem, 3vw, 3.75rem);
-}
-
-.hero-actions-desktop {
-    bottom: clamp(1rem, 5.5vw, 5rem);
-    left: clamp(1rem, 5.5vw, 5rem);
-}
-
-.hero-actions-mobile {
-    gap: clamp(0.75rem, 4vw, 1.5rem);
-}
-
-button:hover {
-    transform: translateY(-3px);
-}
-
-.login {
-    background-color: #4378ea;
-    color: white;
-    border: 2px solid #4378ea;
-}
-
-.login:hover {
-    background-color: #2f60ca;
-    border-color: #2f60ca;
-    box-shadow: 0 5px 15px rgba(67, 120, 234, 0.3);
-}
-
-.signup {
-    color: #4378ea;
-    border: 2px solid #4378ea;
-}
-
-.signup:hover {
-    background-color: #F0F0F0;
-    box-shadow: 0 5px 15px rgba(67, 120, 234, 0.3);
+@media (max-width: 1023px) {
+  .wash {
+    background: linear-gradient(180deg, rgb(8 41 122 / 94%), rgb(11 63 174 / 88%));
+  }
 }

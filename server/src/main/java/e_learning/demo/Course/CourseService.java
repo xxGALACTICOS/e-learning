@@ -29,6 +29,7 @@ import java.util.List;
 public class CourseService {
 
     private final CourseRepository courseRepository;
+    private final SectionRepository sectionRepository;
     private final LessonRepository lessonRepository;
     private final LessonService lessonService;
     private final TutorialRepository tutorialRepository;
@@ -37,12 +38,14 @@ public class CourseService {
 
     public CourseService(
             CourseRepository courseRepository,
+            SectionRepository sectionRepository,
             LessonRepository lessonRepository,
             LessonService lessonService,
             TutorialRepository tutorialRepository,
             AttachmentRepository attachmentRepository,
             HomeworkRepository homeworkRepository) {
         this.courseRepository = courseRepository;
+        this.sectionRepository = sectionRepository;
         this.lessonRepository = lessonRepository;
         this.lessonService = lessonService;
         this.tutorialRepository = tutorialRepository;
@@ -56,7 +59,8 @@ public class CourseService {
                 request.description(),
                 request.grade(),
                 request.price(),
-                request.coverImage());
+                request.coverImage(),
+                request.subject());
         return this.courseRepository.save(course);
     }
 
@@ -105,6 +109,9 @@ public class CourseService {
         if (request.coverImage() != null) {
             course.setCoverImage(request.coverImage());
         }
+        if (request.subject() != null) {
+            course.setSubject(request.subject().trim());
+        }
 
         return this.courseRepository.save(course);
     }
@@ -123,7 +130,7 @@ public class CourseService {
         List<LessonDetailResponse> details = lessons.stream()
                 .map(l -> this.lessonService.getLessonDetails(courseId, l.getId()))
                 .toList();
-        return CourseLessonsResponse.from(course, details);
+        return CourseLessonsResponse.from(course, sectionRepository.findByCourse_IdOrderByPositionAsc(courseId), details);
     }
 
     @Transactional(readOnly = true)

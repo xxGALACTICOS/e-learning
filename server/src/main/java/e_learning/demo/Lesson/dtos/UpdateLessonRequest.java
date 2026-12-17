@@ -10,8 +10,8 @@ public record UpdateLessonRequest(
         @Schema(description = "New lesson description. If provided, must not be blank.", example = "Updated lesson description.", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
         String description,
 
-        @Schema(description = "New section/module name. If provided, must not be blank.", example = "Week 2", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
-        String sectionName,
+        @Schema(description = "ID of the destination section.", example = "section-uuid", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        String sectionId,
 
         @Schema(description = "New lesson position/order. If provided, must be >= 1.", example = "2", minimum = "1", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
         Integer position) {

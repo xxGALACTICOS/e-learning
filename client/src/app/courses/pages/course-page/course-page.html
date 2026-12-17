@@ -1,53 +1,103 @@
-<div class="min-h-screen bg-[#ecebfc] p-5">
-  <div class="rounded-2xl border border-gray-200 bg-white px-6 pb-10 pt-5 shadow-sm">
-    @if (course(); as course) {
-      <div class="flex flex-col gap-2" id="HEADER">
-        <h1 class="text-xl font-bold text-gray-900">{{ course.title }}</h1>
-        <h3 class="text-xs text-gray-600">{{ course.subject }}</h3>
-      </div>
-
-      <div class="mt-5 flex flex-col gap-6 md:flex-row">
-        <div class="w-full overflow-hidden rounded-2xl md:w-1/4">
-          <img [src]="course.image" [alt]="course.title" class="aspect-video h-full w-full object-cover">
-        </div>
-
-        <div class="flex flex-col gap-4">
-          <h2 class="font-medium">
-            Taught By
-            <a
-              class="cursor-pointer text-[#4378ea] underline"
-              [routerLink]="['/instructor', course.instructor]"
-            >
-              {{ course.instructor }}
-            </a>
-          </h2>
-
-          <div class="flex items-center gap-1 text-gray-500">
-            <ng-icon class="rotate-90" name="heroBookmarkMicro" />
-            <h4>{{ course.year }}</h4>
-          </div>
-
-          <p class="text-sm text-gray-600">{{ course.description }}</p>
-        </div>
-      </div>
-    } @else {
-      <p class="p-4 text-gray-500">Course not found.</p>
-    }
-  </div>
-
+<div class="min-h-screen bg-[#f5f7fc] pb-24">
   @if (course(); as course) {
-    <div class="mt-5 rounded-2xl border border-gray-200 bg-white shadow-sm">
-      <div class="border-b border-gray-200 px-5 sm:px-8">
-        <h2 class="-mb-px inline-block border-b-2 border-[#4378ea] pb-3 pt-4 text-sm font-semibold text-[#4378ea] sm:text-base">
-          Curriculum
-        </h2>
-      </div>
-
-      <div class="px-2 py-2">
-        @for (section of course.sections; track section.id) {
-          <app-course-section [section]="section" [courseId]="course.id" [isPurchased]="course.isPurchased ?? false" />
+    <header class="relative isolate overflow-hidden bg-[#101b35] text-white">
+      <div aria-hidden="true" class="absolute -right-32 -top-52 -z-10 size-[38rem] rounded-full bg-blue-500/25 blur-3xl"></div>
+      <div aria-hidden="true" class="absolute -bottom-56 left-1/4 -z-10 size-[30rem] rounded-full bg-indigo-500/20 blur-3xl"></div>
+      <div class="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 sm:pb-28">
+        @if (grade(); as grade) {
+          <a [routerLink]="['/grade', grade.id]" class="inline-flex items-center gap-2 text-sm font-bold text-white/60 transition hover:text-white">← {{ grade.label }} courses</a>
+        } @else {
+          <a routerLink="/" class="inline-flex items-center gap-2 text-sm font-bold text-white/60 transition hover:text-white">← Browse grades</a>
         }
+        <div class="mt-12 grid gap-10 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-end">
+          <div class="max-w-3xl">
+            @if (course.subject) { <p class="text-xs font-extrabold uppercase tracking-[.24em] text-blue-300">{{ course.subject }}</p> }
+            <h1 class="mt-4 text-4xl font-black leading-[1.08] tracking-tight sm:text-6xl">{{ course.name }}</h1>
+            <p class="mt-6 max-w-2xl text-base leading-8 text-white/65 sm:text-lg">{{ course.description }}</p>
+            <div class="mt-8 flex flex-wrap items-center gap-3 text-xs font-bold text-white/75">
+              <span class="rounded-full border border-white/15 bg-white/10 px-4 py-2">{{ grade()?.label ?? 'Course' }}</span>
+              <span class="rounded-full border border-white/15 bg-white/10 px-4 py-2">{{ sections().length }} sections</span>
+              <span class="rounded-full border border-white/15 bg-white/10 px-4 py-2">{{ course.lessons.length }} lessons</span>
+            </div>
+          </div>
+          <div class="hidden aspect-square overflow-hidden rounded-[2rem] border border-white/15 bg-white/5 shadow-2xl lg:block">
+            @if (course.coverImage) {
+              <img [src]="course.coverImage" [alt]="course.name" class="h-full w-full object-cover" />
+            } @else {
+              <div class="grid h-full place-items-center bg-gradient-to-br from-blue-500/30 to-indigo-500/20 text-8xl font-black text-white/25">{{ course.name.charAt(0) }}</div>
+            }
+          </div>
+        </div>
       </div>
+    </header>
+
+    <div class="mx-auto grid max-w-7xl gap-8 px-5 sm:px-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+      <main class="order-last min-w-0 pt-10 lg:order-first lg:pt-14">
+        <div class="mb-7 flex flex-wrap items-end justify-between gap-4">
+          <div><p class="text-xs font-extrabold uppercase tracking-[.2em] text-blue-600">The learning path</p><h2 class="mt-2 text-3xl font-black tracking-tight text-[#14213d]">Course curriculum</h2></div>
+          <p class="text-sm font-semibold text-slate-400">Course → Sections → Lessons → Materials</p>
+        </div>
+        <div class="flex flex-col gap-4">
+          @for (section of sections(); track section.name; let i = $index) {
+            <app-course-section [section]="section" [courseId]="course.id" [number]="i + 1" [unlocked]="enrolled()" />
+          } @empty {
+            <div class="rounded-[2rem] border border-dashed border-slate-300 bg-white p-12 text-center">
+              <span class="mx-auto grid size-14 place-items-center rounded-2xl bg-blue-50 text-2xl text-blue-600">▤</span>
+              <h3 class="mt-5 font-extrabold text-[#14213d]">Curriculum coming soon</h3>
+              <p class="mt-2 text-sm text-slate-500">The instructor is preparing the lessons for this course.</p>
+            </div>
+          }
+        </div>
+      </main>
+
+      <aside class="order-first pt-8 lg:sticky lg:top-24 lg:order-last lg:-mt-24 lg:pt-0">
+        <div class="overflow-hidden rounded-[2rem] border border-slate-200/80 bg-white shadow-[0_24px_70px_rgba(15,23,42,.13)]">
+          <div class="relative aspect-[16/9] overflow-hidden bg-gradient-to-br from-[#24498c] to-[#718ee7]">
+            @if (course.coverImage) {
+              <img [src]="course.coverImage" [alt]="course.name" class="h-full w-full object-cover" />
+            } @else {
+              <div class="grid h-full place-items-center text-7xl font-black text-white/30">{{ course.name.charAt(0) }}</div>
+            }
+            <div class="absolute inset-0 bg-gradient-to-t from-[#101b35]/50 to-transparent"></div>
+            <span class="absolute bottom-4 left-5 text-xs font-extrabold uppercase tracking-[.18em] text-white/90">Your next learning milestone</span>
+          </div>
+          <div class="p-6 sm:p-7">
+            @if (enrolled()) {
+              <span class="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-extrabold text-emerald-700"><span class="size-2 rounded-full bg-emerald-500"></span> Enrollment active</span>
+              <h2 class="mt-4 text-2xl font-black tracking-tight text-[#14213d]">You're in. Let's begin.</h2>
+              <p class="mt-2 text-sm leading-6 text-slate-500">Every section and lesson in this course is now available to you.</p>
+              @if (sections()[0]?.lessons?.[0]; as first) {
+                <a [routerLink]="['/course', course.id, 'lesson', first.id]" class="mt-6 flex w-full items-center justify-center gap-3 rounded-full bg-blue-600 px-5 py-4 text-sm font-extrabold text-white shadow-lg shadow-blue-600/20 transition hover:-translate-y-0.5 hover:bg-blue-700">Start learning <span>→</span></a>
+              }
+            } @else {
+              <p class="text-xs font-extrabold uppercase tracking-[.2em] text-slate-400">One-time course price</p>
+              <p class="mt-2 text-5xl font-black tracking-tight text-[#14213d] tabular-nums">{{ course.price | number }} <span class="text-sm font-extrabold tracking-wider text-slate-400">EGP</span></p>
+              <div class="my-6 h-px bg-slate-100"></div>
+              <ul class="space-y-3 text-sm font-semibold text-slate-600">
+                <li class="flex items-center gap-3"><span class="grid size-6 place-items-center rounded-full bg-emerald-50 text-xs text-emerald-600">✓</span> Access to every section</li>
+                <li class="flex items-center gap-3"><span class="grid size-6 place-items-center rounded-full bg-emerald-50 text-xs text-emerald-600">✓</span> All lessons and materials</li>
+                <li class="flex items-center gap-3"><span class="grid size-6 place-items-center rounded-full bg-emerald-50 text-xs text-emerald-600">✓</span> Learn at your own pace</li>
+              </ul>
+              @if (!user() || user()!.role === 'STUDENT') {
+                <button type="button" (click)="enroll()" class="mt-7 w-full cursor-pointer rounded-full bg-blue-600 px-5 py-4 text-sm font-extrabold text-white shadow-lg shadow-blue-600/20 transition hover:-translate-y-0.5 hover:bg-blue-700">Enroll in this course <span class="ml-2">→</span></button>
+                <p class="mt-4 text-center text-xs leading-5 text-slate-400">Enrollment unlocks the complete course, not individual sections.</p>
+              } @else {
+                <p class="mt-5 rounded-xl bg-slate-50 p-4 text-xs leading-5 text-slate-500">Sign in with a student account to enroll in this course.</p>
+              }
+            }
+          </div>
+        </div>
+      </aside>
     </div>
+
+    @if (showDialog()) {
+      <app-enroll-dialog [courseId]="course.id" [courseName]="course.name" (closed)="showDialog.set(false)" (enrolled)="onEnrolled()" />
+    }
+  } @else if (course() === null) {
+    <div class="grid min-h-[65vh] place-items-center px-5">
+      <div class="text-center"><p class="text-xs font-extrabold uppercase tracking-[.2em] text-blue-600">Not found</p><h1 class="mt-3 text-3xl font-black text-[#14213d]">Course unavailable</h1><p class="mt-3 text-sm text-slate-500">This course may have been unpublished or removed.</p><a routerLink="/" class="mt-6 inline-flex rounded-full bg-[#14213d] px-6 py-3 text-sm font-bold text-white">Back to grades</a></div>
+    </div>
+  } @else {
+    <div class="mx-auto max-w-7xl px-5 py-16"><div class="h-80 animate-pulse rounded-[2rem] bg-white" role="status" aria-label="Loading course"></div></div>
   }
 </div>

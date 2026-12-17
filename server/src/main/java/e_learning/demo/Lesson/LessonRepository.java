@@ -10,4 +10,6 @@ public interface LessonRepository extends JpaRepository<Lesson, String> {
     List<Lesson> findByCourseIdOrderByPositionAsc(String courseId);
 
     Optional<Lesson> findByIdAndCourseId(String id, String courseId);
+
+    boolean existsBySection_Id(String sectionId);
 }

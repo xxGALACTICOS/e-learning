@@ -30,7 +30,6 @@ public class UserAccount {
     @Column(nullable = false)
     private String password;
 
-    private String email;
 
     @Column(unique = true)
     private String phone;

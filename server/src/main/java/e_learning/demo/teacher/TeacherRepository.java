@@ -14,4 +14,6 @@ public interface TeacherRepository extends JpaRepository<Teacher, Long> {
     Optional<Teacher> findByUserAccount_PhoneAndUserAccount_DeletedAtIsNull(String phone);
 
     List<Teacher> findAllByStatus(TeacherStatus status);
+
+    List<Teacher> findAllByStatusAndUserAccount_DeletedAtIsNullOrderByIdAsc(TeacherStatus status);
 }

@@ -1,9 +1,8 @@
-﻿import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DialogModule } from 'primeng/dialog';
-import { AdminService } from '../../services/admin.service';
-import { AdminCodeBatch } from '../../models/admin-code-batch.model';
+import { AdminCodeBatch, AdminService } from '../../services/admin.service';
 
 @Component({
   selector: 'app-admin-access-codes',
@@ -15,9 +14,10 @@ export class AccessCodes {
   private readonly fb = inject(FormBuilder);
   readonly page = signal(0);
   readonly selected = signal<AdminCodeBatch | null>(null);
-  readonly batches = computed(() => this.service.batches().slice(this.page()*5, this.page()*5+5));
-  readonly selectedCodes = computed(() => this.service.codes().filter(c => c.batchId === this.selected()?.id));
+  readonly batches = computed(() => this.service.batches().slice(this.page() * 5, this.page() * 5 + 5));
+  readonly selectedCodes = computed(() => this.selected()?.codes ?? []);
   showDetails = false;
+  saving = false;
   error = '';
   message = '';
   readonly form = this.fb.nonNullable.group({
@@ -25,7 +25,7 @@ export class AccessCodes {
     count: [100, [Validators.required, Validators.min(1), Validators.max(1000)]],
   });
 
-  generate() {
+  async generate() {
     this.error = '';
     this.message = '';
     const { courseId, count } = this.form.getRawValue();
@@ -33,33 +33,29 @@ export class AccessCodes {
       this.error = 'Select a course and enter 1 to 1000 cards.';
       return;
     }
-    this.service.generateCodes(courseId, count);
-    this.page.set(0);
-    this.message = count + ' cards generated successfully.';
+    this.saving = true;
+    try {
+      await this.service.generateAccessCodes(courseId, count);
+      this.page.set(0);
+      this.message = count + ' cards generated successfully.';
+    } catch (error) {
+      const value = error as { error?: { message?: string }; message?: string };
+      this.error = value?.error?.message ?? value?.message ?? 'Could not generate access codes.';
+    } finally { this.saving = false; }
   }
 
-  codes(batch: AdminCodeBatch) {
-    return this.service.codes().filter(c => c.batchId === batch.id);
-  }
-
-  used(batch: AdminCodeBatch) {
-    return this.codes(batch).filter(c => c.usedBy !== null).length;
-  }
-
-  view(batch: AdminCodeBatch) {
-    this.selected.set(batch);
-    this.showDetails = true;
-  }
+  used(batch: AdminCodeBatch) { return batch.codes.filter(code => code.used).length; }
+  view(batch: AdminCodeBatch) { this.selected.set(batch); this.showDetails = true; }
 
   exportCsv(batch: AdminCodeBatch) {
-    const rows = [['Serial', 'Access Code', 'Course'], ...this.codes(batch).map(c =>
-      [String(c.id), c.code, this.service.getCourseById(batch.courseId)?.name ?? '']
+    const rows = [['Serial', 'Access Code', 'Course'], ...batch.codes.map(code =>
+      [String(code.id), code.code, this.service.getCourseById(batch.courseId)?.name ?? '']
     )];
-    const csv = rows.map(row => row.map(value => '"' + (/^[=+@\-\t\r]/.test(value) ? "'" + value : value).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+    const csv = rows.map(row => row.map(value => '"' + (/^[=+@\\-\\t\\r]/.test(value) ? "'" + value : value).replace(/"/g, '""') + '"').join(',')).join('\\r\\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'batch-' + batch.id + '.csv';
+    link.download = 'batch-' + batch.batchId + '.csv';
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -74,7 +70,7 @@ export class AccessCodes {
     doc.head.append(style);
     const grid = doc.createElement('div');
     grid.className = 'cards';
-    for (const code of this.codes(batch)) {
+    for (const code of batch.codes) {
       const card = doc.createElement('div');
       card.className = 'card';
       for (const value of ['Edumate', this.service.getCourseById(batch.courseId)?.name ?? '', 'Valid for one lecture', 'Serial: ' + code.id, 'Access code: ' + code.code]) {
@@ -89,4 +85,3 @@ export class AccessCodes {
     win.print();
   }
 }
-

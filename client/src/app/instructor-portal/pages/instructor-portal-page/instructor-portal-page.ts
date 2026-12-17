@@ -4,6 +4,7 @@ import { PortalHeader } from '../../components/portal-header/portal-header';
 import { PortalSidebar } from '../../components/portal-sidebar/portal-sidebar';
 import { InstructorTabItem } from '../../models/instructor-portal.model';
 import { InstructorPortalService } from '../../services/instructor-portal.service';
+import { AuthService } from '../../../auth/services/auth.service';
 
 @Component({
   imports: [PortalHeader, PortalSidebar, RouterOutlet],
@@ -12,16 +13,14 @@ import { InstructorPortalService } from '../../services/instructor-portal.servic
 })
 export class InstructorPortalPage {
   private readonly portalService = inject(InstructorPortalService);
+  private readonly auth = inject(AuthService);
 
   readonly tabs: InstructorTabItem[] = [
-    { id: 'overview', label: 'Overview', icon: 'heroHomeMicro' },
-    { id: 'courses', label: 'Courses', icon: 'heroBookOpenMicro' },
-    { id: 'assessments', label: 'Assessments', icon: 'heroClipboardDocumentCheckMicro' },
-    { id: 'progress', label: 'Students', icon: 'heroUsersMicro' },
+    { id: 'courses', label: 'Studio', icon: 'heroBookOpenMicro' },
     { id: 'settings', label: 'Settings', icon: 'heroCog6ToothMicro' },
   ];
 
-  readonly instructor = this.portalService.instructor;
+  readonly instructor = computed(() => ({ name: [this.auth.user()?.firstName, this.auth.user()?.lastName].filter(Boolean).join(' ') || 'Teacher' }));
   readonly courseCount = computed(() => this.portalService.courses().length);
   readonly pendingSubmissions = this.portalService.pendingHomeworkCount;
 

@@ -35,8 +35,11 @@ public class Lesson {
         @Column(nullable = false)
         private LessonType type;
 
-        @Column(nullable = false)
-        private String sectionName;
+        // Section is the authoritative grouping relationship for this lesson.
+        @ManyToOne(fetch = FetchType.LAZY, optional = true)
+        @JoinColumn(name = "section_id", nullable = true)
+        private Section section;
+
 
         @Column(nullable = false)
         private Integer position;
@@ -65,19 +68,19 @@ public class Lesson {
                 this.description = description;
         }
 
-        public Lesson(String name, String description, LessonType type, String section, Integer position,
+        public Lesson(String name, String description, LessonType type, Section section, Integer position,
                         String materialId,
                         Course course) {
                 this.name = name;
                 this.description = description;
                 this.type = type;
-                this.sectionName = section;
+                this.section = section;
                 this.position = position;
                 this.materialId = materialId;
                 this.course = course;
         }
 
-        public Lesson(String id, String name, String description, LessonType type, String section, Integer position,
+        public Lesson(String id, String name, String description, LessonType type, Section section, Integer position,
                         String materialId, Course course) {
                 this(name, description, type, section, position, materialId, course);
                 this.id = id;
@@ -116,11 +119,19 @@ public class Lesson {
         }
 
         public String getSectionName() {
-                return sectionName;
+                return section == null ? null : section.getName();
         }
 
-        public void setSectionName(String sectionName) {
-                this.sectionName = sectionName;
+        public String getSectionId() {
+                return section == null ? null : section.getId();
+        }
+
+        public Section getSection() {
+                return section;
+        }
+
+        public void setSection(Section section) {
+                this.section = section;
         }
 
         public Integer getPosition() {

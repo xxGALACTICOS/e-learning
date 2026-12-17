@@ -7,7 +7,7 @@ import {
   ValidationErrors,
   Validators,
 } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ACADEMIC_YEARS } from '../../../data/mock-data';
 import { AuthLayout } from '../../components/auth-layout/auth-layout';
 import { AuthService, SignupData } from '../../services/auth.service';
@@ -28,17 +28,24 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
 })
 export class Signup {
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
+
+  readonly token = this.route.snapshot.queryParamMap.get('token') ?? this.route.snapshot.queryParamMap.get('invite');
+  readonly inviteLoading = signal(false);
+  readonly inviteValid = signal(false);
+  readonly inviteExpiresAt = signal<string | null>(null);
+  readonly success = signal(false);
 
   readonly form = new FormGroup(
     {
       firstName: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
       lastName: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-      phone: new FormControl('', {
-        nonNullable: true,
-        validators: [Validators.required, Validators.pattern(PHONE_PATTERN)],
-      }),
-      year: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+      phone: new FormControl('', { nonNullable: true, validators: [Validators.pattern(PHONE_PATTERN)] }),
+      year: new FormControl('', { nonNullable: true }),
+      subject: new FormControl('', { nonNullable: true }),
+      specialization: new FormControl('', { nonNullable: true }),
+      bio: new FormControl('', { nonNullable: true }),
       password: new FormControl('', {
         nonNullable: true,
         validators: [Validators.required, Validators.minLength(8)],
@@ -53,6 +60,40 @@ export class Signup {
 
   readonly error = signal<string | null>(null);
   readonly years = ACADEMIC_YEARS;
+
+  constructor() {
+    this.form.controls.firstName.addValidators(Validators.required);
+    this.form.controls.lastName.addValidators(Validators.required);
+    this.form.controls.phone.addValidators(Validators.required);
+    if (!this.token) {
+      this.form.controls.year.addValidators(Validators.required);
+    } else {
+      this.form.controls.subject.addValidators(Validators.required);
+      void this.loadInvite();
+    }
+    this.form.controls.phone.updateValueAndValidity();
+  }
+
+  private async loadInvite(): Promise<void> {
+    this.inviteLoading.set(true);
+    this.error.set(null);
+    try {
+      const invite = await this.auth.validateTeacherInvite(this.token!);
+      this.inviteValid.set(invite.valid);
+      this.inviteExpiresAt.set(invite.expiresAt);
+      this.form.patchValue({
+        firstName: invite.firstName ?? '', lastName: invite.lastName ?? '',
+        phone: invite.phone ?? '', subject: invite.subject ?? '',
+      });
+      this.form.controls.subject.updateValueAndValidity();
+      this.form.controls.phone.updateValueAndValidity();
+    } catch (error) {
+      this.inviteValid.set(false);
+      this.error.set(this.errorMessage(error, 'This teacher invitation is invalid or expired.'));
+    } finally {
+      this.inviteLoading.set(false);
+    }
+  }
 
   get firstNameError(): string | null {
     return this.requiredError('firstName');
@@ -87,11 +128,36 @@ export class Signup {
 
   async onSubmit(): Promise<void> {
     this.error.set(null);
+    if (this.inviteLoading()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
-    const { firstName, lastName, phone, year, password } = this.form.getRawValue();
+    const values = this.form.getRawValue();
+    const { firstName, lastName, phone, year, password } = values;
+    if (this.token) {
+      if (!this.inviteValid()) {
+        this.error.set('This invitation is not valid. Ask the administrator for a new link.');
+        return;
+      }
+      try {
+        await this.auth.sendOtp(phone, 'SIGNUP', this.token);
+        await this.router.navigate(['/otp'], {
+          queryParams: { phone, purpose: 'signup', inviteToken: this.token },
+          state: {
+            teacherSignupData: {
+              firstName, lastName, phone,
+              password, subject: values.subject,
+              specialization: values.specialization.trim() || undefined,
+              bio: values.bio.trim() || undefined,
+            },
+          },
+        });
+      } catch (error) {
+        this.error.set(this.errorMessage(error, 'Could not send the verification code. Please try again.'));
+      }
+      return;
+    }
     try {
       await this.auth.sendOtp(phone, 'SIGNUP');
       const signupData: SignupData = { firstName, lastName, phone, year, password };

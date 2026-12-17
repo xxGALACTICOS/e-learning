@@ -1,7 +1,7 @@
 package e_learning.demo.enrollment;
 
 import e_learning.demo.Course.Course;
-import e_learning.demo.Course.CourseService;
+import e_learning.demo.Course.CourseRepository;
 import e_learning.demo.student.Student;
 import e_learning.demo.student.StudentService;
 import e_learning.demo.common.ConflictException;
@@ -19,13 +19,14 @@ import java.util.List;
 public class EnrollmentService {
     private final EnrollmentRepository enrollmentRepository;
     private final StudentService studentService;
-    private final CourseService courseService;
+    private final CourseRepository courseRepository;
 
     // Call only after access code or payment has been verified.
     @Transactional
     public EnrollmentResponse enroll(String phone, String courseId) {
         Student student = getStudent(phone);
-        Course course = courseService.getCourseById(courseId);
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new EntityNotFoundException("Course not found: " + courseId));
         if (enrollmentRepository.existsByStudent_IdAndCourse_Id(student.getId(), courseId)) {
             throw new ConflictException("Student is already enrolled in this course.");
         }

@@ -18,5 +18,8 @@ public record UpdateCourseRequest(
         Integer price,
 
         @Schema(description = "New cover image URL/path. Set to a new value to replace; omit (null) to keep existing.", example = "https://cdn.example.com/covers/algebra-v2.png", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
-        String coverImage) {
+        String coverImage,
+
+        @Schema(description = "New course subject", example = "Mathematics")
+        String subject) {
 }
