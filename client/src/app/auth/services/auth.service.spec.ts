@@ -75,7 +75,7 @@ describe('AuthService cookie session', () => {
       firstName: 'Ahmed',
       lastName: 'Farouk',
       phone: '01012345678',
-      year: '3rd Secondary',
+      year: 'الثالث الثانوي',
       role: 'STUDENT',
     });
     expect(localStorage.getItem('e-learning.token')).toBeNull();

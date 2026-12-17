@@ -136,7 +136,7 @@ describe('LessonItemEditorPage lesson creation lifecycle', () => {
 
     expect(component.viewState()).toBe('ready-create');
     expect(component.section()!.title).toBe('New Topics');
-    expect(harness.routeNativeElement!.textContent).toContain('New article');
+    expect(harness.routeNativeElement!.textContent).toContain('ملف مرفق جديد');
     expect(harness.routeNativeElement!.textContent).not.toContain('could not be found');
     http.expectNone('/api/v1/courses/course-1/lessons');
   });
@@ -224,7 +224,7 @@ describe('LessonItemEditorPage lesson creation lifecycle', () => {
     harness.detectChanges();
 
     expect(component.viewState()).toBe('loading-course');
-    expect(harness.routeNativeElement!.textContent).toContain('Loading lesson details');
+    expect(harness.routeNativeElement!.textContent).toContain('جارٍ تحميل تفاصيل الدرس');
     expect(harness.routeNativeElement!.textContent).not.toContain('could not be found');
 
     http.expectOne('/api/v1/courses/course-1').flush(apiCourse([], [{ id: 'section-week-1', courseId: 'course-1', name: 'Week 1', position: 1 }]));
@@ -360,6 +360,6 @@ describe('LessonItemEditorPage lesson creation lifecycle', () => {
     harness.detectChanges();
 
     expect(component.viewState()).toBe('lesson-not-found');
-    expect(harness.routeNativeElement!.textContent).toContain('This lesson could not be found');
+    expect(harness.routeNativeElement!.textContent).toContain('لم يتم العثور على هذا الدرس');
   });
 });

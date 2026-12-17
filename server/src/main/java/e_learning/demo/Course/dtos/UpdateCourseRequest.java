@@ -1,5 +1,6 @@
 package e_learning.demo.Course.dtos;
 
+import e_learning.demo.Course.CourseStatus;
 import e_learning.demo.constants.GradeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -21,5 +22,11 @@ public record UpdateCourseRequest(
         String coverImage,
 
         @Schema(description = "New course subject", example = "Mathematics")
-        String subject) {
+        String subject,
+
+        @Schema(description = "Admin-only: assign or reassign owning teacher ID.", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        Long teacherId,
+
+        @Schema(description = "Publication status (DRAFT, PUBLISHED, ARCHIVED).", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        CourseStatus status) {
 }

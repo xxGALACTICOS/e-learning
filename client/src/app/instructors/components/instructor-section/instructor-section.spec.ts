@@ -1,17 +1,11 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { vi } from 'vitest';
-
-// Swiper's browser custom element relies on DOM APIs that jsdom does not implement.
-vi.mock('swiper/element/bundle', () => ({ register: vi.fn() }));
-
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { InstructorSection } from './instructor-section';
 
 describe('InstructorSection', () => {
-  let component: InstructorSection;
-  let fixture: ComponentFixture<InstructorSection>;
+  let http: HttpTestingController;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -19,12 +13,34 @@ describe('InstructorSection', () => {
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(InstructorSection);
-    component = fixture.componentInstance;
-    await fixture.whenStable();
+    http = TestBed.inject(HttpTestingController);
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  afterEach(() => http.verify());
+
+  it('renders approved teachers from the API with course counts and links to their profile page', () => {
+    const fixture = TestBed.createComponent(InstructorSection);
+    fixture.detectChanges();
+
+    http.expectOne('/api/v1/teachers').flush([
+      {
+        id: 7,
+        firstName: 'Amr',
+        lastName: 'Ashraf',
+        specialization: 'ARABIC',
+        bio: 'Senior Arabic educator.',
+        subject: 'ARABIC',
+        profileImageUrl: null,
+        publishedCourseCount: 3,
+      },
+    ]);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Amr Ashraf');
+    expect(text).toContain('3 كورسات');
+    expect(text).toContain('Senior Arabic educator.');
+    const link = fixture.nativeElement.querySelector('a') as HTMLAnchorElement | null;
+    expect(link?.getAttribute('href')).toBe('/instructor/7');
   });
 });

@@ -47,7 +47,7 @@ public class QuizController {
             @PathVariable String lessonId,
             @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser) {
         currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
-        return ResponseEntity.ok(this.quizService.previewQuiz(courseId, lessonId));
+        return ResponseEntity.ok(this.quizService.previewQuiz(courseId, lessonId, currentUser));
     }
 
     @PutMapping("/{lessonId}")
@@ -58,7 +58,7 @@ public class QuizController {
             @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser,
             @Valid @RequestBody UpdateQuizRequest request) {
         currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
-        return ResponseEntity.ok(this.quizService.updateQuiz(courseId, lessonId, request));
+        return ResponseEntity.ok(this.quizService.updateQuiz(courseId, lessonId, request, currentUser));
     }
 
     @PostMapping
@@ -77,7 +77,7 @@ public class QuizController {
             @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser,
             @Valid @RequestBody CreateQuizRequest request) {
         currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
-        QuizMaterialResponse response = this.quizService.createQuiz(courseId, request);
+        QuizMaterialResponse response = this.quizService.createQuiz(courseId, request, currentUser);
         return ResponseEntity
                 .created(URI.create("/api/v1/courses/" + courseId + "/lessons/" + response.lessonId()))
                 .body(response);

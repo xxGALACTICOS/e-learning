@@ -128,8 +128,12 @@ public class AuthService {
         }
 
         if (user.getRole() == Role.TEACHER) {
-            var teacher = teacherRepository.findByUserAccount_Id(user.getId())
-                    .orElseThrow(this::invalidCredentials);
+            var teacher = teacherRepository
+                    .findByUserAccount_IdAndStatus(user.getId(), TeacherStatus.APPROVED)
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.FORBIDDEN,
+                            "Your teacher account is pending admin approval or has been rejected."
+                    ));
             return new AuthResponse(teacher.getId(), user.getFirstName(), user.getLastName(), user.getPhone(), null, user.getRole());
         }
 

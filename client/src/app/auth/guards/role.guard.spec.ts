@@ -27,6 +27,7 @@ describe('roleGuard', () => {
   ];
 
   async function configure(user: AuthUser | null) {
+    TestBed.resetTestingModule();
     const userSignal = signal<AuthUser | null>(user);
     await TestBed.configureTestingModule({
       imports: [TestPage],

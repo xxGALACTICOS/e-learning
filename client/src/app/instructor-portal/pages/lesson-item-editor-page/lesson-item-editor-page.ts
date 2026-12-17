@@ -15,7 +15,7 @@ import {
   heroXMarkMicro,
 } from '@ng-icons/heroicons/micro';
 import { map } from 'rxjs';
-import { CourseService, CreateLessonItemInput } from '../../../courses/services/course.service';
+import { CreateLessonItemInput } from '../../../courses/services/course.service';
 import { Section } from '../../../courses/models/course-section.model';
 import { CourseApiService } from '../../../courses/api/course-api.service';
 import { InstructorCourseStore } from '../../../courses/api/instructor-course.store';
@@ -64,9 +64,9 @@ function parseVideoLink(value: string): ParsedVideoLink {
 }
 
 function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024) return `${bytes} بايت`;
 
-  const units = ['KB', 'MB', 'GB'];
+  const units = ['ك.ب', 'م.ب', 'ج.ب'];
   let value = bytes;
   let unit = -1;
   do {
@@ -81,10 +81,10 @@ const TYPE_META: Record<
   LessonEditorType,
   { label: string; icon: string; defaultDuration: number }
 > = {
-  quiz: { label: 'Quiz', icon: 'heroClipboardDocumentCheckMicro', defaultDuration: 30 },
-  video: { label: 'Video', icon: 'heroVideoCameraMicro', defaultDuration: 10 },
-  article: { label: 'Article', icon: 'heroDocumentTextMicro', defaultDuration: 8 },
-  homework: { label: 'Homework', icon: 'heroInboxArrowDownMicro', defaultDuration: 1 },
+  quiz: { label: 'اختبار', icon: 'heroClipboardDocumentCheckMicro', defaultDuration: 30 },
+  video: { label: 'فيديو', icon: 'heroVideoCameraMicro', defaultDuration: 10 },
+  article: { label: 'ملف مرفق', icon: 'heroDocumentTextMicro', defaultDuration: 8 },
+  homework: { label: 'واجب', icon: 'heroInboxArrowDownMicro', defaultDuration: 1 },
 };
 
 function toEditorType(value: string | null | undefined): LessonEditorType {
@@ -116,7 +116,6 @@ function toEditorType(value: string | null | undefined): LessonEditorType {
 export class LessonItemEditorPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly courseService = inject(CourseService);
   private readonly courseStore = inject(InstructorCourseStore);
   private readonly courseApi = inject(CourseApiService);
   private readonly quizService = inject(QuizService);
@@ -138,7 +137,7 @@ export class LessonItemEditorPage {
 
   readonly course = computed(() => {
     const id = this.courseId();
-    return id ? (this.courseService.getCourseById(id) ?? null) : null;
+    return id ? (this.courseStore.getCourseById(id) ?? null) : null;
   });
   readonly section = computed<Section | null>(() => {
     const sectionId = this.sectionId();
@@ -189,17 +188,17 @@ export class LessonItemEditorPage {
 
   readonly breadcrumbs = computed<PortalBreadcrumb[]>(() => {
     const courseId = this.courseId();
-    const items: PortalBreadcrumb[] = [{ label: 'Courses', link: '/instructor-portal/courses' }];
+    const items: PortalBreadcrumb[] = [{ label: 'الكورسات', link: '/instructor-portal/courses' }];
     if (courseId) {
       items.push({
-        label: this.course()?.title ?? 'Course',
+        label: this.course()?.title ?? 'كورس',
         link: `/instructor-portal/courses/${courseId}`,
       });
     }
     const section = this.section();
     if (section) items.push({ label: section.title });
     items.push({
-      label: `${this.isEditing() ? 'Edit' : 'New'} ${this.typeMeta().label.toLowerCase()}`,
+      label: this.isEditing() ? `تعديل ${this.typeMeta().label}` : `${this.typeMeta().label} جديد`,
     });
     return items;
   });
@@ -223,6 +222,7 @@ export class LessonItemEditorPage {
 
   readonly form = new FormGroup({
     title: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    description: new FormControl('', { nonNullable: true }),
     videoLink: new FormControl('', { nonNullable: true }),
     videoUrl: new FormControl('', { nonNullable: true }),
     articleContent: new FormControl('', { nonNullable: true }),
@@ -321,7 +321,7 @@ export class LessonItemEditorPage {
       } else if (item?.quiz) {
         this.quizService.loadQuiz(item.quiz);
       } else {
-        const title = item?.title ?? `${lecture?.title ?? 'Lesson'} quiz`;
+        const title = item?.title ?? `اختبار ${lecture?.title ?? 'الدرس'}`;
         this.quizService.startNewQuiz(
           title,
           course?.title ?? '',
@@ -334,14 +334,14 @@ export class LessonItemEditorPage {
     if (type === 'video' && item?.videoUrl) {
       if (item.videoUrl.startsWith('blob:')) {
         this.videoMode.set('upload');
-        this.videoFileName.set(item.fileName ?? 'Uploaded video');
+        this.videoFileName.set(item.fileName ?? 'فيديو مرفوع');
         this.videoFileSize.set(item.fileSize ?? '');
       } else {
         this.videoMode.set('link');
       }
     }
     if (type === 'article' && item?.fileUrl) {
-      this.articleFileName.set(item.fileName ?? 'Attached PDF');
+      this.articleFileName.set(item.fileName ?? 'ملف PDF مرفق');
       this.articleFileSize.set(item.fileSize ?? '');
     }
 
@@ -349,7 +349,8 @@ export class LessonItemEditorPage {
       type === 'video' && item?.videoUrl && !item.videoUrl.startsWith('blob:') ? item.videoUrl : '';
 
     this.form.reset({
-      title: item?.title ?? (type === 'quiz' ? `${lecture?.title ?? 'Lesson'} quiz` : ''),
+      title: item?.title ?? (type === 'quiz' ? `اختبار ${lecture?.title ?? 'الدرس'}` : ''),
+      description: item?.description && item.description !== item.title ? item.description : '',
       videoLink: item?.videoId ? `https://www.youtube.com/watch?v=${item.videoId}` : linkedVideoUrl,
       videoUrl: item?.videoUrl ?? '',
       articleContent: item?.articleContent ?? '',
@@ -400,7 +401,7 @@ export class LessonItemEditorPage {
 
   acceptVideoFile(file: File): void {
     if (!file.type.startsWith('video/')) {
-      this.formError.set('Choose a video file (MP4, WebM or MOV).');
+      this.formError.set('اختر ملف فيديو (MP4 أو WebM أو MOV).');
       return;
     }
     this.formError.set(null);
@@ -437,11 +438,11 @@ export class LessonItemEditorPage {
   acceptPdfFile(file: File): void {
     const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
     if (!isPdf) {
-      this.formError.set('Choose a PDF file to attach.');
+      this.formError.set('اختر ملف PDF لإرفاقه.');
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      this.formError.set('PDFs must be 10 MB or smaller.');
+      this.formError.set('يجب ألا يتجاوز حجم ملف PDF 10 ميجابايت.');
       return;
     }
     this.formError.set(null);
@@ -462,9 +463,9 @@ export class LessonItemEditorPage {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0] ?? null;
     if (file && (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) {
-      this.formError.set('Homework submissions must be a PDF.');
+      this.formError.set('يجب أن يكون ملف الواجب بصيغة PDF.');
     } else if (file && file.size > 10 * 1024 * 1024) {
-      this.formError.set('PDFs must be 10 MB or smaller.');
+      this.formError.set('يجب ألا يتجاوز حجم ملف PDF 10 ميجابايت.');
     } else {
       this.homeworkFile.set(file);
       this.formError.set(null);
@@ -477,13 +478,14 @@ export class LessonItemEditorPage {
     if (!title) {
       this.form.controls.title.setErrors({ required: true });
       this.form.markAllAsTouched();
-      this.formError.set('Give this lesson a title before saving.');
+      this.formError.set('يرجى إدخال عنوان للدرس قبل الحفظ.');
       return;
     }
 
     const course = this.course();
     if (!course || !this.section()) return;
 
+    const description = this.form.controls.description.value.trim() || undefined;
     const type = this.editorType();
     if (type === 'quiz') {
       const problem = this.validateQuiz();
@@ -499,6 +501,7 @@ export class LessonItemEditorPage {
       this.persist(course.id, {
         type: 'quiz',
         title,
+        description,
         duration: TYPE_META.quiz.defaultDuration,
         questionCount: quiz.questions.length,
         passScore: this.form.controls.passScore.value,
@@ -518,6 +521,7 @@ export class LessonItemEditorPage {
       this.persist(course.id, {
         type: 'video',
         title,
+        description,
         duration: TYPE_META.video.defaultDuration,
         videoId: video.videoId,
         videoUrl: video.videoUrl,
@@ -530,7 +534,7 @@ export class LessonItemEditorPage {
 
     if (type === 'homework') {
       if (!this.isEditing() && !this.homeworkFile()) {
-        this.formError.set('Attach the homework PDF before saving.');
+        this.formError.set('يرجى إرفاق ملف PDF للواجب قبل الحفظ.');
         return;
       }
       const instructions = this.form.controls.instructions.value.trim();
@@ -539,6 +543,7 @@ export class LessonItemEditorPage {
       this.persist(course.id, {
         type: 'homework',
         title,
+        description,
         duration: TYPE_META.homework.defaultDuration,
         instructions: instructions || undefined,
         dueDate: dueDate || undefined,
@@ -549,13 +554,14 @@ export class LessonItemEditorPage {
     }
 
     if (!this.isEditing() && !this.articleFile()) {
-      this.formError.set('Attach a PDF file before saving this attachment lesson.');
+      this.formError.set('يرجى إرفاق ملف PDF قبل حفظ درس المرفق.');
       return;
     }
 
     this.persist(course.id, {
       type: 'article',
       title,
+      description,
       duration: TYPE_META.article.defaultDuration,
       fileUrl: this.form.controls.articleFileUrl.value,
       fileName: this.articleFileName() || undefined,
@@ -569,7 +575,7 @@ export class LessonItemEditorPage {
     | { error: string } {
     if (this.videoMode() === 'upload') {
       const url = this.form.controls.videoUrl.value;
-      if (!url) return { error: 'Choose a video file to upload.' };
+      if (!url) return { error: 'اختر ملف فيديو لرفعه.' };
       return {
         videoUrl: url,
         fileName: this.videoFileName() || undefined,
@@ -580,7 +586,7 @@ export class LessonItemEditorPage {
     const parsed = parseVideoLink(this.form.controls.videoLink.value);
     if (parsed.kind === 'youtube') return { videoId: parsed.id };
     if (parsed.kind === 'file') return { videoUrl: parsed.url };
-    return { error: 'Paste a YouTube link or a direct video link ending in .mp4 or .webm.' };
+    return { error: 'الصق رابط يوتيوب أو رابط فيديو مباشر ينتهي بـ .mp4 أو .webm.' };
   }
 
   cancel(): void {
@@ -592,19 +598,19 @@ export class LessonItemEditorPage {
 
   private validateQuiz(): string | null {
     const quiz = this.quizService.quiz();
-    if (!quiz.questions.length) return 'Add at least one question to this quiz.';
+    if (!quiz.questions.length) return 'أضف سؤالاً واحداً على الأقل لهذا الاختبار.';
 
     const missingContent = quiz.questions.findIndex((question) => !question.prompt.trim());
     if (missingContent !== -1) {
-      return `Question ${missingContent + 1} needs a prompt or an image.`;
+      return `السؤال رقم ${missingContent + 1} يحتاج إلى نص أو صورة.`;
     }
 
     const missingChoices = quiz.questions.findIndex((question) => question.choices.length < 2 || question.choices.some((choice) => !choice.text.trim()));
-    if (missingChoices !== -1) return `Question ${missingChoices + 1} needs at least two completed choices.`;
+    if (missingChoices !== -1) return `السؤال رقم ${missingChoices + 1} يحتاج إلى خيارين مكتملين على الأقل.`;
 
     const missingAnswer = quiz.questions.findIndex((question) => !question.correctChoiceId || !question.choices.some((choice) => choice.id === question.correctChoiceId && choice.text.trim()));
     if (missingAnswer !== -1) {
-      return `Mark the correct answer for question ${missingAnswer + 1}.`;
+      return `حدّد الإجابة الصحيحة للسؤال رقم ${missingAnswer + 1}.`;
     }
 
     return null;
@@ -615,7 +621,7 @@ export class LessonItemEditorPage {
     const section = this.section();
     const lessonContainer = section?.lectures[0];
     const sectionId = section?.id ?? '';
-    if (!sectionId) { this.formError.set('Choose a valid course section before saving.'); return; }
+    if (!sectionId) { this.formError.set('اختر قسماً صالحاً للكورس قبل الحفظ.'); return; }
     if (!lessonContainer) return;
 
     const existing = this.existingItem();
@@ -634,8 +640,8 @@ export class LessonItemEditorPage {
               correctAnswer: question.choices.find((choice) => choice.id === question.correctChoiceId)?.text.trim() ?? '',
             }));
             this.courseStore.updateQuiz(courseId, existing.id, { questions }).subscribe({
-              next: () => this.notifyAndReturn(`Updated quiz "${input.title}" and saved ${questions.length} questions.`),
-              error: () => this.formError.set(this.courseStore.error() ?? 'Lesson details were saved, but quiz questions could not be updated.'),
+              next: () => this.notifyAndReturn(`تم تحديث الاختبار «${input.title}» وحفظ ${questions.length} سؤال.`),
+              error: () => this.formError.set(this.courseStore.error() ?? 'تم حفظ بيانات الدرس، ولكن تعذر تحديث أسئلة الاختبار.'),
             });
             return;
           }
@@ -658,22 +664,22 @@ export class LessonItemEditorPage {
               : existing.videoUrl ?? '';
             if (replacementUrl && replacementUrl !== currentUrl) {
               this.courseStore.replaceTutorialMaterial(courseId, existing.id, replacementUrl).subscribe({
-                next: () => this.notifyAndReturn(`Updated "${input.title}" and replaced its video.`),
-                error: () => this.formError.set(this.courseStore.error() ?? 'Could not replace this video.'),
+                next: () => this.notifyAndReturn(`تم تحديث «${input.title}» واستبدال الفيديو الخاص به.`),
+                error: () => this.formError.set(this.courseStore.error() ?? 'تعذر استبدال هذا الفيديو.'),
               });
               return;
             }
           }
-          this.notifyAndReturn(`Updated "${input.title}".`);
+          this.notifyAndReturn(`تم تحديث «${input.title}».`);
         },
-        error: () => this.formError.set(this.courseStore.error() ?? 'Could not update this lesson.'),
+        error: () => this.formError.set(this.courseStore.error() ?? 'تعذر تحديث هذا الدرس.'),
       });
       return;
     }
 
     if (input.type === 'quiz') {
       const quiz = input.quiz;
-      if (!quiz) { this.formError.set('Quiz content is missing.'); return; }
+      if (!quiz) { this.formError.set('محتوى الاختبار غير مكتمل.'); return; }
       const questions = quiz.questions.map((question) => ({
         question: question.prompt.trim(),
         choices: question.choices.map((choice) => choice.text.trim()),
@@ -686,16 +692,16 @@ export class LessonItemEditorPage {
         position,
         questions,
       }).subscribe({
-        next: () => this.notifyAndReturn(`Created quiz lesson "${input.title}".`),
-        error: () => this.formError.set(this.courseStore.error() ?? 'Could not create this quiz lesson.'),
+        next: () => this.notifyAndReturn(`تم إنشاء درس الاختبار «${input.title}».`),
+        error: () => this.formError.set(this.courseStore.error() ?? 'تعذر إنشاء درس الاختبار.'),
       });
       return;
     }
 
     if (input.type === 'video' && input.videoId) {
       this.courseStore.createLesson(courseId, { name: input.title, description, type: 'TUTORIAL', sectionId, position, youtubeUrl: `https://www.youtube.com/watch?v=${input.videoId}` }).subscribe({
-        next: () => this.notifyAndReturn(`Added tutorial "${input.title}".`),
-        error: () => this.formError.set(this.courseStore.error() ?? 'Could not create this tutorial.'),
+        next: () => this.notifyAndReturn(`تمت إضافة فيديو الشرح «${input.title}».`),
+        error: () => this.formError.set(this.courseStore.error() ?? 'تعذر إنشاء فيديو الشرح.'),
       });
       return;
     }
@@ -704,7 +710,7 @@ export class LessonItemEditorPage {
       : input.type === 'article' ? this.articleFile()
       : input.type === 'homework' ? this.homeworkFile() : null;
     if (!file) {
-      this.formError.set('Choose the file for this lesson before saving.');
+      this.formError.set('اختر الملف الخاص بهذا الدرس قبل الحفظ.');
       return;
     }
     const apiType = input.type === 'video' ? 'TUTORIAL'
@@ -743,7 +749,7 @@ export class LessonItemEditorPage {
       error: () => {
         this.uploadStage.set('idle');
         this.uploadProgress.set(null);
-        this.formError.set(this.courseStore.error() ?? 'Could not prepare the lesson upload.');
+        this.formError.set(this.courseStore.error() ?? 'تعذر تجهيز رفع ملف الدرس.');
       },
     });
   }
@@ -762,12 +768,12 @@ export class LessonItemEditorPage {
         headers: intent.requiredHeaders,
         body: file,
       }).then((response) => {
-        if (!response.ok) throw new Error('File upload failed (' + response.status + ').');
+        if (!response.ok) throw new Error('فشل رفع الملف (' + response.status + ').');
         this.uploadProgress.set(100);
         this.uploadStage.set('processing');
       }).catch((error: unknown) => {
         this.uploadStage.set('idle');
-        this.formError.set(error instanceof Error ? error.message : 'Could not upload this lesson file.');
+        this.formError.set(error instanceof Error ? error.message : 'تعذر رفع ملف هذا الدرس.');
       });
       return;
     }
@@ -792,12 +798,12 @@ export class LessonItemEditorPage {
         this.uploadElapsedMs.set(update.elapsedMillis ?? 0);
         events.close();
         this.uploadEvents = null;
-        this.notifyAndReturn(`"${lessonTitle}" is uploaded and ready. Storage confirmed it in ${this.formatElapsed(update.elapsedMillis ?? 0)}.`);
+        this.notifyAndReturn(`تم رفع «${lessonTitle}» وهو جاهز الآن. تم تأكيد التخزين خلال ${this.formatElapsed(update.elapsedMillis ?? 0)}.`);
       }
     });
     events.onerror = () => {
       if (events.readyState === EventSource.CLOSED && this.uploadStage() !== 'complete') {
-        this.formError.set('The upload status stream disconnected. The file may still be processing; refresh the course in a moment.');
+        this.formError.set('انقطع الاتصال بمتابعة حالة الرفع. قد يكون الملف لا يزال قيد المعالجة؛ يرجى تحديث الكورس بعد لحظات.');
       }
     };
 
@@ -813,7 +819,7 @@ export class LessonItemEditorPage {
         events.close();
         this.uploadEvents = null;
         this.uploadStage.set('idle');
-        this.formError.set(`File upload failed (${request.status}).`);
+        this.formError.set(`فشل رفع الملف (${request.status}).`);
         return;
       }
       this.uploadProgress.set(100);
@@ -823,20 +829,20 @@ export class LessonItemEditorPage {
       events.close();
       this.uploadEvents = null;
       this.uploadStage.set('idle');
-      this.formError.set('Network error while uploading the file. Please try again.');
+      this.formError.set('حدث خطأ في الشبكة أثناء رفع الملف. يرجى المحاولة مرة أخرى.');
     };
     request.onabort = () => {
       events.close();
       this.uploadEvents = null;
       this.uploadStage.set('idle');
-      this.formError.set('The upload was cancelled.');
+      this.formError.set('تم إلغاء عملية الرفع.');
     };
     request.send(file);
   }
 
   formatElapsed(milliseconds: number): string {
-    if (milliseconds < 1000) return `${milliseconds} ms`;
-    return `${(milliseconds / 1000).toFixed(1)} s`;
+    if (milliseconds < 1000) return `${milliseconds} مللي ثانية`;
+    return `${(milliseconds / 1000).toFixed(1)} ثانية`;
   }
 
   private notifyAndReturn(notice: string): void {

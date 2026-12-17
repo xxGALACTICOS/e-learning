@@ -4,14 +4,44 @@
       <app-portal-breadcrumbs [items]="breadcrumbs()" />
       <div class="mt-3 flex items-center gap-3">
         <span class="grid size-10 shrink-0 place-items-center rounded-2xl bg-blue-100 text-lg text-blue-700">✦</span>
-        <div class="min-w-0"><h1 class="truncate text-2xl font-black tracking-tight text-[#14213d]">{{ isNew() ? 'New course studio' : (course()?.title ?? 'Course studio') }}</h1><p class="mt-1 text-xs font-medium text-slate-400">{{ isNew() ? 'Set up your course before building the curriculum.' : 'Design, organise, and publish your learning experience.' }}</p></div>
+        <div class="min-w-0"><h1 class="truncate text-2xl font-black tracking-tight text-[#14213d]">{{ isNew() ? 'إنشاء كورس جديد' : (course()?.title ?? 'استوديو الكورس') }}</h1><p class="mt-1 text-xs font-medium text-slate-400">{{ isNew() ? 'أعدّ بيانات الكورس الأساسية قبل بناء المنهج.' : 'صمّم ونظّم وانشر تجربتك التعليمية.' }}</p></div>
       </div>
     </div>
     @if (course(); as currentCourse) {
-      <div class="flex items-center gap-2">
-        <span class="rounded-full px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider" [class]="currentCourse.status === 'Draft' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'">{{ currentCourse.status ?? 'Published' }}</span>
-        <button type="button" (click)="toggleCourseSettings()" class="rounded-full border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 transition hover:border-blue-300 hover:text-blue-700">{{ showCourseSettings() ? 'Close settings' : 'Course settings' }}</button>
-        <a routerLink="/instructor-portal/courses" class="rounded-full bg-[#14213d] px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-blue-700">Done</a>
+      <div class="flex flex-wrap items-center gap-2">
+        <span
+          class="rounded-full px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider"
+          [class]="
+            currentCourse.status === 'Draft'
+              ? 'bg-amber-50 text-amber-700'
+              : currentCourse.status === 'Archived'
+                ? 'bg-slate-100 text-slate-600'
+                : 'bg-emerald-50 text-emerald-700'
+          "
+        >
+          {{ statusLabel(currentCourse.status ?? 'Draft') }}
+        </span>
+        @if (currentCourse.status !== 'Published') {
+          <button
+            type="button"
+            [disabled]="updatingStatus()"
+            (click)="changeCourseStatus('Published')"
+            class="cursor-pointer rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+          >
+            {{ updatingStatus() ? 'جارٍ التحديث...' : 'نشر' }}
+          </button>
+        } @else {
+          <button
+            type="button"
+            [disabled]="updatingStatus()"
+            (click)="changeCourseStatus('Archived')"
+            class="cursor-pointer rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 transition hover:border-amber-300 hover:text-amber-700 disabled:opacity-60"
+          >
+            {{ updatingStatus() ? 'جارٍ التحديث...' : 'أرشفة' }}
+          </button>
+        }
+        <button type="button" (click)="toggleCourseSettings()" class="rounded-full border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 transition hover:border-blue-300 hover:text-blue-700">{{ showCourseSettings() ? 'إغلاق الإعدادات' : 'إعدادات الكورس' }}</button>
+        <a routerLink="/instructor-portal/courses" class="rounded-full bg-[#14213d] px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-blue-700">تم</a>
       </div>
     }
   </header>
@@ -21,62 +51,77 @@
   }
 
   @if (courseId() && !course() && legacyGrade()) {
-    <div class="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500">Opening courses for {{ legacyGrade()?.label }}...</div>
+    <div class="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500">جارٍ فتح كورسات {{ legacyGrade()?.label }}...</div>
+  } @else if (courseId() && !course() && (courseLoadState() === 'loading' || courseLoadState() === 'idle')) {
+    <div role="status" class="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500">جارٍ تحميل استوديو الكورس...</div>
+  } @else if (courseId() && !course() && courseLoadState() === 'error') {
+    <div role="alert" class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
+      <span>{{ loadError() || 'تعذر تحميل هذا الكورس.' }}</span>
+      <button type="button" (click)="retryLoadCourse()" class="rounded-full bg-rose-700 px-4 py-2 text-xs font-bold text-white hover:bg-rose-800">إعادة المحاولة</button>
+    </div>
   } @else if (courseId() && !course()) {
-    <div role="alert" class="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-800">This course could not be found.</div>
+    <div role="alert" class="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-800">لم يتم العثور على هذا الكورس.</div>
   } @else if (isNew()) {
     <section class="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-[0_20px_60px_rgba(15,23,42,.06)]">
-      <div class="bg-[#101b35] px-6 py-8 text-white sm:px-9"><p class="text-[10px] font-extrabold uppercase tracking-[.22em] text-blue-300">Start with the foundation</p><h2 class="mt-3 text-3xl font-black tracking-tight">Create your course.</h2><p class="mt-2 max-w-xl text-sm leading-6 text-white/55">Give students a clear promise. You'll build the sections, lessons, and materials in the studio next.</p></div>
+      <div class="bg-[#101b35] px-6 py-8 text-white sm:px-9"><p class="text-[10px] font-extrabold uppercase tracking-[.22em] text-blue-300">ابدأ بالأساسيات</p><h2 class="mt-3 text-3xl font-black tracking-tight">أنشئ كورسك الجديد.</h2><p class="mt-2 max-w-xl text-sm leading-6 text-white/55">قدّم للطلاب وصفاً واضحاً، ثم انتقل لبناء الأقسام والدروس والمواد داخل الاستوديو.</p></div>
       <form [formGroup]="courseForm" novalidate (ngSubmit)="saveCourseDetails()" class="grid gap-6 p-6 sm:grid-cols-2 sm:p-9">
-        <div class="sm:col-span-2"><label for="editor-course-title" class="mb-2 block text-xs font-extrabold text-slate-700">Course title</label><input id="editor-course-title" type="text" formControlName="title" placeholder="e.g. Complete Mathematics — Term One" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 text-base font-semibold text-slate-900 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100"/>@if (courseForm.controls.title.touched && courseForm.controls.title.invalid) {<p class="mt-2 text-xs text-rose-600">Course name is required.</p>}</div>
-        <div><label for="editor-course-subject" class="mb-2 block text-xs font-extrabold text-slate-700">Subject</label><input id="editor-course-subject" type="text" formControlName="subject" placeholder="Mathematics" class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"/></div>
-        <div><label for="editor-course-year" class="mb-2 block text-xs font-extrabold text-slate-700">Academic grade</label><select id="editor-course-year" formControlName="year" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500">@for (year of years(); track year) {<option [value]="year">{{ year }}</option>}</select></div>
-        <div><label for="editor-course-price" class="mb-2 block text-xs font-extrabold text-slate-700">Course price · EGP</label><input id="editor-course-price" type="number" min="0" step="1" formControlName="price" class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"/>@if (courseForm.controls.price.touched && courseForm.controls.price.invalid) {<p class="mt-2 text-xs text-rose-600">Enter a non-negative whole number.</p>}</div>
-        <div><label for="editor-course-image" class="mb-2 block text-xs font-extrabold text-slate-700">Cover image URL <span class="font-normal text-slate-400">· optional</span></label><input id="editor-course-image" type="url" formControlName="image" placeholder="https://..." class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"/></div>
-        <div class="sm:col-span-2"><label for="editor-course-description" class="mb-2 block text-xs font-extrabold text-slate-700">Course description</label><textarea id="editor-course-description" rows="4" formControlName="description" placeholder="What will students learn? What makes this course valuable?" class="w-full resize-y rounded-xl border border-slate-200 px-4 py-3 text-sm leading-6 outline-none focus:border-blue-500"></textarea>@if (courseForm.controls.description.touched && courseForm.controls.description.invalid) {<p class="mt-2 text-xs text-rose-600">A short course overview is required.</p>}</div>
-        <div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-6"><a routerLink="/instructor-portal/courses" class="text-sm font-bold text-slate-500 hover:text-slate-800">Cancel</a><button type="submit" class="rounded-full bg-blue-600 px-7 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-blue-600/20 transition hover:-translate-y-0.5 hover:bg-blue-700">Create course & open studio <span class="ml-2">→</span></button></div>
+        <div class="sm:col-span-2"><label for="editor-course-title" class="mb-2 block text-xs font-extrabold text-slate-700">عنوان الكورس</label><input id="editor-course-title" type="text" formControlName="title" placeholder="مثال: منهج الرياضيات الكامل — الترم الأول" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 text-base font-semibold text-slate-900 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100"/>@if (courseForm.controls.title.touched && courseForm.controls.title.invalid) {<p class="mt-2 text-xs text-rose-600">اسم الكورس مطلوب.</p>}</div>
+        <div><label for="editor-course-subject" class="mb-2 block text-xs font-extrabold text-slate-700">المادة الدراسية</label><input id="editor-course-subject" type="text" formControlName="subject" placeholder="الرياضيات" class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"/></div>
+        <div><label for="editor-course-year" class="mb-2 block text-xs font-extrabold text-slate-700">الصف الدراسي</label><select id="editor-course-year" formControlName="year" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500">@for (year of years(); track year) {<option [value]="year">{{ year }}</option>}</select></div>
+        <div><label for="editor-course-price" class="mb-2 block text-xs font-extrabold text-slate-700">سعر الكورس · ج.م</label><input id="editor-course-price" type="number" dir="ltr" min="0" step="1" formControlName="price" class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"/>@if (courseForm.controls.price.touched && courseForm.controls.price.invalid) {<p class="mt-2 text-xs text-rose-600">يرجى إدخال عدد صحيح غير سالب.</p>}</div>
+        <div><label for="editor-course-image" class="mb-2 block text-xs font-extrabold text-slate-700">رابط صورة الغلاف <span class="font-normal text-slate-400">· اختياري</span></label><input id="editor-course-image" type="url" dir="ltr" formControlName="image" placeholder="https://..." class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"/></div>
+        <div class="sm:col-span-2"><label for="editor-course-description" class="mb-2 block text-xs font-extrabold text-slate-700">وصف الكورس</label><textarea id="editor-course-description" rows="4" formControlName="description" placeholder="ماذا سيتعلم الطلاب في هذا الكورس؟ وما الذي يميزه؟" class="w-full resize-y rounded-xl border border-slate-200 px-4 py-3 text-sm leading-6 outline-none focus:border-blue-500"></textarea>@if (courseForm.controls.description.touched && courseForm.controls.description.invalid) {<p class="mt-2 text-xs text-rose-600">يرجى كتابة نبذة مختصرة عن الكورس.</p>}</div>
+        <div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-6"><a routerLink="/instructor-portal/courses" class="text-sm font-bold text-slate-500 hover:text-slate-800">إلغاء</a><button type="submit" class="rounded-full bg-blue-600 px-7 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-blue-600/20 transition hover:-translate-y-0.5 hover:bg-blue-700">إنشاء الكورس وفتح الاستوديو <span class="ms-2">←</span></button></div>
       </form>
     </section>
   } @else if (course(); as currentCourse) {
     @if (showCourseSettings()) {
       <section class="mb-6 overflow-hidden rounded-[1.8rem] border border-slate-200 bg-white shadow-sm">
-        <div class="flex items-center justify-between border-b border-slate-100 px-6 py-5"><div><p class="text-[10px] font-extrabold uppercase tracking-[.2em] text-blue-600">Course configuration</p><h2 class="mt-1 text-lg font-black text-[#14213d]">Course settings</h2></div><button type="button" (click)="toggleCourseSettings()" class="grid size-9 place-items-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200">×</button></div>
+        <div class="flex items-center justify-between border-b border-slate-100 px-6 py-5"><div><p class="text-[10px] font-extrabold uppercase tracking-[.2em] text-blue-600">تخصيص الكورس</p><h2 class="mt-1 text-lg font-black text-[#14213d]">إعدادات الكورس</h2></div><button type="button" (click)="toggleCourseSettings()" class="grid size-9 place-items-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200">×</button></div>
         <form [formGroup]="courseForm" novalidate (ngSubmit)="saveCourseDetails()" class="grid gap-5 p-6 sm:grid-cols-2">
-          <div class="sm:col-span-2"><label for="editor-course-title" class="mb-2 block text-xs font-extrabold text-slate-700">Course title</label><input id="editor-course-title" type="text" formControlName="title" class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"/></div>
-          <div><label for="editor-course-subject" class="mb-2 block text-xs font-extrabold text-slate-700">Subject</label><input id="editor-course-subject" type="text" formControlName="subject" class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"/></div>
-          <div><label for="editor-course-year" class="mb-2 block text-xs font-extrabold text-slate-700">Academic grade</label><select id="editor-course-year" formControlName="year" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500">@for (year of years(); track year) {<option [value]="year">{{ year }}</option>}</select></div>
-          <div><label for="editor-course-price" class="mb-2 block text-xs font-extrabold text-slate-700">Price · EGP</label><input id="editor-course-price" type="number" min="0" step="1" formControlName="price" class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"/></div>
-          <div><label for="editor-course-image" class="mb-2 block text-xs font-extrabold text-slate-700">Cover image URL</label><input id="editor-course-image" type="url" formControlName="image" class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"/></div>
-          <div class="sm:col-span-2"><label for="editor-course-description" class="mb-2 block text-xs font-extrabold text-slate-700">Description</label><textarea id="editor-course-description" rows="4" formControlName="description" class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm leading-6 outline-none focus:border-blue-500"></textarea></div>
-          <div class="sm:col-span-2 flex justify-end"><button type="submit" class="rounded-full bg-blue-600 px-6 py-3 text-xs font-extrabold text-white hover:bg-blue-700">Save course changes</button></div>
+          <div class="sm:col-span-2"><label for="editor-course-title" class="mb-2 block text-xs font-extrabold text-slate-700">عنوان الكورس</label><input id="editor-course-title" type="text" formControlName="title" class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"/></div>
+          <div><label for="editor-course-subject" class="mb-2 block text-xs font-extrabold text-slate-700">المادة الدراسية</label><input id="editor-course-subject" type="text" formControlName="subject" class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"/></div>
+          <div><label for="editor-course-year" class="mb-2 block text-xs font-extrabold text-slate-700">الصف الدراسي</label><select id="editor-course-year" formControlName="year" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500">@for (year of years(); track year) {<option [value]="year">{{ year }}</option>}</select></div>
+          <div><label for="editor-course-price" class="mb-2 block text-xs font-extrabold text-slate-700">السعر · ج.م</label><input id="editor-course-price" type="number" dir="ltr" min="0" step="1" formControlName="price" class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"/></div>
+          <div><label for="editor-course-image" class="mb-2 block text-xs font-extrabold text-slate-700">رابط صورة الغلاف</label><input id="editor-course-image" type="url" dir="ltr" formControlName="image" class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"/></div>
+          <div>
+            <label for="editor-course-status" class="mb-2 block text-xs font-extrabold text-slate-700">حالة النشر</label>
+            <select id="editor-course-status" formControlName="status" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500">
+              <option value="Draft">مسودة (مخفي عن الطلاب)</option>
+              <option value="Published">منشور (ظاهر ومتاح للاشتراك)</option>
+              <option value="Archived">مؤرشف (مغلق أمام الاشتراكات الجديدة)</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2"><label for="editor-course-description" class="mb-2 block text-xs font-extrabold text-slate-700">الوصف</label><textarea id="editor-course-description" rows="4" formControlName="description" class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm leading-6 outline-none focus:border-blue-500"></textarea></div>
+          <div class="sm:col-span-2 flex justify-end"><button type="submit" class="rounded-full bg-blue-600 px-6 py-3 text-xs font-extrabold text-white hover:bg-blue-700">حفظ تعديلات الكورس</button></div>
         </form>
       </section>
     }
 
     <div class="mb-6 overflow-hidden rounded-[1.8rem] bg-gradient-to-br from-[#14213d] via-[#1c376a] to-[#3158a7] p-6 text-white shadow-[0_20px_55px_rgba(20,33,61,.16)] sm:p-8">
       <div class="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-        <div class="min-w-0"><p class="text-[10px] font-extrabold uppercase tracking-[.22em] text-blue-200">Course studio · {{ currentCourse.year }}</p><h2 class="mt-3 text-2xl font-black tracking-tight sm:text-3xl">{{ currentCourse.title }}</h2><p class="mt-2 max-w-2xl line-clamp-2 text-sm leading-6 text-white/60">{{ currentCourse.description }}</p><div class="mt-5 flex flex-wrap gap-2"><span class="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-bold">{{ currentCourse.subject }}</span><span class="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-bold">{{ currentCourse.price ?? 0 }} EGP</span><span class="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-bold">{{ currentCourse.sections.length }} sections</span></div></div>
+        <div class="min-w-0"><p class="text-[10px] font-extrabold uppercase tracking-[.22em] text-blue-200">استوديو الكورس · {{ currentCourse.year }}</p><h2 class="mt-3 text-2xl font-black tracking-tight sm:text-3xl">{{ currentCourse.title }}</h2><p class="mt-2 max-w-2xl line-clamp-2 text-sm leading-6 text-white/60">{{ currentCourse.description }}</p><div class="mt-5 flex flex-wrap gap-2"><span class="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-bold">{{ currentCourse.subject }}</span><span class="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-bold">{{ currentCourse.price ?? 0 }} ج.م</span><span class="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-bold">{{ currentCourse.sections.length }} أقسام</span></div></div>
         @if (currentCourse.image) {<img [src]="currentCourse.image" [alt]="currentCourse.title" class="hidden aspect-square w-32 rounded-2xl object-cover ring-1 ring-white/20 sm:block"/>} @else {<div class="hidden size-28 shrink-0 place-items-center rounded-3xl border border-white/15 bg-white/10 text-6xl font-black text-white/30 sm:grid">{{ currentCourse.title.charAt(0) }}</div>}
       </div>
     </div>
 
     <div class="grid items-start gap-5 xl:grid-cols-[260px_minmax(0,1fr)]">
       <aside class="overflow-hidden rounded-[1.6rem] border border-slate-200 bg-white shadow-sm xl:sticky xl:top-24">
-        <div class="border-b border-slate-100 px-5 py-5"><p class="text-[10px] font-extrabold uppercase tracking-[.2em] text-blue-600">Curriculum</p><div class="mt-1 flex items-center justify-between"><h3 class="text-base font-black text-[#14213d]">Sections</h3><span class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-extrabold text-slate-500">{{ currentCourse.sections.length }}</span></div></div>
-        <nav aria-label="Course sections" class="max-h-[55vh] overflow-y-auto p-2">
+        <div class="border-b border-slate-100 px-5 py-5"><p class="text-[10px] font-extrabold uppercase tracking-[.2em] text-blue-600">المنهج الدراسي</p><div class="mt-1 flex items-center justify-between"><h3 class="text-base font-black text-[#14213d]">الأقسام</h3><span class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-extrabold text-slate-500">{{ currentCourse.sections.length }}</span></div></div>
+        <nav aria-label="أقسام الكورس" class="max-h-[55vh] overflow-y-auto p-2">
           @for (section of currentCourse.sections; track section.id; let i = $index) {
-            <button type="button" (click)="selectSection(section.id)" class="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition" [class]="activeSection()?.id === section.id ? 'bg-blue-50 text-blue-800' : 'text-slate-600 hover:bg-slate-50'">
+            <button type="button" (click)="selectSection(section.id)" class="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-start transition" [class]="activeSection()?.id === section.id ? 'bg-blue-50 text-blue-800' : 'text-slate-600 hover:bg-slate-50'">
               <span class="grid size-8 shrink-0 place-items-center rounded-lg text-[10px] font-black" [class]="activeSection()?.id === section.id ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'">{{ i + 1 < 10 ? '0' + (i + 1) : i + 1 }}</span>
-              <span class="min-w-0 flex-1"><span class="block truncate text-xs font-extrabold">{{ section.title }}</span><span class="mt-1 block text-[10px] opacity-60">{{ section.lectures[0]?.items?.length ?? 0 }} lessons</span></span>
+              <span class="min-w-0 flex-1"><span class="block truncate text-xs font-extrabold">{{ section.title }}</span><span class="mt-1 block text-[10px] opacity-60">{{ section.lectures[0]?.items?.length ?? 0 }} درس</span></span>
               @if (activeSection()?.id === section.id) {<span class="text-xs">●</span>}
             </button>
-          } @empty {<p class="px-3 py-5 text-xs leading-5 text-slate-400">Your curriculum starts with its first section.</p>}
+          } @empty {<p class="px-3 py-5 text-xs leading-5 text-slate-400">يبدأ منهجك بإضافة أول قسم.</p>}
         </nav>
         <div class="border-t border-slate-100 p-4">
           <form class="flex flex-col gap-2" novalidate (submit)="$event.preventDefault(); saveSection()">
-            <label for="new-section-title" class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">{{ editingSectionId() ? 'Rename section' : 'Add a section' }}</label>
-            <input id="new-section-title" type="text" [formControl]="sectionTitleControl" [placeholder]="editingSectionId() ? 'Section name' : 'e.g. Algebra foundations'" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs outline-none focus:border-blue-500"/>
-            <div class="flex gap-2"><button type="submit" class="flex-1 rounded-full bg-[#14213d] px-3 py-2.5 text-[10px] font-extrabold text-white transition hover:bg-blue-700">{{ editingSectionId() ? 'Save name' : '＋ Add section' }}</button>@if (editingSectionId()) {<button type="button" (click)="cancelSectionEdit()" class="rounded-full px-3 text-[10px] font-bold text-slate-500 hover:bg-slate-100">Cancel</button>}</div>
+            <label for="new-section-title" class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">{{ editingSectionId() ? 'تعديل اسم القسم' : 'إضافة قسم' }}</label>
+            <input id="new-section-title" type="text" [formControl]="sectionTitleControl" [placeholder]="editingSectionId() ? 'اسم القسم' : 'مثال: أساسيات الجبر'" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs outline-none focus:border-blue-500"/>
+            <div class="flex gap-2"><button type="submit" class="flex-1 rounded-full bg-[#14213d] px-3 py-2.5 text-[10px] font-extrabold text-white transition hover:bg-blue-700">{{ editingSectionId() ? 'حفظ الاسم' : '＋ إضافة قسم' }}</button>@if (editingSectionId()) {<button type="button" (click)="cancelSectionEdit()" class="rounded-full px-3 text-[10px] font-bold text-slate-500 hover:bg-slate-100">إلغاء</button>}</div>
           </form>
         </div>
       </aside>
@@ -85,20 +130,20 @@
         @if (activeSection(); as section) {
           <section class="overflow-hidden rounded-[1.6rem] border border-slate-200 bg-white shadow-sm">
             <header class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 px-5 py-5 sm:px-7">
-              <div class="min-w-0"><p class="text-[10px] font-extrabold uppercase tracking-[.2em] text-blue-600">Section {{ currentCourse.sections.indexOf(section) + 1 }}</p>
+              <div class="min-w-0"><p class="text-[10px] font-extrabold uppercase tracking-[.2em] text-blue-600">القسم {{ currentCourse.sections.indexOf(section) + 1 }}</p>
                 @if (editingSectionId() === section.id) {<input type="text" [formControl]="sectionTitleControl" class="mt-2 w-full rounded-xl border border-blue-200 px-3 py-2 text-lg font-black text-[#14213d] outline-none focus:ring-4 focus:ring-blue-100"/>} @else {<h2 class="mt-2 text-2xl font-black tracking-tight text-[#14213d]">{{ section.title }}</h2>}
-                <p class="mt-1 text-xs text-slate-400">{{ section.lectures[0]?.items?.length ?? 0 }} lessons · Learning module</p>
+                <p class="mt-1 text-xs text-slate-400">{{ section.lectures[0]?.items?.length ?? 0 }} درس · وحدة تعليمية</p>
               </div>
               <div class="flex items-center gap-2">
-                @if (editingSectionId() === section.id) {<button type="button" (click)="saveSection()" class="rounded-full bg-blue-600 px-4 py-2.5 text-[10px] font-extrabold text-white">Save name</button><button type="button" (click)="cancelSectionEdit()" class="rounded-full bg-slate-100 px-3 py-2.5 text-[10px] font-bold text-slate-500">Cancel</button>} @else {<button type="button" (click)="editSection(section.id, section.title)" class="rounded-full border border-slate-200 px-3.5 py-2.5 text-[10px] font-bold text-slate-500 hover:border-blue-300 hover:text-blue-700">Rename</button><button type="button" (click)="deleteSection(section.id, section.title)" class="grid size-9 place-items-center rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label="Delete section">×</button>}
+                @if (editingSectionId() === section.id) {<button type="button" (click)="saveSection()" class="rounded-full bg-blue-600 px-4 py-2.5 text-[10px] font-extrabold text-white">حفظ الاسم</button><button type="button" (click)="cancelSectionEdit()" class="rounded-full bg-slate-100 px-3 py-2.5 text-[10px] font-bold text-slate-500">إلغاء</button>} @else {<button type="button" (click)="editSection(section.id, section.title)" class="rounded-full border border-slate-200 px-3.5 py-2.5 text-[10px] font-bold text-slate-500 hover:border-blue-300 hover:text-blue-700">تعديل الاسم</button><button type="button" (click)="deleteSection(section.id, section.title)" class="grid size-9 place-items-center rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label="حذف القسم">×</button>}
               </div>
             </header>
             <div class="p-5 sm:p-7">
-              <div class="mb-5 flex flex-wrap items-center justify-between gap-3"><div><h3 class="text-sm font-black text-[#14213d]">Lessons & materials</h3><p class="mt-1 text-xs text-slate-400">Each lesson can contain its video, document, quiz, or homework material.</p></div><button type="button" (click)="openLessonPicker(section.id)" class="inline-flex items-center gap-2 rounded-full bg-blue-600 px-5 py-3 text-xs font-extrabold text-white shadow-lg shadow-blue-600/20 transition hover:-translate-y-0.5 hover:bg-blue-700">＋ Add lesson</button></div>
+              <div class="mb-5 flex flex-wrap items-center justify-between gap-3"><div><h3 class="text-sm font-black text-[#14213d]">الدروس والمواد</h3><p class="mt-1 text-xs text-slate-400">يمكن أن يحتوي كل درس على فيديو أو ملف PDF أو اختبار أو واجب.</p></div><button type="button" (click)="openLessonPicker(section.id)" class="inline-flex items-center gap-2 rounded-full bg-blue-600 px-5 py-3 text-xs font-extrabold text-white shadow-lg shadow-blue-600/20 transition hover:-translate-y-0.5 hover:bg-blue-700">＋ إضافة درس</button></div>
               @if (lessonPickerSectionId() === section.id) {
                 <div class="mb-6 grid gap-3 sm:grid-cols-2">
                   @for (option of lessonTypes; track option.type) {
-                    <button type="button" (click)="startLesson(section.id, option.type)" class="group flex items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-left transition hover:border-blue-300 hover:bg-blue-50"><span class="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-lg text-blue-600 shadow-sm">{{ option.type === 'quiz' ? '?' : option.type === 'video' ? '▶' : option.type === 'article' ? '▤' : '✎' }}</span><span class="min-w-0"><span class="block text-xs font-extrabold text-[#14213d]">{{ option.label }}</span><span class="mt-1 block text-[10px] leading-4 text-slate-500">{{ option.description }}</span></span><span class="ml-auto text-slate-300 transition group-hover:translate-x-1 group-hover:text-blue-600">→</span></button>
+                    <button type="button" (click)="startLesson(section.id, option.type)" class="group flex items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-start transition hover:border-blue-300 hover:bg-blue-50"><span class="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-lg text-blue-600 shadow-sm">{{ option.type === 'quiz' ? '?' : option.type === 'video' ? '▶' : option.type === 'article' ? '▤' : '✎' }}</span><span class="min-w-0"><span class="block text-xs font-extrabold text-[#14213d]">{{ option.label }}</span><span class="mt-1 block text-[10px] leading-4 text-slate-500">{{ option.description }}</span></span><span class="ms-auto text-slate-300 transition group-hover:-translate-x-1 group-hover:text-blue-600">←</span></button>
                   }
                 </div>
               }
@@ -106,25 +151,25 @@
                 @for (item of section.lectures[0]?.items ?? []; track item.id; let i = $index) {
                   <article class="group flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-blue-200 hover:shadow-[0_10px_30px_rgba(37,99,235,.07)] sm:flex-row sm:items-center">
                     <span class="grid size-11 shrink-0 place-items-center rounded-xl" [class]="item.type === 'video' ? 'bg-blue-50 text-blue-700' : item.type === 'quiz' ? 'bg-violet-50 text-violet-700' : item.type === 'homework' ? 'bg-emerald-50 text-emerald-700' : 'bg-orange-50 text-orange-700'">{{ item.type === 'video' ? '▶' : item.type === 'quiz' ? '?' : item.type === 'homework' ? '✎' : '▤' }}</span>
-                    <div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><h4 class="truncate text-sm font-extrabold text-[#14213d]">{{ item.title }}</h4><span class="rounded-full px-2 py-1 text-[9px] font-extrabold uppercase tracking-wider" [class]="item.status === 'Draft' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'">{{ item.status ?? 'Published' }}</span></div><p class="mt-1 text-[10px] font-semibold text-slate-400">{{ typeLabel(item.type) }} · Lesson {{ i + 1 }}</p></div>
+                    <div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><h4 class="truncate text-sm font-extrabold text-[#14213d]">{{ item.title }}</h4><span class="rounded-full px-2 py-1 text-[9px] font-extrabold uppercase tracking-wider" [class]="item.status === 'Draft' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'">{{ statusLabel(item.status ?? 'Published') }}</span></div><p class="mt-1 text-[10px] font-semibold text-slate-400">{{ typeLabel(item.type) }} · الدرس {{ i + 1 }}</p></div>
                     <div class="flex items-center gap-1 sm:opacity-0 sm:transition group-hover:opacity-100 focus-within:opacity-100">
-                      <button type="button" [disabled]="i === 0" (click)="moveLesson(section.id, item.id, -1)" aria-label="Move lesson up" class="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-25">↑</button>
-                      <button type="button" [disabled]="i === (section.lectures[0]?.items?.length ?? 1) - 1" (click)="moveLesson(section.id, item.id, 1)" aria-label="Move lesson down" class="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-25">↓</button>
-                      <button type="button" (click)="previewLesson(item)" class="rounded-full border border-blue-200 bg-blue-50 px-4 py-2 text-[10px] font-extrabold text-blue-700 transition hover:bg-blue-100">Preview</button>
-                      <button type="button" (click)="openEditItem(section.id, item)" class="rounded-full bg-slate-100 px-4 py-2 text-[10px] font-extrabold text-slate-600 transition hover:bg-blue-600 hover:text-white">Open editor</button>
-                      <button type="button" (click)="removeItem(section.id, item.id)" [attr.aria-label]="'Remove ' + item.title" class="grid size-8 place-items-center rounded-lg text-slate-300 hover:bg-rose-50 hover:text-rose-600">×</button>
+                      <button type="button" [disabled]="i === 0" (click)="moveLesson(section.id, item.id, -1)" aria-label="تحريك الدرس لأعلى" class="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-25">↑</button>
+                      <button type="button" [disabled]="i === (section.lectures[0]?.items?.length ?? 1) - 1" (click)="moveLesson(section.id, item.id, 1)" aria-label="تحريك الدرس لأسفل" class="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-25">↓</button>
+                      <button type="button" (click)="previewLesson(item)" class="rounded-full border border-blue-200 bg-blue-50 px-4 py-2 text-[10px] font-extrabold text-blue-700 transition hover:bg-blue-100">معاينة</button>
+                      <button type="button" (click)="openEditItem(section.id, item)" class="rounded-full bg-slate-100 px-4 py-2 text-[10px] font-extrabold text-slate-600 transition hover:bg-blue-600 hover:text-white">فتح المحرر</button>
+                      <button type="button" (click)="removeItem(section.id, item.id)" [attr.aria-label]="'حذف ' + item.title" class="grid size-8 place-items-center rounded-lg text-slate-300 hover:bg-rose-50 hover:text-rose-600">×</button>
                     </div>
                   </article>
                 } @empty {
-                  <div class="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 px-6 py-14 text-center"><span class="mx-auto grid size-14 place-items-center rounded-2xl bg-white text-2xl text-blue-600 shadow-sm">＋</span><h3 class="mt-4 text-base font-black text-[#14213d]">This section is still a blank canvas.</h3><p class="mx-auto mt-2 max-w-sm text-xs leading-5 text-slate-500">Add your first lesson. You can attach a video, PDF, quiz, or homework and arrange the learning sequence as you go.</p><button type="button" (click)="openLessonPicker(section.id)" class="mt-5 rounded-full bg-blue-600 px-5 py-3 text-xs font-extrabold text-white hover:bg-blue-700">Create the first lesson →</button></div>
+                  <div class="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 px-6 py-14 text-center"><span class="mx-auto grid size-14 place-items-center rounded-2xl bg-white text-2xl text-blue-600 shadow-sm">＋</span><h3 class="mt-4 text-base font-black text-[#14213d]">هذا القسم لا يحتوي على دروس بعد.</h3><p class="mx-auto mt-2 max-w-sm text-xs leading-5 text-slate-500">أضف أول درس الآن. يمكنك إرفاق فيديو أو ملف PDF أو اختبار أو واجب وترتيب التسلسل التعليمي بسهولة.</p><button type="button" (click)="openLessonPicker(section.id)" class="mt-5 rounded-full bg-blue-600 px-5 py-3 text-xs font-extrabold text-white hover:bg-blue-700">إنشاء أول درس ←</button></div>
                 }
               </div>
             </div>
           </section>
         } @else {
-          <div class="rounded-[1.6rem] border border-dashed border-slate-300 bg-white p-12 text-center"><h2 class="text-xl font-black text-[#14213d]">Start your curriculum</h2><p class="mt-2 text-sm text-slate-500">Create a section to organise your lessons and materials.</p></div>
+          <div class="rounded-[1.6rem] border border-dashed border-slate-300 bg-white p-12 text-center"><h2 class="text-xl font-black text-[#14213d]">ابدأ بناء المنهج</h2><p class="mt-2 text-sm text-slate-500">أنشئ قسماً لتنظيم الدروس والمواد التعليمية.</p></div>
         }
-        <div class="mt-5 flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-4"><div><p class="text-xs font-extrabold text-[#14213d]">Need to change the course itself?</p><p class="mt-1 text-[10px] text-slate-400">Title, grade, price, cover, and description live in course settings.</p></div><button type="button" (click)="toggleCourseSettings()" class="shrink-0 rounded-full border border-slate-200 px-4 py-2.5 text-[10px] font-extrabold text-slate-600 hover:border-blue-300 hover:text-blue-700">Open settings ↗</button></div>
+        <div class="mt-5 flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-4"><div><p class="text-xs font-extrabold text-[#14213d]">تحتاج لتعديل بيانات الكورس؟</p><p class="mt-1 text-[10px] text-slate-400">يمكنك تعديل العنوان والصف والسعر والغلاف والوصف من إعدادات الكورس.</p></div><button type="button" (click)="toggleCourseSettings()" class="shrink-0 rounded-full border border-slate-200 px-4 py-2.5 text-[10px] font-extrabold text-slate-600 hover:border-blue-300 hover:text-blue-700">فتح الإعدادات ↖</button></div>
       </main>
     </div>
   }
@@ -132,28 +177,28 @@
 
 @if (previewItem(); as item) {
   <div class="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/70 p-3 backdrop-blur-sm sm:p-6" role="presentation" (click)="closePreview()">
-    <section class="flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-[1.5rem] bg-white shadow-2xl" role="dialog" aria-modal="true" [attr.aria-label]="'Preview ' + item.title" (click)="$event.stopPropagation()">
+    <section class="flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-[1.5rem] bg-white shadow-2xl" role="dialog" aria-modal="true" [attr.aria-label]="'معاينة ' + item.title" (click)="$event.stopPropagation()">
       <header class="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-7">
-        <div class="min-w-0"><p class="text-[9px] font-extrabold uppercase tracking-[.2em] text-blue-600">Teacher preview · {{ typeLabel(item.type) }}</p><h2 class="mt-1 truncate text-lg font-black text-[#14213d]">{{ item.title }}</h2></div>
-        <button type="button" (click)="closePreview()" aria-label="Close preview" class="grid size-10 shrink-0 place-items-center rounded-full bg-slate-100 text-xl text-slate-600 hover:bg-slate-200">×</button>
+        <div class="min-w-0"><p class="text-[9px] font-extrabold uppercase tracking-[.2em] text-blue-600">معاينة المعلم · {{ typeLabel(item.type) }}</p><h2 class="mt-1 truncate text-lg font-black text-[#14213d]">{{ item.title }}</h2></div>
+        <button type="button" (click)="closePreview()" aria-label="إغلاق المعاينة" class="grid size-10 shrink-0 place-items-center rounded-full bg-slate-100 text-xl text-slate-600 hover:bg-slate-200">×</button>
       </header>
       <div class="min-h-0 flex-1 overflow-y-auto bg-slate-50 p-4 sm:p-7">
         @if (previewLoading()) {
-          <div class="grid min-h-64 place-items-center"><div class="text-center"><span class="mx-auto block size-8 animate-spin rounded-full border-2 border-blue-600 border-t-transparent"></span><p class="mt-3 text-xs font-semibold text-slate-500">Preparing material preview…</p></div></div>
+          <div class="grid min-h-64 place-items-center"><div class="text-center"><span class="mx-auto block size-8 animate-spin rounded-full border-2 border-blue-600 border-t-transparent"></span><p class="mt-3 text-xs font-semibold text-slate-500">جارٍ تجهيز معاينة المادة...</p></div></div>
         } @else if (previewError(); as error) {
-          <div class="mx-auto max-w-lg rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center"><p class="text-sm font-bold text-rose-700">Preview unavailable</p><p class="mt-2 text-xs leading-5 text-rose-600">{{ error }}</p></div>
+          <div class="mx-auto max-w-lg rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center"><p class="text-sm font-bold text-rose-700">المعاينة غير متاحة</p><p class="mt-2 text-xs leading-5 text-rose-600">{{ error }}</p></div>
         } @else if (previewQuiz(); as quiz) {
           <div class="mx-auto max-w-3xl space-y-5">
-            <div class="rounded-2xl bg-[#101b35] p-5 text-white sm:p-7"><p class="text-[10px] font-extrabold uppercase tracking-[.18em] text-blue-300">Quiz overview</p><h3 class="mt-2 text-xl font-black">{{ quiz.name }}</h3><p class="mt-2 text-xs text-white/60">{{ quiz.questions.length }} questions · Teacher answer key included</p></div>
+            <div class="rounded-2xl bg-[#101b35] p-5 text-white sm:p-7"><p class="text-[10px] font-extrabold uppercase tracking-[.18em] text-blue-300">نظرة عامة على الاختبار</p><h3 class="mt-2 text-xl font-black">{{ quiz.name }}</h3><p class="mt-2 text-xs text-white/60">{{ quiz.questions.length }} سؤال · متضمّن نموذج الإجابة للمعلم</p></div>
             @for (question of quiz.questions; track $index; let i = $index) {
               <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                <div class="mb-4 flex items-center justify-between gap-3"><span class="rounded-full bg-violet-50 px-3 py-1 text-[10px] font-extrabold text-violet-700">QUESTION {{ i + 1 }}</span><span class="text-[10px] font-bold text-slate-400">{{ question.choices.length }} options</span></div>
+                <div class="mb-4 flex items-center justify-between gap-3"><span class="rounded-full bg-violet-50 px-3 py-1 text-[10px] font-extrabold text-violet-700">السؤال {{ i + 1 }}</span><span class="text-[10px] font-bold text-slate-400">{{ question.choices.length }} اختيارات</span></div>
                 <h4 class="text-sm font-extrabold leading-6 text-[#14213d]">{{ question.question }}</h4>
                 <div class="mt-4 grid gap-2 sm:grid-cols-2">
                   @for (choice of question.choices; track choice) {
                     <div class="flex items-center gap-3 rounded-xl border px-3.5 py-3 text-xs" [class]="choice === question.correctAnswer ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-slate-200 bg-slate-50 text-slate-600'">
-                      <span class="grid size-6 shrink-0 place-items-center rounded-full bg-white text-[10px] font-black shadow-sm">{{ ['A', 'B', 'C', 'D', 'E', 'F'][$index] ?? ($index + 1) }}</span><span class="flex-1">{{ choice }}</span>
-                      @if (choice === question.correctAnswer) {<span class="text-[9px] font-black uppercase tracking-wide text-emerald-700">Correct</span>}
+                      <span class="grid size-6 shrink-0 place-items-center rounded-full bg-white text-[10px] font-black shadow-sm">{{ ['أ', 'ب', 'ج', 'د', 'هـ', 'و'][$index] ?? ($index + 1) }}</span><span class="flex-1">{{ choice }}</span>
+                      @if (choice === question.correctAnswer) {<span class="text-[9px] font-black uppercase tracking-wide text-emerald-700">صحيح</span>}
                     </div>
                   }
                 </div>
@@ -162,19 +207,19 @@
           </div>
         } @else if (previewUrl()) {
           @if (previewIsVideo() && !previewUrl()?.includes('youtube-nocookie.com')) {
-            <div class="mx-auto max-w-4xl overflow-hidden rounded-2xl bg-black shadow-xl"><video class="max-h-[72vh] w-full" [src]="previewUrl()" controls playsinline preload="metadata">Your browser does not support embedded video playback.</video></div>
+            <div class="mx-auto max-w-4xl overflow-hidden rounded-2xl bg-black shadow-xl"><video class="max-h-[72vh] w-full" [src]="previewUrl()" controls playsinline preload="metadata">متصفحك لا يدعم تشغيل الفيديو المدمج.</video></div>
           } @else if (previewUrl()?.includes('youtube-nocookie.com')) {
-            <div class="mx-auto aspect-video w-full max-w-4xl overflow-hidden rounded-2xl bg-black shadow-xl"><iframe class="size-full" [src]="safePreviewUrl()" title="YouTube lesson preview" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>
+            <div class="mx-auto aspect-video w-full max-w-4xl overflow-hidden rounded-2xl bg-black shadow-xl"><iframe class="size-full" [src]="safePreviewUrl()" title="معاينة فيديو يوتيوب" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>
           } @else if (previewIsPdf()) {
-            <div class="mx-auto h-[72vh] max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"><iframe class="size-full" [src]="safePreviewUrl()" title="PDF lesson preview"></iframe></div>
+            <div class="mx-auto h-[72vh] max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"><iframe class="size-full" [src]="safePreviewUrl()" title="معاينة ملف PDF"></iframe></div>
           } @else {
-            <div class="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm"><span class="mx-auto grid size-16 place-items-center rounded-2xl bg-blue-50 text-2xl text-blue-700">▤</span><h3 class="mt-4 text-base font-black text-[#14213d]">{{ item.fileName || 'Lesson material' }}</h3><p class="mt-2 text-xs leading-5 text-slate-500">This file type cannot be displayed inline by the browser. Open it in a new tab or download a copy.</p><a class="mt-5 inline-flex rounded-full bg-blue-600 px-5 py-3 text-xs font-extrabold text-white hover:bg-blue-700" [href]="previewUrl()" target="_blank" rel="noopener noreferrer">Open material ↗</a></div>
+            <div class="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm"><span class="mx-auto grid size-16 place-items-center rounded-2xl bg-blue-50 text-2xl text-blue-700">▤</span><h3 class="mt-4 text-base font-black text-[#14213d]">{{ item.fileName || 'مادة الدرس' }}</h3><p class="mt-2 text-xs leading-5 text-slate-500">لا يمكن عرض هذا النوع من الملفات مباشرة في المتصفح. يمكنك فتحه في نافذة جديدة أو تحميله.</p><a class="mt-5 inline-flex rounded-full bg-blue-600 px-5 py-3 text-xs font-extrabold text-white hover:bg-blue-700" [href]="previewUrl()" target="_blank" rel="noopener noreferrer">فتح المادة ↖</a></div>
           }
         } @else {
-          <div class="grid min-h-64 place-items-center text-center"><p class="text-sm font-semibold text-slate-500">No previewable material is attached to this lesson yet.</p></div>
+          <div class="grid min-h-64 place-items-center text-center"><p class="text-sm font-semibold text-slate-500">لا توجد مادة قابلة للمعاينة مرفقة بهذا الدرس حتى الآن.</p></div>
         }
       </div>
-      <footer class="flex items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-4 sm:px-7"><p class="text-[10px] text-slate-400">Preview uses a temporary, read-only material URL.</p><button type="button" (click)="closePreview()" class="rounded-full bg-slate-100 px-5 py-2.5 text-xs font-extrabold text-slate-600 hover:bg-slate-200">Close preview</button></footer>
+      <footer class="flex items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-4 sm:px-7"><p class="text-[10px] text-slate-400">تستخدم المعاينة رابطاً مؤقتاً للقراءة فقط.</p><button type="button" (click)="closePreview()" class="rounded-full bg-slate-100 px-5 py-2.5 text-xs font-extrabold text-slate-600 hover:bg-slate-200">إغلاق المعاينة</button></footer>
     </section>
   </div>
 }

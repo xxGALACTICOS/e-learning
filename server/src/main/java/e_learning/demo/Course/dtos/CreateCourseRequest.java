@@ -21,5 +21,8 @@ public record CreateCourseRequest(
         String coverImage,
 
         @Schema(description = "Course subject", example = "Mathematics")
-        String subject) {
+        String subject,
+
+        @Schema(description = "Optional owning teacher ID (used by admins when creating a course for a specific teacher).", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        Long teacherId) {
 }

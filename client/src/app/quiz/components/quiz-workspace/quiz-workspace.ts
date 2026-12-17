@@ -2,7 +2,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
-  heroArrowLeftMicro,
+  heroArrowRightMicro,
   heroCheckCircleMicro,
   heroCheckMicro,
   heroCloudArrowUpMicro,
@@ -29,7 +29,7 @@ const CHOICE_RADIO_BASE =
   imports: [NgIcon, RouterLink],
   viewProviders: [
     provideIcons({
-      heroArrowLeftMicro,
+      heroArrowRightMicro,
       heroCheckCircleMicro,
       heroCheckMicro,
       heroCloudArrowUpMicro,
@@ -103,7 +103,7 @@ export class QuizWorkspace {
     const question = this.selectedQuestion();
     if (!question || this.questions().length <= 1) return;
     const index = Math.max(0, this.selectedIndex());
-    if (!window.confirm(`Delete question ${index + 1}? This cannot be undone.`)) return;
+    if (!window.confirm(`هل تريد حذف السؤال ${index + 1}؟ لا يمكن التراجع عن هذا الإجراء.`)) return;
 
     this.quizService.removeQuestion(question.id);
     const questions = this.questions();
@@ -301,11 +301,11 @@ export class QuizWorkspace {
     this.uploadError.set(null);
 
     if (!file.type.startsWith('image/')) {
-      this.uploadError.set('Please choose an image file (PNG, JPG or WebP).');
+      this.uploadError.set('يرجى اختيار ملف صورة (PNG أو JPG أو WebP).');
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      this.uploadError.set('That image is too large. The maximum size is 5MB.');
+      this.uploadError.set('حجم الصورة كبير جدًا. الحد الأقصى هو 5 م.ب.');
       return;
     }
 
@@ -318,7 +318,7 @@ export class QuizWorkspace {
       this.imageFailed.set(false);
     };
     reader.onerror = () => {
-      this.uploadError.set('We could not read that image. Please try another file.');
+      this.uploadError.set('تعذّرت قراءة هذه الصورة. يرجى تجربة ملف آخر.');
     };
     reader.readAsDataURL(file);
   }

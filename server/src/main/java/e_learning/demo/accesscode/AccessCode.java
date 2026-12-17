@@ -39,4 +39,6 @@ public class AccessCode {
     private LocalDateTime createdAt;
 
     private LocalDateTime usedAt;
+
+    private LocalDateTime expiresAt;
 }

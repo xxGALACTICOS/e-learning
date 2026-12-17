@@ -14,7 +14,12 @@ export class CourseSection {
   readonly courseId = input.required<string>();
   readonly number = input(1);
   readonly unlocked = input(false);
+  readonly completedLessonIds = input<ReadonlySet<string>>(new Set());
 
   readonly labels = MATERIAL_LABELS;
   readonly formatSize = formatSize;
+
+  isCompleted(lessonId: string): boolean {
+    return this.completedLessonIds().has(lessonId);
+  }
 }

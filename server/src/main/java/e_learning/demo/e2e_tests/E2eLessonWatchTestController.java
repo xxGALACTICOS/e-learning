@@ -2,6 +2,7 @@ package e_learning.demo.e2e_tests;
 
 import java.util.List;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,6 +17,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 @RestController
+@ConditionalOnProperty(name = "app.e2e.enabled", havingValue = "true")
 @RequestMapping("/api/v1/e2e/courses/{courseId}/lessons")
 @Tag(name = "E2E Test", description = "Public (no auth) test endpoints for local/e2e flows. Not for production use.")
 public class E2eLessonWatchTestController {

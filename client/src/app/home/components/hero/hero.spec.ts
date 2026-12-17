@@ -17,7 +17,11 @@ describe('Hero', () => {
     await fixture.whenStable();
   });
 
-  it('should create', () => {
+  it('should create and display corex64 brand logo and headline', () => {
     expect(component).toBeTruthy();
+    const host = fixture.nativeElement as HTMLElement;
+    const logo = host.querySelector('img[alt="corex64 Logo"]');
+    expect(logo).toBeTruthy();
+    expect(host.textContent).toContain('corex64');
   });
 });

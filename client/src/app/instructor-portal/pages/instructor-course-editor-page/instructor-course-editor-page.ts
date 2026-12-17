@@ -6,11 +6,11 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { CourseStatus } from '../../../courses/models/course.model';
-import { CourseService, CreateCourseInput } from '../../../courses/services/course.service';
+import { CreateCourseInput } from '../../../courses/services/course.service';
 import { InstructorCourseStore } from '../../../courses/api/instructor-course.store';
 import { CourseApiService } from '../../../courses/api/course-api.service';
 import { ApiQuizPreview } from '../../../courses/api/course-api.models';
-import { ACADEMIC_YEARS } from '../../../data/mock-data';
+import { ACADEMIC_YEARS } from '../../../shared/config/app-ui.config';
 import { LessonEditorType, LessonItem } from '../../../lessons/models/lesson.model';
 import { PortalBreadcrumbs } from '../../components/portal-breadcrumbs/portal-breadcrumbs';
 import type { PortalBreadcrumb } from '../../components/portal-breadcrumbs/portal-breadcrumbs';
@@ -23,7 +23,6 @@ import { InstructorPortalService } from '../../services/instructor-portal.servic
 export class InstructorCourseEditorPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly courseService = inject(CourseService);
   private readonly courseStore = inject(InstructorCourseStore);
   private readonly courseApi = inject(CourseApiService);
   private readonly sanitizer = inject(DomSanitizer);
@@ -35,12 +34,17 @@ export class InstructorCourseEditorPage {
   });
   readonly course = computed(() => {
     const id = this.courseId();
-    return id ? (this.courseService.getCourseById(id) ?? null) : null;
+    return id ? (this.courseStore.getCourseById(id) ?? null) : null;
   });
+  readonly courseLoadState = computed(() => {
+    const id = this.courseId();
+    return id ? this.courseStore.courseState(id) : 'idle';
+  });
+  readonly loadError = this.courseStore.error;
   readonly isNew = computed(() => this.courseId() === null);
   readonly breadcrumbs = computed<PortalBreadcrumb[]>(() => {
-    const items: PortalBreadcrumb[] = [{ label: 'Courses', link: '/instructor-portal/courses' }];
-    items.push({ label: this.isNew() ? 'New course' : (this.course()?.title ?? 'Course') });
+    const items: PortalBreadcrumb[] = [{ label: 'الكورسات', link: '/instructor-portal/courses' }];
+    items.push({ label: this.isNew() ? 'كورس جديد' : (this.course()?.title ?? 'كورس') });
     return items;
   });
   readonly legacyGrade = computed(() => {
@@ -51,15 +55,16 @@ export class InstructorCourseEditorPage {
     ...new Set([...ACADEMIC_YEARS, ...this.portalService.grades().map((grade) => grade.label)]),
   ]);
   readonly statusMessage = signal<string | null>(null);
+  readonly updatingStatus = signal(false);
 
   readonly courseForm = new FormGroup({
     title: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     subject: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    year: new FormControl('3rd Secondary', { nonNullable: true, validators: [Validators.required] }),
+    year: new FormControl('الثالث الثانوي', { nonNullable: true, validators: [Validators.required] }),
     instructor: new FormControl('', { nonNullable: true }),
     image: new FormControl('', { nonNullable: true }),
     description: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    status: new FormControl<CourseStatus>('Published', { nonNullable: true }),
+    status: new FormControl<CourseStatus>('Draft', { nonNullable: true }),
     price: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
   });
 
@@ -89,10 +94,10 @@ export class InstructorCourseEditorPage {
   });
 
   readonly lessonTypes: { type: LessonEditorType; label: string; description: string }[] = [
-    { type: 'quiz', label: 'Quiz', description: 'Create a quiz lesson.' },
-    { type: 'video', label: 'Tutorial', description: 'Add a YouTube tutorial or upload a video.' },
-    { type: 'article', label: 'Attachment', description: 'Upload a PDF or course attachment.' },
-    { type: 'homework', label: 'Homework', description: 'Attach a homework PDF for students.' },
+    { type: 'quiz', label: 'اختبار', description: 'إنشاء درس اختبار تفاعلي.' },
+    { type: 'video', label: 'فيديو شرح', description: 'أضف فيديو من يوتيوب أو ارفع ملف فيديو.' },
+    { type: 'article', label: 'ملف مرفق', description: 'ارفع ملف PDF أو ملخصاً للكورس.' },
+    { type: 'homework', label: 'واجب', description: 'أرفق ملف PDF للواجب ليقوم الطلاب بحله.' },
   ];
 
   constructor() {
@@ -123,11 +128,11 @@ export class InstructorCourseEditorPage {
         this.courseForm.reset({
           title: '',
           subject: '',
-          year: queryYear && this.years().includes(queryYear) ? queryYear : '3rd Secondary',
+          year: queryYear && this.years().includes(queryYear) ? queryYear : 'الثالث الثانوي',
           instructor: '',
           image: '',
           description: '',
-          status: 'Published',
+          status: 'Draft',
           price: 0,
         });
       }
@@ -149,6 +154,11 @@ export class InstructorCourseEditorPage {
     if (notice) this.statusMessage.set(notice);
   }
 
+  retryLoadCourse(): void {
+    const id = this.courseId();
+    if (id) this.courseStore.loadCourse(id);
+  }
+
   saveCourseDetails(): void {
     const required = [this.courseForm.controls.title, this.courseForm.controls.subject, this.courseForm.controls.description];
     for (const control of required) if (!control.value.trim()) control.setErrors({ required: true });
@@ -166,15 +176,15 @@ export class InstructorCourseEditorPage {
     const id = this.courseId();
     if (id) {
       this.courseStore.updateCourse(id, input).subscribe({
-        next: () => this.notify('Course details saved.'),
-        error: () => this.notify(this.courseStore.error() ?? 'Could not save course details.'),
+        next: () => this.notify('تم حفظ تفاصيل الكورس.'),
+        error: () => this.notify(this.courseStore.error() ?? 'تعذر حفظ تفاصيل الكورس.'),
       });
       return;
     }
 
     this.courseStore.createCourse(input).subscribe({
       next: (created) => void this.router.navigate(['/instructor-portal', 'courses', created.id]),
-      error: () => this.notify(this.courseStore.error() ?? 'Could not create this course.'),
+      error: () => this.notify(this.courseStore.error() ?? 'تعذر إنشاء هذا الكورس.'),
     });
   }
 
@@ -188,6 +198,23 @@ export class InstructorCourseEditorPage {
     this.showCourseSettings.update((value) => !value);
   }
 
+  changeCourseStatus(nextStatus: CourseStatus): void {
+    const current = this.course();
+    if (!current || this.updatingStatus()) return;
+    this.updatingStatus.set(true);
+    this.courseStore.updateCourseStatus(current.id, nextStatus).subscribe({
+      next: (updated) => {
+        this.updatingStatus.set(false);
+        this.courseForm.controls.status.setValue(updated.status ?? nextStatus);
+        this.notify(`تم تحديث حالة الكورس إلى ${this.statusLabel(updated.status ?? nextStatus)}.`);
+      },
+      error: () => {
+        this.updatingStatus.set(false);
+        this.notify(this.courseStore.error() ?? 'تعذر تحديث حالة نشر الكورس.');
+      },
+    });
+  }
+
   moveLesson(sectionId: string, lessonId: string, direction: -1 | 1): void {
     const course = this.course();
     const section = course?.sections.find((entry) => entry.id === sectionId);
@@ -198,8 +225,8 @@ export class InstructorCourseEditorPage {
     const reordered = [...items];
     [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
     this.courseStore.reorderLessons(course.id, reordered.map((item) => item.id)).subscribe({
-      next: () => this.notify('Lesson order updated.'),
-      error: () => this.notify(this.courseStore.error() ?? 'Could not reorder lessons.'),
+      next: () => this.notify('تم تحديث ترتيب الدروس.'),
+      error: () => this.notify(this.courseStore.error() ?? 'تعذر إعادة ترتيب الدروس.'),
     });
   }
 
@@ -214,13 +241,13 @@ export class InstructorCourseEditorPage {
     const editingId = this.editingSectionId();
     const duplicate = course.sections.some((entry) => entry.id !== editingId && entry.title.toLowerCase() === title.toLowerCase());
     if (duplicate) {
-      this.notify('A section with this name already exists in the course.');
+      this.notify('يوجد قسم بهذا الاسم بالفعل في الكورس.');
       return;
     }
     if (editingId) {
       this.courseStore.updateSection(course.id, editingId, title).subscribe({
-        next: () => { this.notify(`Updated section "${title}".`); this.cancelSectionEdit(); },
-        error: () => this.notify(this.courseStore.error() ?? 'Could not rename this section.'),
+        next: () => { this.notify(`تم تحديث اسم القسم «${title}».`); this.cancelSectionEdit(); },
+        error: () => this.notify(this.courseStore.error() ?? 'تعذر إعادة تسمية هذا القسم.'),
       });
       return;
     }
@@ -228,10 +255,10 @@ export class InstructorCourseEditorPage {
     this.courseStore.createSection(course.id, title, course.sections.length + 1).subscribe({
       next: (created) => {
         this.activeSectionId.set(created.id);
-        this.notify(`Added section "${created.name}".`);
+        this.notify(`تمت إضافة القسم «${created.name}».`);
         this.cancelSectionEdit();
       },
-      error: () => this.notify(this.courseStore.error() ?? 'Could not create this section.'),
+      error: () => this.notify(this.courseStore.error() ?? 'تعذر إنشاء هذا القسم.'),
     });
   }
 
@@ -252,15 +279,15 @@ export class InstructorCourseEditorPage {
     const lessonIds = section.lectures.flatMap((container) => container.items.map((item) => item.id));
     const deleteSection = () => this.courseStore.deleteSection(course.id, sectionId).subscribe({
       next: () => {
-        this.notify(`Deleted section "${title}".`);
+        this.notify(`تم حذف القسم «${title}».`);
         if (this.editingSectionId() === sectionId) this.cancelSectionEdit();
       },
-      error: () => this.notify(this.courseStore.error() ?? 'Could not delete this section.'),
+      error: () => this.notify(this.courseStore.error() ?? 'تعذر حذف هذا القسم.'),
     });
     if (!lessonIds.length) { deleteSection(); return; }
     this.courseStore.deleteLessons(course.id, lessonIds).subscribe({
       next: () => deleteSection(),
-      error: () => this.notify(this.courseStore.error() ?? 'Could not delete the lessons in this section.'),
+      error: () => this.notify(this.courseStore.error() ?? 'تعذر حذف الدروس داخل هذا القسم.'),
     });
   }
 
@@ -290,7 +317,7 @@ export class InstructorCourseEditorPage {
       this.previewLoading.set(true);
       this.courseApi.getQuizPreview(course.id, item.id).subscribe({
         next: (quiz) => { this.previewQuiz.set(quiz); this.previewLoading.set(false); },
-        error: () => { this.previewError.set('Could not load this quiz preview.'); this.previewLoading.set(false); },
+        error: () => { this.previewError.set('تعذر تحميل معاينة الاختبار.'); this.previewLoading.set(false); },
       });
       return;
     }
@@ -307,7 +334,7 @@ export class InstructorCourseEditorPage {
         this.previewContentType.set(response.contentType);
         this.previewLoading.set(false);
       },
-      error: () => { this.previewError.set('The material could not be loaded. Check that its upload was confirmed.'); this.previewLoading.set(false); },
+      error: () => { this.previewError.set('تعذر تحميل المادة. تأكد من اكتمال رفع الملف.'); this.previewLoading.set(false); },
     });
   }
 
@@ -336,20 +363,29 @@ export class InstructorCourseEditorPage {
 
   removeItem(_sectionId: string, itemId: string): void {
     const course = this.course();
-    if (!course || !window.confirm('Remove this lesson?')) return;
+    if (!course || !window.confirm('هل أنت متأكد من حذف هذا الدرس؟')) return;
     this.courseStore.deleteLesson(course.id, itemId).subscribe({
-      next: () => this.notify('Lesson removed.'),
-      error: () => this.notify(this.courseStore.error() ?? 'Could not remove this lesson.'),
+      next: () => this.notify('تم حذف الدرس.'),
+      error: () => this.notify(this.courseStore.error() ?? 'تعذر حذف هذا الدرس.'),
     });
+  }
+
+  statusLabel(status?: CourseStatus | string | null): string {
+    switch (status) {
+      case 'Draft': return 'مسودة';
+      case 'Archived': return 'مؤرشف';
+      case 'Published':
+      default: return 'منشور';
+    }
   }
 
   typeLabel(type: LessonItem['type']): string {
     switch (type) {
-      case 'quiz': return 'Quiz';
-      case 'video': return 'Tutorial';
-      case 'article': return 'Attachment';
-      case 'pdf': return 'Attachment';
-      case 'homework': return 'Homework';
+      case 'quiz': return 'اختبار';
+      case 'video': return 'فيديو شرح';
+      case 'article': return 'ملف مرفق';
+      case 'pdf': return 'ملف مرفق';
+      case 'homework': return 'واجب';
     }
   }
 

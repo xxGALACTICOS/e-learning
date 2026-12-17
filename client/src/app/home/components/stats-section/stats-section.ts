@@ -1,14 +1,16 @@
-import {
-  Component,
-  DestroyRef,
-  ElementRef,
-  afterNextRender,
-  computed,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
-import { STATS } from '../../../data/mock-data';
+import { HttpClient } from '@angular/common/http';
+import { Component, computed, inject, signal } from '@angular/core';
+
+interface PublicCatalogStats {
+  enrolledStudents: number;
+  approvedTeachers: number;
+  publishedCourses: number;
+}
+
+interface StatItem {
+  value: number;
+  label: string;
+}
 
 @Component({
   imports: [],
@@ -16,55 +18,30 @@ import { STATS } from '../../../data/mock-data';
   templateUrl: './stats-section.html',
 })
 export class StatsSection {
-  readonly stats = STATS;
+  private readonly http = inject(HttpClient);
 
-  private readonly root = viewChild.required<ElementRef<HTMLElement>>('statsRoot');
-  private readonly counts = signal<number[]>(this.stats.map(() => 0));
-  private observer?: IntersectionObserver;
+  readonly loading = signal(true);
+  readonly loadError = signal(false);
+  readonly stats = signal<StatItem[]>([]);
 
   readonly displayValues = computed(() =>
-    this.counts().map((value) => value.toLocaleString('en-US')),
+    this.stats().map((item) => item.value.toLocaleString('en-US')),
   );
 
   constructor() {
-    const destroyRef = inject(DestroyRef);
-
-    afterNextRender(() => {
-      const element = this.root().nativeElement;
-
-      if (typeof IntersectionObserver === 'undefined') {
-        this.counts.set(this.stats.map((stat) => stat.value));
-        return;
-      }
-
-      this.observer = new IntersectionObserver(
-        (entries) => {
-          if (!entries.some((entry) => entry.isIntersecting)) return;
-          this.observer?.disconnect();
-          this.animateCounts();
-        },
-        { threshold: 0.35 },
-      );
-
-      this.observer.observe(element);
+    this.http.get<PublicCatalogStats>('/api/v1/catalog/stats').subscribe({
+      next: (data) => {
+        this.stats.set([
+          { value: data.enrolledStudents, label: 'طالب مسجل' },
+          { value: data.approvedTeachers, label: 'معلم معتمد' },
+          { value: data.publishedCourses, label: 'كورس منشور' },
+        ]);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.loadError.set(true);
+        this.loading.set(false);
+      },
     });
-
-    destroyRef.onDestroy(() => this.observer?.disconnect());
-  }
-
-  private animateCounts(): void {
-    const duration = 1500;
-    const start = performance.now();
-
-    const tick = (now: number) => {
-      const progress = Math.min((now - start) / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-
-      this.counts.set(this.stats.map((stat) => Math.round(stat.value * eased)));
-
-      if (progress < 1) requestAnimationFrame(tick);
-    };
-
-    requestAnimationFrame(tick);
   }
 }

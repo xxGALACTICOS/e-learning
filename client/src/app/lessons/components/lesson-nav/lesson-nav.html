@@ -1,6 +1,6 @@
 <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
   <div class="flex items-center border-b border-gray-200 px-5 py-4">
-    <span class="text-sm font-semibold text-[#263650]">Content</span>
+    <span class="text-sm font-semibold text-[#263650]">المحتوى</span>
   </div>
 
   @if (videos.length) {
@@ -9,7 +9,7 @@
         <span class="truncate text-sm font-semibold text-[#4378ea]">{{ lecture.title }}</span>
         <ng-icon
           name="heroChevronDownMicro"
-          class="size-4 shrink-0 rotate-90 text-gray-500 transition-transform group-open:rotate-0"
+          class="size-4 shrink-0 -rotate-90 text-gray-500 transition-transform group-open:rotate-0"
         />
       </summary>
 
@@ -27,7 +27,7 @@
         <span class="truncate text-sm font-semibold text-[#4378ea]">{{ section.title }}</span>
         <ng-icon
           name="heroChevronDownMicro"
-          class="size-4 shrink-0 rotate-90 text-gray-500 transition-transform group-open:rotate-0"
+          class="size-4 shrink-0 -rotate-90 text-gray-500 transition-transform group-open:rotate-0"
         />
       </summary>
 
@@ -42,10 +42,10 @@
   @if (homework.length) {
     <details class="group" open>
       <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5">
-        <span class="truncate text-sm font-semibold text-[#4378ea]">Homework</span>
+        <span class="truncate text-sm font-semibold text-[#4378ea]">الواجبات</span>
         <ng-icon
           name="heroChevronDownMicro"
-          class="size-4 shrink-0 rotate-90 text-gray-500 transition-transform group-open:rotate-0"
+          class="size-4 shrink-0 -rotate-90 text-gray-500 transition-transform group-open:rotate-0"
         />
       </summary>
 
@@ -73,9 +73,9 @@
       </p>
       <p class="text-xs text-gray-500">
         @if (item.type === 'homework') {
-          {{ item.dueDate ? 'Due ' + item.dueDate : 'Homework upload' }}
+          {{ item.dueDate ? 'آخر موعد: ' + item.dueDate : 'تسليم الواجب' }}
         } @else {
-          {{ item.duration }} minutes
+          {{ item.duration }} دقيقة
         }
       </p>
     </div>

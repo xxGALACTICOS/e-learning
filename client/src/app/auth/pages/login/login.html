@@ -1,22 +1,23 @@
 <app-auth-layout
-  heading="Welcome Back!"
-  submitLabel="Login"
-  footerText="Don't have an account?"
-  footerLinkText="Sign up"
+  heading="مرحبًا بعودتك!"
+  submitLabel="تسجيل الدخول"
+  footerText="ليس لديك حساب؟"
+  footerLinkText="إنشاء حساب"
   footerLink="/signup"
   (submitted)="onSubmit()"
 >
   <div [formGroup]="form" class="space-y-5">
     <div>
-      <label for="phone" class="mb-2 block text-sm font-semibold text-[#263650]">Phone number</label>
+      <label for="phone" class="mb-2 block text-sm font-semibold text-[#263650]">رقم الهاتف</label>
       <input
         id="phone"
         type="tel"
+        dir="ltr"
         autocomplete="tel"
-        placeholder="Enter your phone number"
+        placeholder="أدخل رقم هاتفك"
         required
         formControlName="phone"
-        class="w-full rounded-lg border px-4 py-3 text-[#263650] outline-none transition focus:ring-2 focus:ring-[#4378ea]/20"
+        class="w-full rounded-lg border px-4 py-3 text-right text-[#263650] outline-none transition focus:ring-2 focus:ring-[#4378ea]/20"
         [class.border-gray-300]="!phoneError"
         [class.border-red-500]="!!phoneError"
       />
@@ -26,12 +27,12 @@
     </div>
 
     <div>
-      <label for="password" class="mb-2 block text-sm font-semibold text-[#263650]">Password</label>
+      <label for="password" class="mb-2 block text-sm font-semibold text-[#263650]">كلمة المرور</label>
       <input
         id="password"
         type="password"
         autocomplete="current-password"
-        placeholder="Enter your password"
+        placeholder="أدخل كلمة المرور"
         required
         formControlName="password"
         class="w-full rounded-lg border px-4 py-3 text-[#263650] outline-none transition focus:ring-2 focus:ring-[#4378ea]/20"
@@ -42,13 +43,13 @@
         <p class="mt-1 text-xs text-red-500">{{ passwordError }}</p>
       }
 
-      <div class="mt-2 text-right">
+      <div class="mt-2 text-end">
         <button
           type="button"
           (click)="onForgotPassword()"
           class="text-sm font-semibold text-[#4378ea] transition hover:underline"
         >
-          Forgot password?
+          نسيت كلمة المرور؟
         </button>
       </div>
     </div>

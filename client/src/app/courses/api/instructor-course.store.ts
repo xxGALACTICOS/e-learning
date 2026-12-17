@@ -1,10 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, forkJoin, map, of, tap } from 'rxjs';
-import { Course } from '../models/course.model';
+import { Observable, forkJoin, map, of, switchMap, tap } from 'rxjs';
+import { Course, CourseStatus } from '../models/course.model';
 import { CourseService, CreateCourseInput } from '../services/course.service';
 import { CourseApiService } from './course-api.service';
-import { toApiGrade, toCourseViewModel, toCourseWithLessonsViewModel } from './course-api.mapper';
+import {
+  toApiCourseStatus,
+  toApiGrade,
+  toCourseViewModel,
+  toCourseWithLessonsViewModel,
+} from './course-api.mapper';
 import { CreateApiLesson, CreateApiQuiz, CreateApiUpload, UpdateApiLesson, UpdateApiQuiz, ApiSection } from './course-api.models';
 
 export type CourseLoadState = 'idle' | 'loading' | 'ready' | 'not-found' | 'error';
@@ -18,7 +23,6 @@ export class InstructorCourseStore {
   private readonly courseMutationVersions = new Map<string, number>();
   private readonly courseLoadStates = signal<Record<string, CourseLoadState>>({});
 
-  readonly usingDemoData = signal(false);
   readonly courses = this.viewModelCache.courses;
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
@@ -35,10 +39,18 @@ export class InstructorCourseStore {
   loadCourses(): void {
     this.loading.set(true);
     this.error.set(null);
-    this.api.listCourses({ page: 0, size: 100 }).subscribe({
-      next: (page) => {
-        const courses = page.content.map(toCourseViewModel);
-        this.usingDemoData.set(false);
+    this.api.listCourses({ page: 0, size: 100 }).pipe(
+      switchMap((first) => {
+        const rest = Array.from({ length: Math.max((first.totalPages ?? 1) - 1, 0) }, (_, index) =>
+          this.api.listCourses({ page: index + 1, size: 100 }),
+        );
+        return rest.length
+          ? forkJoin(rest).pipe(map((pages) => [first, ...pages].flatMap((page) => page.content)))
+          : of(first.content);
+      }),
+    ).subscribe({
+      next: (apiCourses) => {
+        const courses = apiCourses.map(toCourseViewModel);
         this.viewModelCache.replaceCourses(courses);
         this.loading.set(false);
       },
@@ -46,15 +58,24 @@ export class InstructorCourseStore {
         // Keep any course view models already loaded; a failed list request is not proof that
         // they were removed, and clearing them would break editors navigating with cached data.
         this.error.set(this.errorMessage(error, 'Could not load courses.'));
-        this.usingDemoData.set(false);
         this.loading.set(false);
       },
     });
   }
 
-  /** Course publication status is currently a frontend-only field; the API has no status column. */
-  setLocalStatus(id: string, status: Course['status']): void {
-    this.viewModelCache.updateCourse(id, { status });
+  updateCourseStatus(id: string, status: CourseStatus): Observable<Course> {
+    this.error.set(null);
+    return this.api.updateCourseStatus(id, toApiCourseStatus(status)).pipe(
+      map(toCourseViewModel),
+      tap((course) => {
+        const existing = this.viewModelCache.getCourseById(id);
+        this.viewModelCache.upsertCourse({
+          ...existing,
+          ...course,
+          sections: existing?.sections ?? course.sections,
+        });
+      }),
+    );
   }
 
   loadCourse(id: string): void {
@@ -67,7 +88,6 @@ export class InstructorCourseStore {
           if (this.viewModelCache.getCourseById(id)) this.setCourseState(id, 'ready');
           return;
         }
-        this.usingDemoData.set(false);
         const serverCourse = toCourseWithLessonsViewModel(response);
         this.viewModelCache.upsertCourse(serverCourse);
         this.setCourseState(id, 'ready');
@@ -94,12 +114,10 @@ export class InstructorCourseStore {
     }).pipe(
       map(toCourseViewModel),
       tap((apiCourse) => {
-        this.usingDemoData.set(false);
         const course: Course = {
           ...apiCourse,
-          subject: input.subject.trim(),
-          instructor: input.instructor.trim(),
-          status: input.status ?? 'Published',
+          subject: apiCourse.subject || input.subject.trim(),
+          instructor: apiCourse.instructor || input.instructor.trim(),
         };
         this.viewModelCache.upsertCourse(course);
       }),
@@ -115,18 +133,17 @@ export class InstructorCourseStore {
       ...(input.price !== undefined ? { price: input.price } : {}),
       ...(input.image !== undefined ? { coverImage: input.image.trim() || null } : {}),
       ...(input.subject !== undefined ? { subject: input.subject.trim() || null } : {}),
+      ...(input.status !== undefined ? { status: toApiCourseStatus(input.status) } : {}),
     };
     return this.api.updateCourse(id, patch).pipe(
       map(toCourseViewModel),
       tap((course) => {
-        this.viewModelCache.updateCourse(id, input);
         const existing = this.viewModelCache.getCourseById(id);
         const updated: Course = {
           ...existing,
           ...course,
-          subject: existing?.subject ?? course.subject,
-          instructor: existing?.instructor ?? course.instructor,
-          status: existing?.status ?? course.status,
+          subject: course.subject || existing?.subject || '',
+          instructor: course.instructor || existing?.instructor || '',
           sections: existing?.sections ?? course.sections,
         };
         this.viewModelCache.upsertCourse(updated);
@@ -230,9 +247,15 @@ export class InstructorCourseStore {
     if (typeof error === 'object' && error !== null && 'error' in error) {
       const body = (error as { error?: unknown }).error;
       if (typeof body === 'string' && body.trim()) return body;
-      if (typeof body === 'object' && body !== null && 'message' in body) {
-        const message = (body as { message?: unknown }).message;
-        if (typeof message === 'string' && message.trim()) return message;
+      if (typeof body === 'object' && body !== null) {
+        if ('detail' in body) {
+          const detail = (body as { detail?: unknown }).detail;
+          if (typeof detail === 'string' && detail.trim()) return detail;
+        }
+        if ('message' in body) {
+          const message = (body as { message?: unknown }).message;
+          if (typeof message === 'string' && message.trim()) return message;
+        }
       }
     }
     return fallback;

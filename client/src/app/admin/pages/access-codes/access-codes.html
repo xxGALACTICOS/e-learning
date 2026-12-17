@@ -1,35 +1,35 @@
 <section>
-  <div class="mb-6"><h1 class="text-2xl font-bold">Access Codes</h1><p class="mt-1 text-gray-500">Generate and manage real course access-code batches.</p></div>
+  <div class="mb-6"><h1 class="text-2xl font-bold">أكواد الاشتراك</h1><p class="mt-1 text-gray-500">إنشاء وإدارة دفعات أكواد الاشتراك في الكورسات.</p></div>
   <div class="mb-5 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-    <h2 class="mb-4 text-lg font-bold">Generate New Batch</h2>
+    <h2 class="mb-4 text-lg font-bold">إنشاء دفعة جديدة</h2>
     <form [formGroup]="form" (ngSubmit)="generate()" class="grid gap-4 sm:grid-cols-2">
-      <div class="form-field"><label for="course">Course</label><select id="course" class="student-select" formControlName="courseId"><option value="">Select course</option>@for (item of service.courses(); track item.id) {<option [value]="item.id">{{ item.name }}</option>}</select></div>
-      <div class="form-field"><label for="count">Number of Cards</label><input id="count" type="number" min="1" max="1000" formControlName="count" /></div>
-      <div class="flex items-end justify-end"><button class="primary-btn" type="submit" [disabled]="saving">{{ saving ? 'Generating…' : 'Generate Batch' }}</button></div>
+      <div class="form-field"><label for="course">الكورس</label><select id="course" class="student-select" formControlName="courseId"><option value="">اختر الكورس</option>@for (item of service.courses(); track item.id) {<option [value]="item.id">{{ item.name }}</option>}</select></div>
+      <div class="form-field"><label for="count">عدد البطاقات</label><input id="count" type="number" dir="ltr" min="1" max="1000" formControlName="count" /></div>
+      <div class="flex items-end justify-end"><button class="primary-btn" type="submit" [disabled]="saving">{{ saving ? 'جارٍ الإنشاء...' : 'إنشاء الدفعة' }}</button></div>
     </form>
     @if (message) {<p class="mt-3 text-sm text-green-700" role="status">{{ message }}</p>}
     @if (error) {<p class="mt-3 text-sm text-red-600" role="alert">{{ error }}</p>}
   </div>
-  <h2 class="mb-4 text-lg font-bold">Generated Batches</h2>
+  <h2 class="mb-4 text-lg font-bold">الدفعات المنشأة</h2>
   <div class="grid gap-4">
     @for (batch of batches(); track batch.batchId) {
       <article class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-        <div class="flex flex-wrap justify-between gap-2"><h3 class="font-bold">{{ service.getCourseById(batch.courseId)?.name || 'Unknown course' }}</h3><span class="text-sm text-gray-500">{{ batch.createdAt | date:'dd MMM yyyy, HH:mm' }}</span></div>
-        <p class="mt-1 text-xs text-gray-500">Batch #{{ batch.batchId.slice(0,8) }}</p>
+        <div class="flex flex-wrap justify-between gap-2"><h3 class="font-bold">{{ service.getCourseById(batch.courseId)?.name || 'كورس غير معروف' }}</h3><span class="text-sm text-gray-500">{{ batch.createdAt | date:'dd MMM yyyy, HH:mm' }}</span></div>
+        <p class="mt-1 text-xs text-gray-500">دفعة #<span dir="ltr">{{ batch.batchId.slice(0,8) }}</span></p>
         <div class="my-4 grid grid-cols-3 gap-3">
-          <div><p class="text-xs text-gray-500">Total Cards</p><p class="text-xl font-bold">{{ batch.codes.length }}</p></div>
-          <div><p class="text-xs text-gray-500">Used</p><p class="text-xl font-bold text-green-700">{{ used(batch) }}</p></div>
-          <div><p class="text-xs text-gray-500">Available</p><p class="text-xl font-bold">{{ batch.codes.length - used(batch) }}</p></div>
+          <div><p class="text-xs text-gray-500">إجمالي البطاقات</p><p class="text-xl font-bold">{{ batch.codes.length }}</p></div>
+          <div><p class="text-xs text-gray-500">المستخدمة</p><p class="text-xl font-bold text-green-700">{{ used(batch) }}</p></div>
+          <div><p class="text-xs text-gray-500">المتاحة</p><p class="text-xl font-bold">{{ batch.codes.length - used(batch) }}</p></div>
         </div>
         <div class="h-2 overflow-hidden rounded-full bg-[#e8edff]"><div class="h-full bg-[#4378ea]" [style.width.%]="batch.codes.length ? used(batch)/batch.codes.length*100 : 0"></div></div>
-        <div class="mt-4 flex flex-wrap justify-end gap-2"><button class="secondary-btn" (click)="view(batch)">View Codes</button><button class="secondary-btn" (click)="exportCsv(batch)">Export CSV</button><button class="primary-btn" (click)="print(batch)">Print Cards</button></div>
+        <div class="mt-4 flex flex-wrap justify-end gap-2"><button class="secondary-btn" (click)="view(batch)">عرض الأكواد</button><button class="secondary-btn" (click)="exportCsv(batch)">تصدير CSV</button><button class="primary-btn" (click)="print(batch)">طباعة البطاقات</button></div>
       </article>
-    } @empty {<p class="rounded-2xl bg-white p-6 text-center text-gray-500">No access-code batches found.</p>}
+    } @empty {<p class="rounded-2xl bg-white p-6 text-center text-gray-500">لا توجد دفعات أكواد اشتراك.</p>}
   </div>
-  @if (service.batches().length > 5) {<div class="mt-4 flex justify-end gap-3"><button class="secondary-btn" [disabled]="page()===0" (click)="page.set(page()-1)">Previous</button><button class="secondary-btn" [disabled]="(page()+1)*5>=service.batches().length" (click)="page.set(page()+1)">Next</button></div>}
-  <p-dialog header="Batch Codes" [(visible)]="showDetails" [modal]="true" [draggable]="false" styleClass="admin-dialog" maskStyleClass="admin-mask" [style]="{width:'720px',maxWidth:'95vw'}">
-    <div class="max-h-96 overflow-auto rounded-xl border border-gray-200"><table class="dashboard-table"><thead><tr><th>Serial</th><th>Access Code</th><th>Status</th><th>Used By</th></tr></thead><tbody>
-      @for (code of selectedCodes(); track code.id) {<tr><td>{{ code.id }}</td><td class="font-mono">{{ code.code }}</td><td>{{ code.used ? 'Used' : 'Available' }}</td><td>{{ code.usedBy || '—' }}</td></tr>}
+  @if (service.batches().length > 5) {<div class="mt-4 flex justify-end gap-3"><button class="secondary-btn" [disabled]="page()===0" (click)="page.set(page()-1)">السابق</button><button class="secondary-btn" [disabled]="(page()+1)*5>=service.batches().length" (click)="page.set(page()+1)">التالي</button></div>}
+  <p-dialog header="أكواد الدفعة" [(visible)]="showDetails" [modal]="true" [draggable]="false" styleClass="admin-dialog" maskStyleClass="admin-mask" [style]="{width:'720px',maxWidth:'95vw'}">
+    <div class="max-h-96 overflow-auto rounded-xl border border-gray-200"><table class="dashboard-table"><thead><tr><th>الرقم التسلسلي</th><th>كود الاشتراك</th><th>الحالة</th><th>مستخدم بواسطة</th></tr></thead><tbody>
+      @for (code of selectedCodes(); track code.id) {<tr><td>{{ code.id }}</td><td class="font-mono" dir="ltr">{{ code.code }}</td><td>{{ code.used ? 'مستخدم' : 'متاح' }}</td><td>{{ code.usedBy || '—' }}</td></tr>}
     </tbody></table></div>
   </p-dialog>
 </section>

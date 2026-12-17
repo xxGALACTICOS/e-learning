@@ -5,6 +5,7 @@ import {
   heroAcademicCapMicro,
   heroArrowRightStartOnRectangleMicro,
   heroChartBarMicro,
+  heroClipboardDocumentCheckMicro,
   heroUserMicro,
 } from '@ng-icons/heroicons/micro';
 import { ProfileTab, ProfileTabItem } from '../../models/profile.model';
@@ -16,6 +17,7 @@ import { ProfileTab, ProfileTabItem } from '../../models/profile.model';
       heroAcademicCapMicro,
       heroArrowRightStartOnRectangleMicro,
       heroChartBarMicro,
+      heroClipboardDocumentCheckMicro,
       heroUserMicro,
     }),
   ],

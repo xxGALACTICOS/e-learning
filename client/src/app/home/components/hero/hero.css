@@ -1,9 +1,14 @@
-.wash {
-  background: linear-gradient(90deg, #08297a 0%, #0b3fae 46%, rgb(11 63 174 / 55%) 62%, transparent 82%);
+.hero-canvas {
+  background:
+    radial-gradient(circle at 86% 18%, rgba(96, 165, 250, 0.28) 0%, transparent 45%),
+    radial-gradient(circle at 12% 88%, rgba(67, 120, 234, 0.35) 0%, transparent 48%),
+    linear-gradient(125deg, #081533 0%, #0d2b73 52%, #1a4fd0 100%);
 }
 
-@media (max-width: 1023px) {
-  .wash {
-    background: linear-gradient(180deg, rgb(8 41 122 / 94%), rgb(11 63 174 / 88%));
-  }
+.hero-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: 38px 38px;
+  mask-image: radial-gradient(ellipse at 70% 40%, #000 35%, transparent 85%);
 }

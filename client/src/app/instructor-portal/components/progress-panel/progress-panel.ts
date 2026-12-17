@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   heroClockMicro,
@@ -6,15 +6,8 @@ import {
   heroUsersMicro,
 } from '@ng-icons/heroicons/micro';
 import { EngagementLevel } from '../../models/instructor-portal.model';
+import { ApiEngagementLevel } from '../../services/instructor-analytics.service';
 import { InstructorPortalService } from '../../services/instructor-portal.service';
-
-interface CourseEngagementSummary {
-  courseId: string;
-  courseTitle: string;
-  studentCount: number;
-  averageCompletion: number;
-  averageScore: number;
-}
 
 @Component({
   selector: 'app-portal-progress-panel',
@@ -33,53 +26,67 @@ export class PortalProgressPanel {
 
   readonly courses = this.portalService.courses;
   readonly progressRows = this.portalService.studentProgress;
+  readonly courseSummaries = this.portalService.courseSummaries;
+  readonly totalEnrollments = this.portalService.progressTotalEnrollments;
   readonly averageCompletion = this.portalService.averageCompletion;
   readonly averageScore = this.portalService.averageStudentScore;
   readonly atRiskCount = this.portalService.atRiskCount;
+  readonly loading = this.portalService.progressLoading;
+  readonly loadError = this.portalService.progressError;
+  readonly page = this.portalService.progressPage;
+  readonly totalPages = this.portalService.progressTotalPages;
+  readonly totalFiltered = this.portalService.progressTotalFiltered;
 
   readonly searchQuery = signal('');
   readonly selectedCourseId = signal('all');
   readonly selectedEngagement = signal<'all' | EngagementLevel>('all');
+  readonly requestedPage = signal(0);
 
-  readonly courseSummaries = computed<CourseEngagementSummary[]>(() => {
-    const rows = this.progressRows();
-    const byCourse = new Map<string, typeof rows>();
-
-    for (const row of rows) {
-      const group = byCourse.get(row.courseId) ?? [];
-      group.push(row);
-      byCourse.set(row.courseId, group);
-    }
-
-    return Array.from(byCourse.entries()).map(([courseId, group]) => ({
-      courseId,
-      courseTitle: group[0].courseTitle,
-      studentCount: group.length,
-      averageCompletion: Math.round(
-        group.reduce((sum, item) => sum + item.completionPercent, 0) / group.length,
-      ),
-      averageScore: Math.round(
-        group.reduce((sum, item) => sum + item.averageScore, 0) / group.length,
-      ),
-    }));
-  });
-
-  readonly filteredRows = computed(() => {
-    const query = this.searchQuery().trim().toLowerCase();
-    const courseId = this.selectedCourseId();
-    const engagement = this.selectedEngagement();
-
-    return this.progressRows().filter((row) => {
-      const matchesCourse = courseId === 'all' || row.courseId === courseId;
-      const matchesEngagement = engagement === 'all' || row.engagement === engagement;
-      const matchesQuery =
-        !query ||
-        row.studentName.toLowerCase().includes(query) ||
-        row.courseTitle.toLowerCase().includes(query);
-
-      return matchesCourse && matchesEngagement && matchesQuery;
+  constructor() {
+    effect(() => {
+      const courseId = this.selectedCourseId();
+      const search = this.searchQuery();
+      const engagement = this.toApiEngagement(this.selectedEngagement());
+      const page = this.requestedPage();
+      this.portalService.loadStudentProgress({
+        courseId: courseId === 'all' ? undefined : courseId,
+        search,
+        engagement,
+        page,
+        size: 20,
+      });
     });
-  });
+  }
+
+  setSearch(value: string): void {
+    this.requestedPage.set(0);
+    this.searchQuery.set(value);
+  }
+
+  setCourseFilter(courseId: string): void {
+    this.requestedPage.set(0);
+    this.selectedCourseId.set(courseId);
+  }
+
+  setEngagementFilter(level: 'all' | EngagementLevel): void {
+    this.requestedPage.set(0);
+    this.selectedEngagement.set(level);
+  }
+
+  goToPage(nextPage: number): void {
+    if (nextPage < 0 || nextPage >= this.totalPages()) return;
+    this.requestedPage.set(nextPage);
+  }
+
+  refresh(): void {
+    this.portalService.loadStudentProgress({
+      courseId: this.selectedCourseId() === 'all' ? undefined : this.selectedCourseId(),
+      search: this.searchQuery(),
+      engagement: this.toApiEngagement(this.selectedEngagement()),
+      page: this.requestedPage(),
+      size: 20,
+    });
+  }
 
   engagementBadgeClass(level: EngagementLevel): string {
     switch (level) {
@@ -90,5 +97,25 @@ export class PortalProgressPanel {
       default:
         return 'bg-red-50 text-red-600';
     }
+  }
+
+  engagementLabel(level: 'all' | EngagementLevel): string {
+    switch (level) {
+      case 'High':
+        return 'مرتفع';
+      case 'Moderate':
+        return 'متوسط';
+      case 'At Risk':
+        return 'بحاجة لمتابعة';
+      default:
+        return 'الكل';
+    }
+  }
+
+  private toApiEngagement(level: 'all' | EngagementLevel): ApiEngagementLevel | undefined {
+    if (level === 'High') return 'HIGH';
+    if (level === 'Moderate') return 'MODERATE';
+    if (level === 'At Risk') return 'AT_RISK';
+    return undefined;
   }
 }

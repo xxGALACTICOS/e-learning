@@ -1,8 +1,87 @@
 ﻿/* You can add global styles to this file, and also import other style files */
 
 @import 'tailwindcss';
+
+:root {
+  color-scheme: light;
+  --corex-ink: #14213d;
+  --corex-blue: #4378ea;
+  --corex-muted: #64748b;
+  --corex-line: #e5eaf2;
+  --corex-surface: #ffffff;
+  --corex-page: #f7f9fd;
+  --corex-radius-card: 1.5rem;
+  --corex-shadow-card: 0 12px 36px rgb(20 33 61 / 6%);
+  font-family: 'Cairo', 'Plus Jakarta Sans', sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background: var(--corex-page);
+}
+
+html {
+  min-width: 320px;
+  scroll-behavior: smooth;
+  scroll-padding-top: 6rem;
+  background: var(--corex-page);
+}
+
 body {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  color: var(--corex-ink);
+  background:
+    radial-gradient(ellipse at 50% -30rem, rgb(219 232 255 / 62%), transparent 55rem),
+    var(--corex-page);
+  font-family: 'Cairo', 'Plus Jakarta Sans', sans-serif;
+  line-height: 1.6;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+button,
+a,
+summary,
+select {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 3px solid rgb(67 120 234 / 70%);
+  outline-offset: 3px;
+}
+
+::selection {
+  color: #fff;
+  background: #315fc2;
+}
+
+img,
+svg,
+video {
+  max-width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 /* Admin dialog styles. */
 .admin-mask {
@@ -47,7 +126,7 @@ body {
 
 
 /* Shared admin controls */
-.dashboard-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; color: #263650; }
+.dashboard-table { width: 100%; border-collapse: collapse; text-align: right; font-size: 14px; color: #263650; }
 .dashboard-table th { background: #f9fafc; color: #6b7280; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .025em; }
 .dashboard-table th, .dashboard-table td { padding: 14px 16px; border-bottom: 1px solid #f0f1f4; }
 .dashboard-table tbody tr:last-child td { border-bottom: 0; }

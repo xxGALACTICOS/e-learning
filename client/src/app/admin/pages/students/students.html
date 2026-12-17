@@ -1,48 +1,58 @@
 <section>
   <div class="mb-6">
-    <h1 class="text-2xl font-bold">Students</h1>
-    <p class="text-gray-500 mt-1">Student accounts registered on the platform.</p>
+    <h1 class="text-2xl font-bold">الطلاب</h1>
+    <p class="text-gray-500 mt-1">حسابات الطلاب المسجلة على المنصة.</p>
   </div>
   <div class="max-w-[280px] rounded-2xl border border-gray-200 bg-white p-5 shadow-sm mb-5">
-    <p class="text-sm text-gray-500">Total Students</p>
+    <p class="text-sm text-gray-500">إجمالي الطلاب</p>
     <h2 class="text-3xl font-bold mt-2">{{ adminService.totalStudents() }}</h2>
   </div>
   @if (adminService.errors().students) {
     <p class="mb-4 text-sm text-red-600" role="alert">{{ adminService.errors().students }}</p>
-    <button class="secondary-btn mb-4" (click)="adminService.loadStudents()">Retry</button>
+    <button class="secondary-btn mb-4" (click)="adminService.loadStudents()">إعادة المحاولة</button>
   }
   <div class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
     <div class="flex flex-wrap items-center gap-4 mb-5">
       <div class="search-box">
-        <input #q placeholder="Search by name or phone..." [value]="search()" (input)="search.set(q.value); page.set(0)" />
+        <input #q placeholder="ابحث بالاسم أو رقم الهاتف..." [value]="search()" (input)="search.set(q.value); page.set(0)" />
       </div>
-      <select class="student-select" aria-label="Filter by year" #y (change)="year.set(y.value); page.set(0)">
-        <option value="">All Years</option>
-        @for (item of years; track item) { <option [value]="item">{{ item }}</option> }
+      <select class="student-select" aria-label="تصفية حسب الصف الدراسي" #y (change)="year.set(y.value); page.set(0)">
+        <option value="">كل الصفوف الدراسية</option>
+        @for (item of years; track item) { <option [value]="item">{{ yearLabel(item) }}</option> }
       </select>
-      @if (adminService.loading().students) { <span class="text-sm text-gray-500" role="status">Loading students…</span> }
+      @if (adminService.loading().students) { <span class="text-sm text-gray-500" role="status">جارٍ تحميل بيانات الطلاب...</span> }
     </div>
     <div class="overflow-x-auto rounded-xl border border-gray-200">
       <table class="dashboard-table">
-        <thead><tr><th>Name</th><th>Phone</th><th>Year</th></tr></thead>
+        <thead><tr><th>الاسم</th><th>رقم الهاتف</th><th>الصف الدراسي</th><th>الاشتراكات</th></tr></thead>
         <tbody>
           @for (student of pagedStudents(); track student.id) {
             <tr>
               <td>{{ student.firstName }} {{ student.lastName }}</td>
-              <td>{{ student.phone }}</td>
-              <td>{{ student.year }}</td>
+              <td dir="ltr">{{ student.phone }}</td>
+              <td>{{ yearLabel(student.year) }}</td>
+              <td>
+                @if (student.enrollments && student.enrollments.length > 0) {
+                  <span class="font-semibold text-[#263650]">{{ student.enrollments.length }}</span>
+                  <span class="ms-1.5 text-xs text-gray-500">
+                    ({{ student.enrollments[0].courseName }}@if (student.enrollments.length > 1) { و{{ student.enrollments.length - 1 }} آخرين })
+                  </span>
+                } @else {
+                  <span class="text-xs text-gray-400">لا يوجد</span>
+                }
+              </td>
             </tr>
           } @empty {
-            <tr><td colspan="3" class="text-center">{{ adminService.loading().students ? 'Loading students…' : 'No students found.' }}</td></tr>
+            <tr><td colspan="4" class="text-center">{{ adminService.loading().students ? 'جارٍ تحميل بيانات الطلاب...' : 'لا يوجد طلاب.' }}</td></tr>
           }
         </tbody>
       </table>
     </div>
     @if (filteredStudents().length > 10) {
       <div class="flex justify-end items-center gap-4 mt-4">
-        <button class="secondary-btn" [disabled]="page() === 0" (click)="page.set(page() - 1)">Previous</button>
-        <span>Page {{ page() + 1 }}</span>
-        <button class="secondary-btn" [disabled]="(page() + 1) * 10 >= filteredStudents().length" (click)="page.set(page() + 1)">Next</button>
+        <button class="secondary-btn" [disabled]="page() === 0" (click)="page.set(page() - 1)">السابق</button>
+        <span>صفحة {{ page() + 1 }}</span>
+        <button class="secondary-btn" [disabled]="(page() + 1) * 10 >= filteredStudents().length" (click)="page.set(page() + 1)">التالي</button>
       </div>
     }
   </div>

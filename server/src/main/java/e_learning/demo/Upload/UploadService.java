@@ -13,6 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
+import e_learning.demo.Course.CourseAuthorizationService;
 import e_learning.demo.Course.CourseRepository;
 import e_learning.demo.Course.SectionRepository;
 import e_learning.demo.Lesson.LessonType;
@@ -20,6 +21,7 @@ import e_learning.demo.Lesson.LessonRepository;
 import e_learning.demo.Upload.dtos.CreateUploadRequest;
 import e_learning.demo.Upload.dtos.UploadIntent;
 import e_learning.demo.Upload.dtos.UploadResponse;
+import e_learning.demo.auth.AuthenticatedUser;
 import e_learning.demo.common.BadRequestException;
 import e_learning.demo.common.ConflictException;
 import e_learning.demo.config.AwsProperties;
@@ -41,6 +43,7 @@ public class UploadService {
     private final PendingUploadRepository pendingUploadRepository;
     private final SectionRepository sectionRepository;
     private final LessonRepository lessonRepository;
+    private final CourseAuthorizationService courseAuthorizationService;
 
     public UploadService(
             S3Presigner s3Presigner,
@@ -50,7 +53,8 @@ public class UploadService {
             CourseRepository courseRepository,
             PendingUploadRepository pendingUploadRepository,
             SectionRepository sectionRepository,
-            LessonRepository lessonRepository) {
+            LessonRepository lessonRepository,
+            CourseAuthorizationService courseAuthorizationService) {
         this.s3Presigner = s3Presigner;
         this.awsProperties = awsProperties;
         this.redisTemplate = redisTemplate;
@@ -59,6 +63,13 @@ public class UploadService {
         this.pendingUploadRepository = pendingUploadRepository;
         this.sectionRepository = sectionRepository;
         this.lessonRepository = lessonRepository;
+        this.courseAuthorizationService = courseAuthorizationService;
+    }
+
+    @Transactional
+    public UploadResponse createUpload(String idempotencyKey, CreateUploadRequest request, AuthenticatedUser actor) {
+        this.courseAuthorizationService.requireCanManageCourse(actor, request.courseId());
+        return createUpload(idempotencyKey, request);
     }
 
     @Transactional

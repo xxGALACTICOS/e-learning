@@ -3,6 +3,7 @@ import { Component, EventEmitter, Input, Output, computed, inject } from '@angul
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   heroAcademicCapMicro,
+  heroArrowLeftMicro,
   heroBookOpenMicro,
   heroClipboardDocumentCheckMicro,
   heroUsersMicro,
@@ -15,6 +16,7 @@ import { InstructorPortalService } from '../../services/instructor-portal.servic
   viewProviders: [
     provideIcons({
       heroAcademicCapMicro,
+      heroArrowLeftMicro,
       heroBookOpenMicro,
       heroClipboardDocumentCheckMicro,
       heroUsersMicro,
@@ -52,11 +54,15 @@ export class InstructorDashboard {
       submission.lessonTitle ??
       this.portal.assessments().find((assessment) => assessment.id === submission.assessmentId)
         ?.title ??
-      'Homework'
+      'واجب'
     );
   }
 
+  submissionStatusLabel(status: string): string {
+    return status === 'Pending' ? 'تم التسليم' : 'تم التقييم';
+  }
+
   courseTitle(courseId: string): string {
-    return this.courses().find((course) => course.id === courseId)?.title ?? 'Course';
+    return this.courses().find((course) => course.id === courseId)?.title ?? 'كورس';
   }
 }

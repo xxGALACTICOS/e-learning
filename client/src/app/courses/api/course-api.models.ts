@@ -5,6 +5,8 @@ export type ApiGrade =
 
 export type ApiLessonType = 'TUTORIAL' | 'ATTACHMENT' | 'QUIZ' | 'HOMEWORK';
 
+export type ApiCourseStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+
 export interface ApiCourse {
   id: string;
   name: string;
@@ -13,6 +15,9 @@ export interface ApiCourse {
   price: number;
   coverImage: string | null;
   subject?: string | null;
+  status?: ApiCourseStatus;
+  teacherId?: number | null;
+  teacherName?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -69,6 +74,7 @@ export interface CreateApiCourse {
   price: number;
   coverImage?: string | null;
   subject?: string | null;
+  teacherId?: number | null;
 }
 
 export interface UpdateApiCourse {
@@ -78,6 +84,8 @@ export interface UpdateApiCourse {
   price?: number;
   coverImage?: string | null;
   subject?: string | null;
+  teacherId?: number | null;
+  status?: ApiCourseStatus;
 }
 
 export interface CreateApiLesson {

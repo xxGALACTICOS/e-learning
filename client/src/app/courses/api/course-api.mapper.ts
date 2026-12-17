@@ -1,35 +1,74 @@
-import { Course } from '../models/course.model';
+import { Course, CourseStatus } from '../models/course.model';
 import { Section } from '../models/course-section.model';
 import { Lecture } from '../../lectures/models/lecture.model';
 import { LessonItem } from '../../lessons/models/lesson.model';
 import {
   ApiCourse,
+  ApiCourseStatus,
   ApiCourseWithLessons,
   ApiGrade,
   ApiLessonDetail,
 } from './course-api.models';
 
 const GRADE_TO_LABEL: Record<ApiGrade, string> = {
-  PRIMARY_3: '3rd Primary',
-  PRIMARY_4: '4th Primary',
-  PRIMARY_5: '5th Primary',
-  PRIMARY_6: '6th Primary',
-  PREP_1: '1st Prep',
-  PREP_2: '2nd Prep',
-  PREP_3: '3rd Prep',
-  SEC_1: '1st Secondary',
-  SEC_2: '2nd Secondary',
-  SEC_3: '3rd Secondary',
+  PRIMARY_3: 'الثالث الابتدائي',
+  PRIMARY_4: 'الرابع الابتدائي',
+  PRIMARY_5: 'الخامس الابتدائي',
+  PRIMARY_6: 'السادس الابتدائي',
+  PREP_1: 'الأول الإعدادي',
+  PREP_2: 'الثاني الإعدادي',
+  PREP_3: 'الثالث الإعدادي',
+  SEC_1: 'الأول الثانوي',
+  SEC_2: 'الثاني الثانوي',
+  SEC_3: 'الثالث الثانوي',
 };
 
-const LABEL_TO_GRADE = Object.fromEntries(
-  Object.entries(GRADE_TO_LABEL).map(([grade, label]) => [label, grade]),
-) as Record<string, ApiGrade>;
+const LEGACY_GRADE_LABELS: Record<string, ApiGrade> = {
+  '3rd Primary': 'PRIMARY_3',
+  '4th Primary': 'PRIMARY_4',
+  '5th Primary': 'PRIMARY_5',
+  '6th Primary': 'PRIMARY_6',
+  '1st Prep': 'PREP_1',
+  '2nd Prep': 'PREP_2',
+  '3rd Prep': 'PREP_3',
+  '1st Secondary': 'SEC_1',
+  '2nd Secondary': 'SEC_2',
+  '3rd Secondary': 'SEC_3',
+};
+
+const LABEL_TO_GRADE: Record<string, ApiGrade> = {
+  ...LEGACY_GRADE_LABELS,
+  ...Object.fromEntries(Object.entries(GRADE_TO_LABEL).map(([grade, label]) => [label, grade])),
+  ...Object.fromEntries(Object.keys(GRADE_TO_LABEL).map((grade) => [grade, grade])),
+} as Record<string, ApiGrade>;
 
 export function toApiGrade(label: string): ApiGrade {
   const grade = LABEL_TO_GRADE[label];
   if (!grade) throw new Error(`Unsupported academic grade: ${label}`);
   return grade;
+}
+
+export function toCourseStatus(status?: ApiCourseStatus | null): CourseStatus {
+  switch (status) {
+    case 'DRAFT':
+      return 'Draft';
+    case 'ARCHIVED':
+      return 'Archived';
+    case 'PUBLISHED':
+    default:
+      return 'Published';
+  }
+}
+
+export function toApiCourseStatus(status: CourseStatus): ApiCourseStatus {
+  switch (status) {
+    case 'Draft':
+      return 'DRAFT';
+    case 'Archived':
+      return 'ARCHIVED';
+    default:
+      return 'PUBLISHED';
+  }
 }
 
 export function toCourseViewModel(api: ApiCourse): Course {
@@ -40,10 +79,10 @@ export function toCourseViewModel(api: ApiCourse): Course {
     year: GRADE_TO_LABEL[api.grade] ?? api.grade,
     image: api.coverImage ?? '',
     subject: api.subject ?? '',
-    instructor: '',
+    instructor: api.teacherName ?? '',
     price: api.price,
     updatedAt: api.updatedAt ?? api.createdAt ?? undefined,
-    status: 'Published',
+    status: toCourseStatus(api.status),
     enrolledStudents: undefined,
     isPurchased: false,
     sections: [],
@@ -88,9 +127,9 @@ function toLessonItem(lesson: ApiLessonDetail): LessonItem {
 }
 
 function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024) return `${bytes} بايت`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} ك.ب`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} م.ب`;
 }
 
 
@@ -100,7 +139,7 @@ export function toCourseWithLessonsViewModel(api: ApiCourseWithLessons): Course 
     : [...new Map(api.lessons.map((lesson, index) => [lesson.sectionId, {
         id: lesson.sectionId,
         courseId: api.id,
-        name: lesson.sectionName || 'General',
+        name: lesson.sectionName || 'عام',
         position: index + 1,
       }])).values()];
   const sections: Section[] = [...apiSections]
@@ -115,7 +154,7 @@ export function toCourseWithLessonsViewModel(api: ApiCourseWithLessons): Course 
         title: section.name,
         description: '',
         publishedAt: api.updatedAt ?? api.createdAt ?? '',
-        duration: `${items.length} lesson${items.length === 1 ? '' : 's'}`,
+        duration: `${items.length} ${items.length === 1 ? 'درس' : 'دروس'}`,
         price: null,
         items,
       };

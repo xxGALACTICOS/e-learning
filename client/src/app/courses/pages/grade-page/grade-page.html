@@ -3,12 +3,12 @@
     <div aria-hidden="true" class="absolute -right-24 -top-44 -z-10 size-[34rem] rounded-full bg-blue-500/25 blur-3xl"></div>
     <div aria-hidden="true" class="absolute -bottom-48 left-1/4 -z-10 size-[28rem] rounded-full bg-indigo-500/20 blur-3xl"></div>
     <div class="mx-auto max-w-7xl px-5 pb-14 pt-8 sm:px-8 sm:pb-20">
-      <a routerLink="/" class="inline-flex items-center gap-2 text-sm font-bold text-white/65 transition hover:text-white">← All grades</a>
+      <a routerLink="/" class="inline-flex items-center gap-2 text-sm font-bold text-white/65 transition hover:text-white">→ جميع الصفوف الدراسية</a>
       @if (grade(); as grade) {
         <div class="mt-12 max-w-3xl">
-          <p class="text-xs font-extrabold uppercase tracking-[.24em] text-blue-300">{{ grade.stage }} stage · Grade {{ grade.number }}</p>
-          <h1 class="mt-4 text-4xl font-black tracking-tight sm:text-6xl">{{ grade.label }} <span class="text-blue-300">courses.</span></h1>
-          <p class="mt-5 max-w-xl text-base leading-7 text-white/65 sm:text-lg">Find the right course, explore what you'll learn, and start making progress.</p>
+          <p class="text-xs font-extrabold text-blue-300">المرحلة {{ grade.stage }} · الصف {{ grade.number }}</p>
+          <h1 class="mt-4 text-4xl font-black sm:text-6xl">كورسات <span class="text-blue-300">{{ grade.label }}.</span></h1>
+          <p class="mt-5 max-w-xl text-base leading-7 text-white/65 sm:text-lg">اختر الكورس المناسب لك، وتعرّف على ما ستتعلّمه، وابدأ التقدّم اليوم.</p>
         </div>
       }
     </div>
@@ -17,15 +17,15 @@
   <main class="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
     <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <p class="text-xs font-extrabold uppercase tracking-[.2em] text-blue-600">Explore the catalogue</p>
-        <h2 class="mt-2 text-2xl font-black tracking-tight text-[#14213d] sm:text-3xl">Courses for your grade</h2>
+        <p class="text-xs font-extrabold text-blue-600">تصفّح الكورسات</p>
+        <h2 class="mt-2 text-2xl font-black text-[#14213d] sm:text-3xl">كورسات صفّك الدراسي</h2>
         @if (!loading()) {
-          <p class="mt-2 text-sm text-slate-500">{{ courses().length }} {{ courses().length === 1 ? 'course' : 'courses' }} available</p>
+          <p class="mt-2 text-sm text-slate-500">{{ courses().length }} {{ courses().length === 1 ? 'كورس متاح' : 'كورسات متاحة' }}</p>
         }
       </div>
       <label class="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm sm:max-w-sm">
         <span aria-hidden="true" class="text-slate-400">⌕</span>
-        <input class="min-w-0 flex-1 bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400" type="search" placeholder="Search courses or subjects..." [value]="search()" (input)="search.set($any($event.target).value)" />
+        <input class="min-w-0 flex-1 bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400" type="search" placeholder="ابحث عن كورس أو مادة..." [value]="search()" (input)="search.set($any($event.target).value)" />
       </label>
     </div>
 
@@ -35,9 +35,14 @@
       </div>
     } @else if (failed()) {
       <div class="rounded-3xl border border-rose-100 bg-white p-12 text-center">
-        <p class="font-bold text-slate-800">We couldn't load these courses.</p>
-        <p class="mt-2 text-sm text-slate-500">Please go back and try again.</p>
-        <a routerLink="/" class="mt-5 inline-flex rounded-full bg-[#14213d] px-6 py-3 text-sm font-bold text-white">Back to grades</a>
+        <p class="font-bold text-slate-800">تعذّر تحميل هذه الكورسات.</p>
+        <p class="mt-2 text-sm text-slate-500">يرجى المحاولة مرة أخرى أو العودة إلى جميع الصفوف الدراسية.</p>
+        <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
+          @if (grade()) {
+            <button type="button" (click)="retry()" class="rounded-full bg-blue-600 px-6 py-3 text-sm font-bold text-white hover:bg-blue-700">حاول مرة أخرى</button>
+          }
+          <a routerLink="/" class="inline-flex rounded-full bg-[#14213d] px-6 py-3 text-sm font-bold text-white">العودة إلى الصفوف الدراسية</a>
+        </div>
       </div>
     } @else {
       <div class="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
@@ -49,8 +54,8 @@
         } @empty {
           <div class="col-span-full rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
             <span class="mx-auto grid size-14 place-items-center rounded-2xl bg-blue-50 text-2xl text-blue-600">⌕</span>
-            <h3 class="mt-5 text-lg font-extrabold text-[#14213d]">{{ search() ? 'No matching courses' : 'No courses published yet' }}</h3>
-            <p class="mt-2 text-sm text-slate-500">{{ search() ? 'Try another course name or subject.' : 'New courses for this grade will appear here.' }}</p>
+            <h3 class="mt-5 text-lg font-extrabold text-[#14213d]">{{ search() ? 'لا توجد كورسات مطابقة' : 'لا توجد كورسات منشورة بعد' }}</h3>
+            <p class="mt-2 text-sm text-slate-500">{{ search() ? 'جرّب البحث باسم كورس أو مادة أخرى.' : 'ستظهر الكورسات الجديدة لهذا الصف هنا.' }}</p>
           </div>
         }
       </div>

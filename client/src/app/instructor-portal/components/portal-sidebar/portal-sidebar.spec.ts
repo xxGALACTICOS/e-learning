@@ -48,7 +48,7 @@ describe('PortalSidebar', () => {
     await signupPromise;
 
     const button = (fixture.nativeElement as HTMLElement).querySelector('button');
-    expect(button?.textContent).toContain('Log out');
+    expect(button?.textContent).toContain('تسجيل الخروج');
     button?.click();
     http.expectOne('/api/auth/logout').flush(null);
     await fixture.whenStable();

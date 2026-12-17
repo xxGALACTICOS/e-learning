@@ -1,66 +1,79 @@
 <div class="flex flex-col gap-5">
   <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
     <div>
-      <h2 class="text-lg font-extrabold text-[#263650]">Gradings</h2>
-      <p class="mt-1 text-sm text-gray-500">Assessment results from your enrolled courses.</p>
+      <h2 class="text-lg font-extrabold text-[#263650]">الدرجات والاختبارات</h2>
+      <p class="mt-1 text-sm text-gray-500">نتائج الاختبارات والتقييمات من الكورسات المسجلة لديك.</p>
     </div>
 
     <div class="flex items-center gap-3 rounded-xl border border-[#dce3ed] bg-[#f5f7ff] px-4 py-3">
       <ng-icon name="heroTrophyMicro" class="size-6 shrink-0 text-[#4378ea]" />
       <div>
-        <p class="text-[11px] font-semibold text-gray-500">Overall average</p>
-        <p class="text-lg font-extrabold text-[#263650]">
-          {{ averageGrade }}%
-          <span class="text-xs font-bold text-[#4378ea]">
-            Grade {{ gradeLetter(averageGrade) }}
-          </span>
-        </p>
-      </div>
-    </div>
-  </div>
-
-  <div class="overflow-hidden rounded-xl border border-gray-200">
-    <div
-      class="hidden grid-cols-[minmax(0,1fr)_100px_80px_100px] gap-3 bg-[#f9fafc] px-4 py-3 text-[11px] font-bold uppercase tracking-wide text-gray-500 sm:grid"
-    >
-      <span>Assessment</span>
-      <span>Score</span>
-      <span>Grade</span>
-      <span>Status</span>
-    </div>
-
-    @for (row of rows; track row.id) {
-      <div
-        class="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-gray-100 px-4 py-4 first:border-t-0 sm:grid-cols-[minmax(0,1fr)_100px_80px_100px] sm:items-center sm:gap-3"
-      >
-        <div class="col-span-2 min-w-0 sm:col-span-1">
-          <p class="truncate text-sm font-semibold text-[#263650]">{{ row.assessment }}</p>
-          <p class="mt-0.5 truncate text-xs text-gray-500">
-            {{ row.course }} · {{ row.date }}
+        <p class="text-[11px] font-semibold text-gray-500">المتوسط العام</p>
+        @if (averageGrade !== null) {
+          <p class="text-lg font-extrabold text-[#263650]">
+            {{ averageGrade }}%
+            <span class="text-xs font-bold text-[#4378ea]">
+              التقدير: {{ gradeLetter(averageGrade) }}
+            </span>
           </p>
-        </div>
-
-        <p class="text-sm font-semibold text-gray-700">
-          <span class="text-[11px] font-medium text-gray-500 sm:hidden">Score: </span>
-          {{ row.score }} / {{ row.max }}
-        </p>
-
-        <p class="text-sm font-bold text-[#263650]">
-          <span class="text-[11px] font-medium text-gray-500 sm:hidden">Grade: </span>
-          {{ row.percent }}%
-        </p>
-
-        <span
-          class="w-fit rounded-full px-2.5 py-1 text-[10px] font-bold"
-          [class]="
-            row.percent >= 50
-              ? 'bg-emerald-50 text-emerald-600'
-              : 'bg-amber-50 text-amber-600'
-          "
-        >
-          {{ row.percent >= 50 ? 'Passed' : 'Needs work' }}
-        </span>
+        } @else {
+          <p class="text-lg font-extrabold text-[#263650]">—</p>
+        }
       </div>
-    }
+    </div>
   </div>
+
+  @if (rows.length > 0) {
+    <div class="overflow-hidden rounded-xl border border-gray-200">
+      <div
+        class="hidden grid-cols-[minmax(0,1fr)_100px_80px_100px] gap-3 bg-[#f9fafc] px-4 py-3 text-[11px] font-bold text-gray-500 sm:grid"
+      >
+        <span>الاختبار</span>
+        <span>النتيجة</span>
+        <span>النسبة</span>
+        <span>الحالة</span>
+      </div>
+
+      @for (row of rows; track row.id) {
+        <div
+          class="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-gray-100 px-4 py-4 first:border-t-0 sm:grid-cols-[minmax(0,1fr)_100px_80px_100px] sm:items-center sm:gap-3"
+        >
+          <div class="col-span-2 min-w-0 sm:col-span-1">
+            <p class="truncate text-sm font-semibold text-[#263650]">{{ row.assessment }}</p>
+            <p class="mt-0.5 truncate text-xs text-gray-500">
+              {{ row.course }}@if (row.date) { · {{ row.date }} }
+            </p>
+          </div>
+
+          <p class="text-sm font-semibold text-gray-700">
+            <span class="text-[11px] font-medium text-gray-500 sm:hidden">النتيجة: </span>
+            <span dir="ltr">{{ row.score }} / {{ row.max }}</span>
+          </p>
+
+          <p class="text-sm font-bold text-[#263650]">
+            <span class="text-[11px] font-medium text-gray-500 sm:hidden">النسبة: </span>
+            {{ row.percent }}%
+          </p>
+
+          <span
+            class="w-fit rounded-full px-2.5 py-1 text-[10px] font-bold"
+            [class]="
+              row.percent >= 50
+                ? 'bg-emerald-50 text-emerald-600'
+                : 'bg-amber-50 text-amber-600'
+            "
+          >
+            {{ row.percent >= 50 ? 'ناجح' : 'يحتاج لمراجعة' }}
+          </span>
+        </div>
+      }
+    </div>
+  } @else {
+    <div class="rounded-xl border border-dashed border-gray-300 bg-[#f9fafc] p-8 text-center">
+      <p class="text-sm font-bold text-[#263650]">لا توجد نتائج اختبارات بعد</p>
+      <p class="mt-1 text-xs text-gray-500">
+        أكمل الاختبارات في الكورسات المسجلة لديك لعرض نتائجك ودرجاتك هنا.
+      </p>
+    </div>
+  }
 </div>

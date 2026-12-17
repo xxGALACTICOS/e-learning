@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { findGrade } from '../../../courses/catalog';
 import { AdminService } from '../../services/admin.service';
 
 @Component({
@@ -17,4 +18,8 @@ export class Students {
     (!this.year() || student.year === this.year())
   ));
   readonly pagedStudents = computed(() => this.filteredStudents().slice(this.page() * 10, this.page() * 10 + 10));
+
+  yearLabel(code: string): string {
+    return findGrade(code)?.label ?? code;
+  }
 }

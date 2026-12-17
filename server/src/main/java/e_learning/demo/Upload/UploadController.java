@@ -51,6 +51,6 @@ public class UploadController {
             @RequestHeader("Idempotency-Key") String idempotencyKey,
             @Valid @RequestBody CreateUploadRequest request) {
         currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
-        return ResponseEntity.ok(this.uploadService.createUpload(idempotencyKey, request));
+        return ResponseEntity.ok(this.uploadService.createUpload(idempotencyKey, request, currentUser));
     }
 }

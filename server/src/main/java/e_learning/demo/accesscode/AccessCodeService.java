@@ -56,6 +56,9 @@ public class AccessCodeService {
         if (accessCode.getUsedBy() != null) {
             throw new ConflictException("Access code has already been redeemed.");
         }
+        if (accessCode.getExpiresAt() != null && accessCode.getExpiresAt().isBefore(LocalDateTime.now())) {
+            throw new BadRequestException("Access code has expired.");
+        }
 
         Student student = studentService.findByPhone(phone)
                 .orElseThrow(() -> new EntityNotFoundException("Student not found."));

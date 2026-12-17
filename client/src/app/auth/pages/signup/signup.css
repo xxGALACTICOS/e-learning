@@ -11,6 +11,6 @@ label:has(+ select[required])::after {
 label:has(+ input:not([required]))::after,
 label:has(+ select:not([required]))::after {
   color: #6b7280;
-  content: ' (optional)';
+  content: ' (اختياري)';
   font-weight: 400;
 }

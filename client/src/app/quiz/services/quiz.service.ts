@@ -1,7 +1,7 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { Quiz, QuizAnswers, QuizQuestion } from '../models/quiz.model';
 
-const CHOICE_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
+const CHOICE_LABELS = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
 const MIN_CHOICES = 2;
 const MAX_CHOICES = 6;
 

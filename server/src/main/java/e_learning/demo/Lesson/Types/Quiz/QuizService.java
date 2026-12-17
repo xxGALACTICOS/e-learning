@@ -9,13 +9,14 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import e_learning.demo.Course.Course;
-import e_learning.demo.Course.CourseRepository;
+import e_learning.demo.Course.CourseAuthorizationService;
 import e_learning.demo.Course.SectionRepository;
 import e_learning.demo.Lesson.Lesson;
 import e_learning.demo.Lesson.LessonRepository;
 import e_learning.demo.Lesson.LessonType;
 import e_learning.demo.Lesson.Types.Quiz.dto.CreateQuizRequest;
 import e_learning.demo.Lesson.Types.Quiz.dto.QuizMaterialResponse;
+import e_learning.demo.auth.AuthenticatedUser;
 import e_learning.demo.common.BadRequestException;
 import jakarta.persistence.EntityNotFoundException;
 
@@ -24,20 +25,23 @@ public class QuizService {
 
     private final QuizRepository quizRepository;
     private final LessonRepository lessonRepository;
-    private final CourseRepository courseRepository;
     private final SectionRepository sectionRepository;
+    private final CourseAuthorizationService courseAuthorizationService;
 
-    public QuizService(QuizRepository quizRepository, LessonRepository lessonRepository, CourseRepository courseRepository, SectionRepository sectionRepository) {
+    public QuizService(
+            QuizRepository quizRepository,
+            LessonRepository lessonRepository,
+            SectionRepository sectionRepository,
+            CourseAuthorizationService courseAuthorizationService) {
         this.quizRepository = quizRepository;
         this.lessonRepository = lessonRepository;
-        this.courseRepository = courseRepository;
         this.sectionRepository = sectionRepository;
+        this.courseAuthorizationService = courseAuthorizationService;
     }
 
     @Transactional
-    public QuizMaterialResponse createQuiz(String courseId, CreateQuizRequest request) {
-        Course course = this.courseRepository.findById(courseId)
-                .orElseThrow(() -> new EntityNotFoundException("Course not found: " + courseId));
+    public QuizMaterialResponse createQuiz(String courseId, CreateQuizRequest request, AuthenticatedUser actor) {
+        Course course = this.courseAuthorizationService.requireCanManageCourse(actor, courseId);
 
         List<Question> questions = toQuestions(request.questions());
 
@@ -59,7 +63,8 @@ public class QuizService {
     }
 
     @Transactional
-    public QuizMaterialResponse updateQuiz(String courseId, String lessonId, e_learning.demo.Lesson.Types.Quiz.dto.UpdateQuizRequest request) {
+    public QuizMaterialResponse updateQuiz(String courseId, String lessonId, e_learning.demo.Lesson.Types.Quiz.dto.UpdateQuizRequest request, AuthenticatedUser actor) {
+        this.courseAuthorizationService.requireCanManageCourse(actor, courseId);
         Lesson lesson = this.lessonRepository.findByIdAndCourseId(lessonId, courseId)
                 .orElseThrow(() -> new EntityNotFoundException("Lesson not found: " + lessonId));
         if (lesson.getType() != LessonType.QUIZ || lesson.getMaterialId() == null) {
@@ -73,7 +78,8 @@ public class QuizService {
     }
 
     @Transactional(readOnly = true)
-    public QuizMaterialResponse previewQuiz(String courseId, String lessonId) {
+    public QuizMaterialResponse previewQuiz(String courseId, String lessonId, AuthenticatedUser actor) {
+        this.courseAuthorizationService.requireCanManageCourse(actor, courseId);
         Lesson lesson = this.lessonRepository.findByIdAndCourseId(lessonId, courseId)
                 .orElseThrow(() -> new EntityNotFoundException("Lesson not found: " + lessonId));
         if (lesson.getType() != LessonType.QUIZ || lesson.getMaterialId() == null) {

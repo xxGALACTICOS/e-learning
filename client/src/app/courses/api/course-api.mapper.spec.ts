@@ -15,11 +15,12 @@ const course: ApiCourse = {
 describe('course API mapper', () => {
   it('maps backend grade enums and course fields to the UI model', () => {
     expect(toApiGrade('3rd Secondary')).toBe('SEC_3');
+    expect(toApiGrade('الثالث الثانوي')).toBe('SEC_3');
     expect(toCourseViewModel(course)).toMatchObject({
       id: 'course-1',
       title: 'Algebra',
       description: 'Foundations',
-      year: '3rd Secondary',
+      year: 'الثالث الثانوي',
       image: 'https://example.com/algebra.jpg',
       price: 150,
       subject: 'Mathematics',

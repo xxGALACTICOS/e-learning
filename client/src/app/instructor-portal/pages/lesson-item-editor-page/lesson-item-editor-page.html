@@ -8,9 +8,9 @@
           <ng-icon [name]="typeMeta().icon" class="size-4.5" />
         </span>
         <div class="min-w-0">
-          <p class="mb-1 text-[10px] font-extrabold uppercase tracking-[.2em] text-blue-300">Course studio · lesson editor</p>
+          <p class="mb-1 text-[10px] font-extrabold uppercase tracking-[.2em] text-blue-300">استوديو الكورس · محرر الدروس</p>
           <h1 class="truncate text-2xl font-black tracking-tight text-white">
-            {{ isEditing() ? 'Edit ' + typeMeta().label.toLowerCase() : 'New ' + typeMeta().label.toLowerCase() }}
+            {{ isEditing() ? 'تعديل ' + typeMeta().label : typeMeta().label + ' جديد' }}
           </h1>
         </div>
       </div>
@@ -21,7 +21,7 @@
           class="cursor-pointer rounded-full border border-white/15 bg-white/10 px-4 py-2.5 text-xs font-bold text-white/75 transition-colors hover:bg-white/20"
           (click)="cancel()"
         >
-          Cancel
+          إلغاء
         </button>
         <button
           type="submit"
@@ -30,7 +30,7 @@
           class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-blue-500 px-5 py-2.5 text-xs font-extrabold text-white transition-colors hover:bg-blue-600 disabled:cursor-wait disabled:opacity-50"
         >
           <ng-icon name="heroCheckMicro" class="size-4" />
-          {{ isEditing() ? 'Save changes' : 'Save ' + typeMeta().label.toLowerCase() }}
+          {{ isEditing() ? 'حفظ التعديلات' : 'حفظ ' + typeMeta().label }}
         </button>
       </div>
     </div>
@@ -38,44 +38,44 @@
 
   @if (viewState() === 'loading-course' || viewState() === 'loading-lesson') {
     <p class="rounded-xl border border-[#dce3ed] bg-white p-4 text-sm text-[#64748b]" role="status">
-      Loading lesson details...
+      جارٍ تحميل تفاصيل الدرس...
     </p>
   } @else if (viewState() === 'course-not-found') {
     <p
       class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800"
       role="alert"
     >
-      This course could not be found.
+      لم يتم العثور على هذا الكورس.
     </p>
   } @else if (viewState() === 'section-not-found') {
     <p
       class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800"
       role="alert"
     >
-      This section could not be found in the course.
+      لم يتم العثور على هذا القسم في الكورس.
     </p>
   } @else if (viewState() === 'lesson-not-found') {
     <p
       class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800"
       role="alert"
     >
-      This lesson could not be found. It may have been removed from the course.
+      لم يتم العثور على هذا الدرس. ربما تم حذفه من الكورس.
     </p>
   } @else if (viewState() === 'request-failed') {
     <p
       class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-600"
       role="alert"
     >
-      Could not load this course. Please try again.
+      تعذر تحميل هذا الكورس. يرجى المحاولة مرة أخرى.
     </p>
   } @else {
     @if (uploadStage() !== 'idle') {
       <section class="overflow-hidden rounded-[1.5rem] border border-blue-100 bg-white p-5 shadow-sm sm:p-6" aria-live="polite">
-        <div class="flex items-start justify-between gap-4"><div><p class="text-[10px] font-extrabold uppercase tracking-[.2em] text-blue-600">Asset pipeline</p><h2 class="mt-1 text-base font-black text-[#14213d]">{{ uploadStage() === 'preparing' ? 'Preparing secure upload' : uploadStage() === 'transferring' ? 'Transferring your file' : uploadStage() === 'processing' ? 'Waiting for storage confirmation' : 'Upload complete' }}</h2><p class="mt-1 text-xs leading-5 text-slate-500">{{ uploadStage() === 'processing' ? 'The file reached storage. The backend is waiting for the S3 webhook and creating the lesson material.' : 'Your file is uploaded directly to object storage using a presigned URL.' }}</p></div><span class="rounded-full bg-blue-50 px-3 py-1.5 text-[10px] font-extrabold text-blue-700">{{ uploadStage() === 'processing' ? 'PROCESSING' : uploadStage() === 'complete' ? 'CONFIRMED' : 'IN PROGRESS' }}</span></div>
+        <div class="flex items-start justify-between gap-4"><div><p class="text-[10px] font-extrabold uppercase tracking-[.2em] text-blue-600">تجهيز الملفات</p><h2 class="mt-1 text-base font-black text-[#14213d]">{{ uploadStage() === 'preparing' ? 'جارٍ تجهيز الرفع الآمن' : uploadStage() === 'transferring' ? 'جارٍ رفع الملف' : uploadStage() === 'processing' ? 'بانتظار تأكيد التخزين' : 'اكتمل الرفع بنجاح' }}</h2><p class="mt-1 text-xs leading-5 text-slate-500">{{ uploadStage() === 'processing' ? 'وصل الملف إلى الخادم، وجارٍ تأكيد التخزين وإعداد مادة الدرس.' : 'يتم رفع ملفك مباشرة وبشكل آمن إلى مساحة التخزين.' }}</p></div><span class="rounded-full bg-blue-50 px-3 py-1.5 text-[10px] font-extrabold text-blue-700">{{ uploadStage() === 'processing' ? 'قيد المعالجة' : uploadStage() === 'complete' ? 'تم التأكيد' : 'جارٍ التنفيذ' }}</span></div>
         <div class="mt-5 h-2 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-all duration-200" [style.width.%]="uploadProgress() ?? 0"></div></div>
-        <div class="mt-2 flex items-center justify-between text-[10px] font-bold text-slate-400"><span>{{ uploadStage() === 'processing' ? 'Storage webhook pending' : uploadStage() === 'complete' ? 'Storage confirmed' : 'File transfer' }}</span><span>{{ uploadProgress() ?? 0 }}%</span></div>
-        @if (uploadStage() === 'processing') {<div class="mt-4 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-[11px] font-semibold text-amber-800"><span class="size-2 animate-pulse rounded-full bg-amber-500"></span> Measuring backend processing time until webhook confirmation…</div>}
-        @if (uploadElapsedMs() !== null) {<p class="mt-3 text-xs font-bold text-emerald-700">Backend confirmation time: {{ formatElapsed(uploadElapsedMs() ?? 0) }}</p>}
+        <div class="mt-2 flex items-center justify-between text-[10px] font-bold text-slate-400"><span>{{ uploadStage() === 'processing' ? 'بانتظار تأكيد التخزين' : uploadStage() === 'complete' ? 'تم تأكيد التخزين' : 'نقل الملف' }}</span><span>{{ uploadProgress() ?? 0 }}%</span></div>
+        @if (uploadStage() === 'processing') {<div class="mt-4 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-[11px] font-semibold text-amber-800"><span class="size-2 animate-pulse rounded-full bg-amber-500"></span> جارٍ إتمام المعالجة والتأكيد من الخادم...</div>}
+        @if (uploadElapsedMs() !== null) {<p class="mt-3 text-xs font-bold text-emerald-700">مدة التأكيد من الخادم: {{ formatElapsed(uploadElapsedMs() ?? 0) }}</p>}
       </section>
     }
     @if (formError(); as error) {
@@ -97,24 +97,37 @@
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div class="sm:col-span-2">
           <label for="lesson-item-title" class="mb-1.5 block text-xs font-semibold text-[#263650]"
-            >Title</label
+            >العنوان</label
           >
           <input
             id="lesson-item-title"
             type="text"
             formControlName="title"
-            [placeholder]="'e.g. ' + typeMeta().label + ' on functions'"
+            [placeholder]="'مثال: ' + typeMeta().label + ' عن الدوال'"
             class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-[#263650] outline-none focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
           />
           @if (form.controls.title.touched && form.controls.title.invalid) {
-            <p class="mt-1 text-xs text-red-500">A title is required.</p>
+            <p class="mt-1 text-xs text-red-500">العنوان مطلوب.</p>
           }
+        </div>
+
+        <div class="sm:col-span-2">
+          <label for="lesson-item-description" class="mb-1.5 block text-xs font-semibold text-[#263650]">
+            وصف الدرس <span class="font-normal text-slate-400">· يظهر في معاينة محتوى الكورس</span>
+          </label>
+          <textarea
+            id="lesson-item-description"
+            rows="3"
+            formControlName="description"
+            placeholder="اشرح باختصار ما سيتعلمه الطالب أو يتدرب عليه في هذا الدرس..."
+            class="w-full resize-y rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm leading-6 text-[#263650] outline-none focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
+          ></textarea>
         </div>
 
         @if (editorType() === 'video') {
           <div class="sm:col-span-2">
             <div class="mb-1.5 flex items-center justify-between gap-3">
-              <span class="text-xs font-semibold text-[#263650]">Video source</span>
+              <span class="text-xs font-semibold text-[#263650]">مصدر الفيديو</span>
               <div class="inline-flex rounded-lg bg-[#f1f5fb] p-0.5 text-[11px] font-bold">
                 <button
                   type="button"
@@ -126,7 +139,7 @@
                   "
                   (click)="setVideoMode('link')"
                 >
-                  Paste a link
+                  لصق رابط
                 </button>
                 <button
                   type="button"
@@ -138,7 +151,7 @@
                   "
                   (click)="setVideoMode('upload')"
                 >
-                  Upload video
+                  رفع فيديو
                 </button>
               </div>
             </div>
@@ -147,13 +160,14 @@
               <input
                 id="lesson-item-video-link"
                 type="url"
+                dir="ltr"
                 formControlName="videoLink"
                 placeholder="https://www.youtube.com/watch?v=..."
                 class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-[#263650] outline-none focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
               />
               @if (videoLinkIsInvalid()) {
                 <p class="mt-1 text-xs text-red-500">
-                  Paste a YouTube link or a direct video link ending in .mp4 or .webm.
+                  الصق رابط يوتيوب أو رابط فيديو مباشر ينتهي بـ .mp4 أو .webm.
                 </p>
               }
 
@@ -163,7 +177,7 @@
                     <iframe
                       class="aspect-video w-full"
                       [src]="'https://www.youtube.com/embed/' + preview.id + '?rel=0'"
-                      title="Video preview"
+                      title="معاينة الفيديو"
                       allowfullscreen
                     ></iframe>
                   } @else {
@@ -183,7 +197,7 @@
                 class="mt-2 flex items-center justify-between gap-3 rounded-lg border border-[#e7ecf4] bg-[#f8faff] px-3 py-2"
               >
                 <p class="min-w-0 truncate text-xs font-semibold text-[#263650]">
-                  {{ videoFileName() || 'Uploaded video' }}
+                  {{ videoFileName() || 'فيديو مرفوع' }}
                   @if (videoFileSize()) {
                     <span class="font-medium text-[#8a98ad]">· {{ videoFileSize() }}</span>
                   }
@@ -191,7 +205,7 @@
                 <button
                   type="button"
                   class="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#8a98ad] transition-colors hover:bg-[#eef2f9] hover:text-[#263650]"
-                  aria-label="Remove uploaded video"
+                  aria-label="إزالة الفيديو المرفوع"
                   (click)="removeVideoFile()"
                 >
                   <ng-icon name="heroXMarkMicro" class="size-3.5" />
@@ -210,9 +224,9 @@
                   <ng-icon name="heroArrowUpTrayMicro" class="size-4.5" />
                 </span>
                 <span class="mt-1 text-xs font-semibold text-[#263650]">
-                  Drag a video here or browse
+                  اسحب ملف فيديو هنا أو تصفح جهازك
                 </span>
-                <span class="text-[11px] text-[#8a98ad]">MP4, WebM or MOV</span>
+                <span class="text-[11px] text-[#8a98ad]">MP4 أو WebM أو MOV</span>
                 <input
                   id="lesson-item-video-file"
                   type="file"
@@ -230,11 +244,12 @@
             <label
               for="lesson-item-pass-score"
               class="mb-1.5 block text-xs font-semibold text-[#263650]"
-              >Pass score (%)</label
+              >درجة النجاح (%)</label
             >
             <input
               id="lesson-item-pass-score"
               type="number"
+              dir="ltr"
               min="0"
               max="100"
               formControlName="passScore"
@@ -249,27 +264,27 @@
               <label
                 for="lesson-item-instructions"
                 class="mb-1.5 block text-xs font-semibold text-[#263650]"
-                >Homework instructions</label
+                >تعليمات الواجب</label
               >
               <textarea
                 id="lesson-item-instructions"
                 rows="6"
                 formControlName="instructions"
-                placeholder="Explain what students should solve and upload..."
+                placeholder="اشرح المطلوب من الطلاب حله ورفعه..."
                 class="w-full resize-y rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm leading-7 text-[#263650] outline-none focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
               ></textarea>
             </div>
 
             <div>
-              <label for="lesson-homework-file" class="mb-1.5 block text-xs font-semibold text-[#263650]">Homework PDF</label>
+              <label for="lesson-homework-file" class="mb-1.5 block text-xs font-semibold text-[#263650]">ملف الواجب (PDF)</label>
               @if (form.controls.articleFileUrl.value) {
                 <div class="mb-2 flex items-center justify-between gap-3 rounded-lg border border-[#e7ecf4] bg-[#f8faff] px-3 py-2">
-                  <span class="min-w-0 truncate text-xs font-semibold text-[#263650]">{{ existingItem()?.fileName || 'Current homework PDF' }}</span>
-                  <a [href]="form.controls.articleFileUrl.value" target="_blank" rel="noopener noreferrer" class="shrink-0 text-xs font-bold text-[#4378ea]">Open current file</a>
+                  <span class="min-w-0 truncate text-xs font-semibold text-[#263650]">{{ existingItem()?.fileName || 'ملف الواجب الحالي' }}</span>
+                  <a [href]="form.controls.articleFileUrl.value" target="_blank" rel="noopener noreferrer" class="shrink-0 text-xs font-bold text-[#4378ea]">فتح الملف الحالي</a>
                 </div>
               }
               <input id="lesson-homework-file" type="file" accept="application/pdf,.pdf" (change)="onHomeworkFileInput($event)" class="block w-full text-xs text-[#52627a]" />
-              @if (homeworkFile(); as file) {<p class="mt-1 text-[11px] text-[#64748b]">{{ file.name }} · {{ file.size }} bytes</p>}
+              @if (homeworkFile(); as file) {<p class="mt-1 text-[11px] text-[#64748b]">{{ file.name }} · {{ file.size }} بايت</p>}
             </div>
 
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -277,13 +292,13 @@
                 <label
                   for="lesson-item-due-date"
                   class="mb-1.5 block text-xs font-semibold text-[#263650]"
-                  >Due date</label
+                  >موعد التسليم</label
                 >
                 <input
                   id="lesson-item-due-date"
                   type="text"
                   formControlName="dueDate"
-                  placeholder="Dec 30, 2026"
+                  placeholder="30 ديسمبر 2026"
                   class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-[#263650] outline-none focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
                 />
               </div>
@@ -292,11 +307,12 @@
                 <label
                   for="lesson-item-max-score"
                   class="mb-1.5 block text-xs font-semibold text-[#263650]"
-                  >Max score</label
+                  >الدرجة النهائية</label
                 >
                 <input
                   id="lesson-item-max-score"
                   type="number"
+                  dir="ltr"
                   min="1"
                   max="100"
                   formControlName="maxScore"
@@ -306,8 +322,8 @@
             </div>
 
             <p class="text-[11px] leading-5 text-[#8a98ad]">
-              Students upload a PDF from the lesson page. Uploads appear in Assessments so you can
-              open the file and grade it.
+              يرفع الطلاب ملف PDF من صفحة الدرس، وتظهر التسليمات في قسم الواجبات والتقييمات لتتمكن
+              من فتحها وتقييمها.
             </p>
           </div>
         }
@@ -318,21 +334,21 @@
               <label
                 for="lesson-item-article-content"
                 class="mb-1.5 block text-xs font-semibold text-[#263650]"
-                >Article content</label
+                >محتوى الدرس</label
               >
               <textarea
                 id="lesson-item-article-content"
                 rows="10"
                 formControlName="articleContent"
-                placeholder="Write the lesson content shown to students..."
+                placeholder="اكتب محتوى الدرس الذي سيظهر للطلاب..."
                 class="w-full resize-y rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm leading-7 text-[#263650] outline-none focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
               ></textarea>
             </div>
 
             <div>
               <span class="mb-1.5 block text-xs font-semibold text-[#263650]">
-                PDF attachment
-                <span class="font-medium text-[#8a98ad]">(optional)</span>
+                ملف PDF مرفق
+                <span class="font-medium text-[#8a98ad]">(اختياري)</span>
               </span>
 
               @if (form.controls.articleFileUrl.value) {
@@ -347,7 +363,7 @@
                     </span>
                     <div class="min-w-0">
                       <p class="truncate text-xs font-semibold text-[#263650]">
-                        {{ articleFileName() || 'Attached PDF' }}
+                        {{ articleFileName() || 'ملف PDF مرفق' }}
                       </p>
                       @if (articleFileSize()) {
                         <p class="text-[11px] text-[#8a98ad]">{{ articleFileSize() }}</p>
@@ -361,12 +377,12 @@
                       rel="noopener noreferrer"
                       class="rounded-md px-2.5 py-1.5 text-[11px] font-bold text-[#4378ea] transition-colors hover:bg-white"
                     >
-                      Open
+                      فتح
                     </a>
                     <button
                       type="button"
                       class="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-[#8a98ad] transition-colors hover:bg-white hover:text-[#263650]"
-                      aria-label="Remove attached PDF"
+                      aria-label="إزالة ملف PDF المرفق"
                       (click)="removeArticleFile()"
                     >
                       <ng-icon name="heroXMarkMicro" class="size-3.5" />
@@ -386,9 +402,9 @@
                     <ng-icon name="heroArrowUpTrayMicro" class="size-4.5" />
                   </span>
                   <span class="mt-1 text-xs font-semibold text-[#263650]">
-                    Drag a PDF here or browse
+                    اسحب ملف PDF هنا أو تصفح جهازك
                   </span>
-                  <span class="text-[11px] text-[#8a98ad]">PDF up to 10 MB</span>
+                  <span class="text-[11px] text-[#8a98ad]">ملف PDF بحد أقصى 10 ميجابايت</span>
                   <input
                     id="lesson-item-article-file"
                     type="file"
@@ -408,17 +424,15 @@
       <section class="flex flex-col gap-3">
         <div class="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 class="text-base font-extrabold text-[#263650]">Questions</h2>
+            <h2 class="text-base font-extrabold text-[#263650]">الأسئلة</h2>
             <p class="mt-1 text-xs text-[#8a98ad]">
-              Build the questions, mark the correct answers and set the points.
+              أضف الأسئلة وحدّد الإجابات الصحيحة والدرجات.
             </p>
           </div>
           <span
             class="rounded-full bg-white px-3 py-1 text-[11px] font-bold text-[#7b8799] ring-1 ring-[#e3eaf4]"
           >
-            {{ questions().length }}
-            {{ questions().length === 1 ? 'question' : 'questions' }} &middot; {{ totalPoints() }}
-            {{ totalPoints() === 1 ? 'point' : 'points' }}
+            {{ questions().length }} سؤال &middot; {{ totalPoints() }} درجة
           </span>
         </div>
 

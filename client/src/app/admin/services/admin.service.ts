@@ -2,12 +2,19 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
+export interface AdminStudentEnrollment {
+  courseId: string;
+  courseName: string;
+  enrolledAt: string;
+}
 export interface AdminStudent {
   id: number;
   firstName: string;
   lastName: string;
   phone: string;
   year: string;
+  enrolledCoursesCount?: number;
+  enrollments?: AdminStudentEnrollment[];
 }
 export interface AdminTeacher {
   id: number;
@@ -28,6 +35,8 @@ export interface AdminCourse {
   grade: string;
   price: number;
   coverImage: string | null;
+  status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+  teacherId?: number | null;
   createdAt: string | null;
 }
 interface PageResponse<T> {
@@ -95,7 +104,7 @@ export class AdminService {
       this.statsState.set(await firstValueFrom(this.http.get<AdminStats>('/api/v1/admin/stats')));
       this.setError('stats', '');
     } catch (error) {
-      this.setError('stats', this.message(error, 'Could not load dashboard statistics.'));
+      this.setError('stats', this.message(error, 'تعذر تحميل إحصائيات لوحة التحكم.'));
     } finally { this.setLoading('stats', false); }
   }
 
@@ -105,7 +114,7 @@ export class AdminService {
       this.studentsState.set(await firstValueFrom(this.http.get<AdminStudent[]>('/api/v1/admin/students')));
       this.setError('students', '');
     } catch (error) {
-      this.setError('students', this.message(error, 'Could not load students.'));
+      this.setError('students', this.message(error, 'تعذر تحميل بيانات الطلاب.'));
     } finally { this.setLoading('students', false); }
   }
 
@@ -116,7 +125,7 @@ export class AdminService {
       this.teachersState.set(response.map(({ teacherId, ...teacher }) => ({ ...teacher, id: teacherId })));
       this.setError('teachers', '');
     } catch (error) {
-      this.setError('teachers', this.message(error, 'Could not load teachers.'));
+      this.setError('teachers', this.message(error, 'تعذر تحميل بيانات المعلمين.'));
     } finally { this.setLoading('teachers', false); }
   }
 
@@ -135,7 +144,7 @@ export class AdminService {
       this.setError('courses', '');
       await this.loadAccessCodeBatches();
     } catch (error) {
-      this.setError('courses', this.message(error, 'Could not load courses.'));
+      this.setError('courses', this.message(error, 'تعذر تحميل الكورسات.'));
     } finally { this.setLoading('courses', false); }
   }
 
@@ -164,7 +173,7 @@ export class AdminService {
       '/api/v1/admin/teachers/invites', { ...data, frontendBaseUrl: window.location.origin },
     ));
     if (!response?.inviteId || !response.token || !response.signupUrl) {
-      throw new Error('The server response did not include a complete teacher invitation link.');
+      throw new Error('لم يتضمن رد الخادم رابط دعوة مكتمل للمعلم.');
     }
     return response;
   }
@@ -174,18 +183,33 @@ export class AdminService {
     await Promise.all([this.loadTeachers(), this.loadDashboard()]);
   }
 
+  async approveTeacher(id: number): Promise<void> {
+    await firstValueFrom(this.http.post(`/api/v1/admin/teachers/${id}/approve`, {}));
+    await Promise.all([this.loadTeachers(), this.loadDashboard()]);
+  }
+
+  async rejectTeacher(id: number): Promise<void> {
+    await firstValueFrom(this.http.post(`/api/v1/admin/teachers/${id}/reject`, {}));
+    await Promise.all([this.loadTeachers(), this.loadDashboard()]);
+  }
+
   async deleteTeacher(id: number): Promise<void> {
     await firstValueFrom(this.http.delete<void>(`/api/v1/admin/teachers/${id}`));
     await Promise.all([this.loadTeachers(), this.loadDashboard()]);
   }
 
-  async createCourse(data: Omit<AdminCourse, 'id' | 'createdAt'>): Promise<void> {
+  async createCourse(data: Omit<AdminCourse, 'id' | 'createdAt' | 'status'>): Promise<void> {
     await firstValueFrom(this.http.post('/api/v1/courses', data));
     await Promise.all([this.loadCourses(), this.loadDashboard()]);
   }
 
   async updateCourse(id: string, data: Partial<Omit<AdminCourse, 'id' | 'createdAt'>>): Promise<void> {
     await firstValueFrom(this.http.patch(`/api/v1/courses/${id}`, data));
+    await Promise.all([this.loadCourses(), this.loadDashboard()]);
+  }
+
+  async updateCourseStatus(id: string, status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'): Promise<void> {
+    await firstValueFrom(this.http.patch(`/api/v1/courses/${id}/status`, { status }));
     await Promise.all([this.loadCourses(), this.loadDashboard()]);
   }
 

@@ -1,128 +1,199 @@
 <section class="mx-auto flex max-w-4xl flex-col gap-6">
-  <header>
-    <p class="text-xs font-bold uppercase tracking-[0.16em] text-[#8a98ad]">Instructor portal</p>
-    <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-[#263650]">Profile settings</h1>
-    <p class="mt-2 text-sm leading-6 text-[#7b8799]">
-      Update the profile details students see on your instructor page.
-    </p>
+  <header class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <p class="text-xs font-bold uppercase tracking-[0.16em] text-[#8a98ad]">بوابة المعلم</p>
+      <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-[#263650]">إعدادات الملف الشخصي</h1>
+      <p class="mt-2 text-sm leading-6 text-[#7b8799]">
+        حدّث بيانات ملفك الشخصي التي تظهر للطلاب في صفحتك.
+      </p>
+    </div>
+    @if (teacherId(); as id) {
+      <a
+        [routerLink]="['/instructor', id]"
+        class="rounded-full border border-[#dfe8f8] bg-white px-4 py-2 text-xs font-bold text-[#356bd7] hover:bg-[#edf3ff]"
+      >
+        عرض الصفحة العامة
+      </a>
+    }
   </header>
 
-  @if (statusMessage(); as message) {
-    <p
-      class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700"
-      role="status"
-    >
-      {{ message }}
-    </p>
-  }
-
-  <form [formGroup]="profileForm" class="flex flex-col gap-6" novalidate (ngSubmit)="saveProfile()">
-    <section class="rounded-2xl border border-[#e7ecf4] bg-white p-5 sm:p-6">
-      <h2 class="text-base font-extrabold text-[#263650]">Public profile</h2>
-      <div class="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-[minmax(0,1fr)_180px]">
-        <div class="flex flex-col gap-4">
-          <div>
-            <label for="profile-name" class="mb-1.5 block text-xs font-semibold text-[#263650]">
-              Instructor name
-            </label>
-            <input
-              id="profile-name"
-              type="text"
-              formControlName="name"
-              readonly
-              class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-[#263650] outline-none focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
-            />
-            @if (profileForm.controls.name.touched && profileForm.controls.name.invalid) {
-              <p class="mt-1 text-xs text-red-500">Enter your name.</p>
-            }
-          </div>
-
-          <div>
-            <label for="profile-image" class="mb-1.5 block text-xs font-semibold text-[#263650]">
-              Profile picture URL
-            </label>
-            <input
-              id="profile-image"
-              type="url"
-              formControlName="image"
-              class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-[#263650] outline-none focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
-            />
-            @if (profileForm.controls.image.touched && profileForm.controls.image.invalid) {
-              <p class="mt-1 text-xs text-red-500">Enter a profile picture URL.</p>
-            }
-          </div>
-
-          <div>
-            <label for="profile-bio" class="mb-1.5 block text-xs font-semibold text-[#263650]">
-              About you
-            </label>
-            <textarea
-              id="profile-bio"
-              rows="4"
-              formControlName="bio"
-              class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-[#263650] outline-none focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
-            ></textarea>
-            @if (profileForm.controls.bio.touched && profileForm.controls.bio.invalid) {
-              <p class="mt-1 text-xs text-red-500">Enter a short bio.</p>
-            }
-          </div>
-        </div>
-
-        <div class="flex flex-col items-center gap-2">
-          <img
-            [src]="profileForm.controls.image.value"
-            [alt]="profileForm.controls.name.value || 'Instructor profile picture'"
-            class="size-36 rounded-2xl border border-[#e7ecf4] object-cover"
-          />
-          <span class="text-[11px] text-[#98a4b5]">Profile picture preview</span>
-        </div>
-      </div>
-    </section>
-
-    <section class="rounded-2xl border border-[#e7ecf4] bg-white p-5 sm:p-6">
-      <div>
-        <h2 class="text-base font-extrabold text-[#263650]">Teaching details</h2>
-        <p class="mt-1 text-xs text-[#8a98ad]">
-          Select all that apply; these appear on your student-facing profile.
-        </p>
-      </div>
-
-      <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        @for (group of detailOptions; track group.title) {
-          <fieldset class="rounded-xl border border-[#e7ecf4] p-4">
-            <legend class="px-1 text-xs font-bold text-[#34445d]">{{ group.title }}</legend>
-            <div class="mt-2 flex flex-wrap gap-2">
-              @for (option of group.badges; track option) {
-                <label
-                  class="inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition-colors"
-                  [class]="
-                    isSelected(group.title, option)
-                      ? 'border-[#4378ea] bg-[#edf3ff] text-[#356bd7]'
-                      : 'border-[#e7ecf4] bg-white text-[#64748b] hover:bg-[#f9fafc]'
-                  "
-                >
-                  <input
-                    type="checkbox"
-                    class="accent-[#4378ea]"
-                    [checked]="isSelected(group.title, option)"
-                    (change)="toggleDetail(group.title, option, $event)"
-                  />
-                  {{ option }}
-                </label>
-              }
-            </div>
-          </fieldset>
-        }
-      </div>
-    </section>
-
-    <div class="flex justify-end">
+  @if (isAdminWithoutTeacherProfile()) {
+    <div class="rounded-2xl border border-[#e7ecf4] bg-white p-6 text-sm text-[#64748b]">
+      أنت مسجّل الدخول كمدير للنظام. إعدادات ملف المعلم متاحة لحسابات المعلمين فقط.
+    </div>
+  } @else if (loading()) {
+    <div class="rounded-2xl border border-[#e7ecf4] bg-white p-6 text-sm text-[#64748b]">
+      جارٍ تحميل ملفك الشخصي...
+    </div>
+  } @else if (loadError(); as error) {
+    <div class="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+      <span>{{ error }}</span>
       <button
-        type="submit"
-        class="cursor-pointer rounded-full bg-[#4378ea] px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#2f60ca]"
+        type="button"
+        class="cursor-pointer rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-100"
+        (click)="loadProfile()"
       >
-        Save profile
+        إعادة المحاولة
       </button>
     </div>
-  </form>
+  } @else {
+    @if (statusMessage(); as message) {
+      <p
+        class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700"
+        role="status"
+      >
+        {{ message }}
+      </p>
+    }
+
+    @if (saveError(); as error) {
+      <p
+        class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700"
+        role="alert"
+      >
+        {{ error }}
+      </p>
+    }
+
+    <form [formGroup]="profileForm" class="flex flex-col gap-6" novalidate (ngSubmit)="saveProfile()">
+      <section class="rounded-2xl border border-[#e7ecf4] bg-white p-5 sm:p-6">
+        <h2 class="text-base font-extrabold text-[#263650]">الملف العام</h2>
+        <div class="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-[minmax(0,1fr)_180px]">
+          <div class="flex flex-col gap-4">
+            <div>
+              <label for="profile-name" class="mb-1.5 block text-xs font-semibold text-[#263650]">
+                اسم المعلم
+              </label>
+              <input
+                id="profile-name"
+                type="text"
+                formControlName="name"
+                readonly
+                class="w-full rounded-lg border border-gray-200 bg-[#f7f9fc] px-3.5 py-2.5 text-sm text-[#64748b] outline-none"
+              />
+            </div>
+
+            <div>
+              <label for="profile-specialization" class="mb-1.5 block text-xs font-semibold text-[#263650]">
+                التخصص
+              </label>
+              <input
+                id="profile-specialization"
+                type="text"
+                formControlName="specialization"
+                placeholder="مثال: الرياضيات البحتة والتفاضل والتكامل"
+                class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-[#263650] outline-none focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
+              />
+              @if (profileForm.controls.specialization.touched && profileForm.controls.specialization.invalid) {
+                <p class="mt-1 text-xs text-red-500">يجب ألا يزيد التخصص عن 120 حرفاً.</p>
+              }
+            </div>
+
+            <div>
+              <label for="profile-image" class="mb-1.5 block text-xs font-semibold text-[#263650]">
+                رابط الصورة الشخصية (أو ارفع صورة)
+              </label>
+              <input
+                id="profile-image"
+                type="url"
+                dir="ltr"
+                formControlName="image"
+                placeholder="https://example.com/photo.jpg"
+                class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-[#263650] outline-none focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
+              />
+            </div>
+
+            <div>
+              <label for="profile-bio" class="mb-1.5 block text-xs font-semibold text-[#263650]">
+                نبذة عنك
+              </label>
+              <textarea
+                id="profile-bio"
+                rows="4"
+                formControlName="bio"
+                class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-[#263650] outline-none focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20"
+              ></textarea>
+              @if (profileForm.controls.bio.touched && profileForm.controls.bio.invalid) {
+                <p class="mt-1 text-xs text-red-500">يرجى إدخال نبذة تعريفية قصيرة (بحد أقصى 1000 حرف).</p>
+              }
+            </div>
+          </div>
+
+          <div class="flex flex-col items-center gap-3">
+            @if (profileForm.controls.image.value) {
+              <img
+                [src]="profileForm.controls.image.value"
+                [alt]="profileForm.controls.name.value || 'الصورة الشخصية للمعلم'"
+                class="size-36 rounded-2xl border border-[#e7ecf4] object-cover"
+              />
+            } @else {
+              <div class="grid size-36 place-items-center rounded-2xl border border-[#e7ecf4] bg-[#edf3ff] text-3xl font-extrabold text-[#4378ea]">
+                {{ (profileForm.controls.name.value || 'م').charAt(0).toUpperCase() }}
+              </div>
+            }
+            <label
+              class="inline-flex cursor-pointer items-center justify-center rounded-full border border-[#dfe8f8] bg-[#f5f8ff] px-3.5 py-2 text-xs font-bold text-[#356bd7] hover:bg-[#e8f0ff]"
+            >
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                class="sr-only"
+                [disabled]="uploadingAvatar()"
+                (change)="onAvatarSelected($event)"
+              />
+              {{ uploadingAvatar() ? 'جارٍ الرفع...' : 'رفع صورة' }}
+            </label>
+            <span class="text-center text-[11px] text-[#98a4b5]">PNG أو JPG أو WebP · بحد أقصى 5 ميجابايت</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="rounded-2xl border border-[#e7ecf4] bg-white p-5 sm:p-6">
+        <div>
+          <h2 class="text-base font-extrabold text-[#263650]">تفاصيل التدريس</h2>
+          <p class="mt-1 text-xs text-[#8a98ad]">
+            اختر كل ما ينطبق؛ ستظهر هذه التفاصيل في ملفك الشخصي للطلاب.
+          </p>
+        </div>
+
+        <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          @for (group of detailOptions; track group.title) {
+            <fieldset class="rounded-xl border border-[#e7ecf4] p-4">
+              <legend class="px-1 text-xs font-bold text-[#34445d]">{{ detailTitleLabel(group.title) }}</legend>
+              <div class="mt-2 flex flex-wrap gap-2">
+                @for (option of group.badges; track option) {
+                  <label
+                    class="inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition-colors"
+                    [class]="
+                      isSelected(group.title, option)
+                        ? 'border-[#4378ea] bg-[#edf3ff] text-[#356bd7]'
+                        : 'border-[#e7ecf4] bg-white text-[#64748b] hover:bg-[#f9fafc]'
+                    "
+                  >
+                    <input
+                      type="checkbox"
+                      class="accent-[#4378ea]"
+                      [checked]="isSelected(group.title, option)"
+                      (change)="toggleDetail(group.title, option, $event)"
+                    />
+                    {{ detailOptionLabel(option) }}
+                  </label>
+                }
+              </div>
+            </fieldset>
+          }
+        </div>
+      </section>
+
+      <div class="flex justify-end">
+        <button
+          type="submit"
+          [disabled]="saving()"
+          class="cursor-pointer rounded-full bg-[#4378ea] px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#2f60ca] disabled:opacity-60"
+        >
+          {{ saving() ? 'جارٍ الحفظ...' : 'حفظ الملف الشخصي' }}
+        </button>
+      </div>
+    </form>
+  }
 </section>

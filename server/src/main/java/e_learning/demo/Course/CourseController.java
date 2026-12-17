@@ -16,10 +16,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import e_learning.demo.Course.dtos.CourseResponse;
 import e_learning.demo.Course.dtos.CreateCourseRequest;
 import e_learning.demo.Course.dtos.UpdateCourseRequest;
+import e_learning.demo.Course.dtos.UpdateCourseStatusRequest;
 import e_learning.demo.Course.dtos.CourseLessonsResponse;
 import e_learning.demo.Course.dtos.MaterialResponse;
+import jakarta.validation.Valid;
 
 import java.util.List;
 import e_learning.demo.auth.AuthenticatedUser;
@@ -62,7 +65,7 @@ public class CourseController {
             @ApiResponse(responseCode = "403", description = "Authenticated user is not ADMIN/TEACHER", content = @Content),
             @ApiResponse(responseCode = "409", description = "Course with same name and grade already exists", content = @Content)
     })
-    public ResponseEntity<Course> createCourse(
+    public ResponseEntity<CourseResponse> createCourse(
             @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser,
             @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     required = true,
@@ -71,10 +74,10 @@ public class CourseController {
                             examples = @ExampleObject(value = "{\n  \"name\": \"Algebra 101\",\n  \"description\": \"Foundational algebra for secondary students.\",\n  \"grade\": \"SEC_1\",\n  \"price\": 150,\n  \"coverImage\": \"https://cdn.example.com/covers/algebra.png\"\n}")))
             @RequestBody CreateCourseRequest request) {
         currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
-        Course course = this.courseService.createCourse(request);
+        Course course = this.courseService.createCourse(request, currentUser);
         return ResponseEntity
                 .created(URI.create("/api/v1/courses/" + course.getId()))
-                .body(course);
+                .body(CourseResponse.from(course));
     }
 
     @GetMapping
@@ -89,16 +92,20 @@ public class CourseController {
             @ApiResponse(responseCode = "401", description = "Missing or invalid JWT", content = @Content),
             @ApiResponse(responseCode = "403", description = "Authenticated user is not ADMIN/TEACHER", content = @Content)
     })
-    public ResponseEntity<Page<Course>> getCourses(
+    public ResponseEntity<Page<CourseResponse>> getCourses(
             @Parameter(description = "Optional grade filter.", example = "SEC_1")
             @RequestParam(required = false) GradeEnum grade,
+            @Parameter(description = "Optional publication status filter.", example = "PUBLISHED")
+            @RequestParam(required = false) CourseStatus status,
             @Parameter(description = "0-based page index.", example = "0")
             @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size (1-100).", example = "20")
             @RequestParam(defaultValue = "20") int size,
             @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser) {
         currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
-        return ResponseEntity.ok(this.courseService.getAllCourses(grade, page, size));
+        return ResponseEntity.ok(
+                this.courseService.getCoursesForActor(grade, status, page, size, currentUser)
+                        .map(CourseResponse::from));
     }
 
     @GetMapping("/materials")
@@ -114,7 +121,7 @@ public class CourseController {
     public ResponseEntity<List<MaterialResponse>> getAllMaterials(
             @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser) {
         currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
-        return ResponseEntity.ok(this.courseService.getAllMaterials());
+        return ResponseEntity.ok(this.courseService.getAllMaterials(currentUser));
     }
 
     @GetMapping("/{id}")
@@ -133,7 +140,7 @@ public class CourseController {
             @PathVariable String id,
             @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser) {
         currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
-        return ResponseEntity.ok(this.courseService.getCourseWithLessons(id));
+        return ResponseEntity.ok(this.courseService.getCourseWithLessonsForActor(id, currentUser));
     }
 
     @GetMapping("/{id}/materials")
@@ -152,7 +159,7 @@ public class CourseController {
             @PathVariable String id,
             @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser) {
         currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
-        return ResponseEntity.ok(this.courseService.getCourseMaterials(id));
+        return ResponseEntity.ok(this.courseService.getCourseMaterials(id, currentUser));
     }
 
     @PatchMapping("/{id}")
@@ -169,7 +176,7 @@ public class CourseController {
             @ApiResponse(responseCode = "403", description = "Authenticated user is not ADMIN/TEACHER", content = @Content),
             @ApiResponse(responseCode = "404", description = "Course not found", content = @Content)
     })
-    public ResponseEntity<Course> updateCourse(
+    public ResponseEntity<CourseResponse> updateCourse(
             @Parameter(description = "Course ID (UUID).", required = true, example = "c254bc2f-8fec-4921-bffe-3a186fc3cfce")
             @PathVariable String id,
             @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser,
@@ -180,7 +187,20 @@ public class CourseController {
                             examples = @ExampleObject(value = "{\n  \"name\": \"Algebra 101 (Updated)\",\n  \"price\": 200\n}")))
             @RequestBody UpdateCourseRequest request) {
         currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
-        return ResponseEntity.ok(this.courseService.updateCourse(id, request));
+        return ResponseEntity.ok(CourseResponse.from(this.courseService.updateCourse(id, request, currentUser)));
+    }
+
+    @PatchMapping("/{id}/status")
+    @Operation(
+            summary = "Update a course's publication status",
+            description = "Transitions a course between DRAFT, PUBLISHED, and ARCHIVED. Requires owning TEACHER or ADMIN.",
+            security = @SecurityRequirement(name = "cookieAuth"))
+    public ResponseEntity<CourseResponse> updateCourseStatus(
+            @PathVariable String id,
+            @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser,
+            @Valid @RequestBody UpdateCourseStatusRequest request) {
+        currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
+        return ResponseEntity.ok(CourseResponse.from(this.courseService.updateCourseStatus(id, request.status(), currentUser)));
     }
 
     @DeleteMapping("/{id}")
@@ -201,7 +221,7 @@ public class CourseController {
             @PathVariable String id,
             @Parameter(hidden = true) @CurrentUser AuthenticatedUser currentUser) {
         currentUser.requireAnyRole(Role.ADMIN, Role.TEACHER);
-        this.courseService.deleteCourse(id);
+        this.courseService.deleteCourse(id, currentUser);
         return ResponseEntity.noContent().build();
     }
 

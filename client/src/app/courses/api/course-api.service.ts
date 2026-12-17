@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
   ApiCourse,
+  ApiCourseStatus,
   ApiCourseWithLessons,
   ApiLesson,
   ApiLessonDetail,
@@ -61,6 +62,13 @@ export class CourseApiService {
 
   updateCourse(courseId: string, patch: UpdateApiCourse): Observable<ApiCourse> {
     return this.http.patch<ApiCourse>(`${this.coursesUrl}/${encodeURIComponent(courseId)}`, patch);
+  }
+
+  updateCourseStatus(courseId: string, status: ApiCourseStatus): Observable<ApiCourse> {
+    return this.http.patch<ApiCourse>(
+      `${this.coursesUrl}/${encodeURIComponent(courseId)}/status`,
+      { status },
+    );
   }
 
   deleteCourse(courseId: string): Observable<void> {

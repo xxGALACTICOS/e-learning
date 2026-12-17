@@ -30,12 +30,12 @@ export class Login {
     const c = this.form.controls.phone;
     if (!c.touched || c.valid) return null;
     return c.hasError('required')
-      ? 'Phone number is required.'
-      : 'Enter a valid Egyptian phone number.';
+      ? 'رقم الهاتف مطلوب.'
+      : 'أدخل رقم هاتف مصري صحيح.';
   }
   get passwordError(): string | null {
     const c = this.form.controls.password;
-    return c.touched && c.invalid ? 'Password is required.' : null;
+    return c.touched && c.invalid ? 'كلمة المرور مطلوبة.' : null;
   }
 
   async onForgotPassword(): Promise<void> {
@@ -44,7 +44,7 @@ export class Login {
     phoneControl.markAsTouched();
 
     if (phoneControl.invalid) {
-      this.error.set('Enter your registered phone number first.');
+      this.error.set('أدخل رقم هاتفك المسجل أولًا.');
       return;
     }
 
@@ -63,21 +63,40 @@ export class Login {
     this.busy.set(true);
     try {
       await this.auth.login(phone, password);
-      const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+      const returnUrl = this.sanitizeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'));
       const user = this.auth.user();
       const roleHome = user?.role === 'ADMIN'
         ? '/admin'
         : user?.role === 'TEACHER'
           ? '/instructor-portal'
           : '/';
-      const destination = returnUrl?.startsWith('/') && !returnUrl.startsWith('//')
-        ? returnUrl
-        : roleHome;
-      await this.router.navigateByUrl(destination);
-    } catch {
-      this.error.set('Phone number or password is incorrect.');
+      await this.router.navigateByUrl(returnUrl ?? roleHome);
+    } catch (error) {
+      this.error.set(this.errorMessage(error));
     } finally {
       this.busy.set(false);
     }
+  }
+
+  private sanitizeReturnUrl(raw: string | null): string | null {
+    if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return null;
+    const path = raw.split('?')[0].split('#')[0];
+    if (
+      path === '/login' ||
+      path === '/signup' ||
+      path === '/otp' ||
+      path === '/reset-password'
+    ) {
+      return null;
+    }
+    return raw;
+  }
+
+  private errorMessage(error: unknown): string {
+    const e = error as { status?: number; error?: { detail?: string; message?: string } };
+    if (e?.status === 403 || e?.status === 400) {
+      return e.error?.detail ?? e.error?.message ?? 'تعذر تسجيل الدخول بهذا الحساب.';
+    }
+    return 'رقم الهاتف أو كلمة المرور غير صحيحة.';
   }
 }

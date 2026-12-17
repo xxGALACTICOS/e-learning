@@ -9,6 +9,8 @@ import e_learning.demo.admin.dto.TeacherReviewResponse;
 import e_learning.demo.admin.dto.UpdateTeacherRequest;
 import e_learning.demo.admin.dto.TeacherStudentResponse;
 import e_learning.demo.Course.CourseRepository;
+import e_learning.demo.enrollment.Enrollment;
+import e_learning.demo.enrollment.EnrollmentRepository;
 import e_learning.demo.student.Student;
 import e_learning.demo.student.StudentRepository;
 import e_learning.demo.teacher.Teacher;
@@ -26,6 +28,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -37,6 +41,7 @@ public class AdminService {
     private final PasswordEncoder passwordEncoder;
     private final StudentRepository studentRepository;
     private final CourseRepository courseRepository;
+    private final EnrollmentRepository enrollmentRepository;
 
     @Transactional
     public CreateTeacherResponse createTeacher(CreateTeacherRequest request, Long adminUserId) {
@@ -116,6 +121,25 @@ public class AdminService {
     }
 
     @Transactional
+    public TeacherReviewResponse reviewTeacher(Long teacherId, TeacherStatus targetStatus, Long adminUserId) {
+        Admin admin = adminRepository.findByUserAccount_Id(adminUserId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.FORBIDDEN, "Only admins can review teacher accounts."));
+        Teacher teacher = teacherRepository.findById(teacherId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Teacher not found."));
+
+        teacher.setStatus(targetStatus);
+        teacher.setReviewedBy(admin);
+        teacher.setReviewedAt(LocalDateTime.now());
+        Teacher saved = teacherRepository.saveAndFlush(teacher);
+
+        String message = targetStatus == TeacherStatus.APPROVED
+                ? "Teacher account approved."
+                : "Teacher account rejected.";
+        return new TeacherReviewResponse(saved.getId(), saved.getStatus(), saved.getReviewedAt(), message);
+    }
+
+    @Transactional
     public void deleteTeacher(Long teacherId) {
         Teacher teacher = teacherRepository.findById(teacherId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Teacher not found."));
@@ -128,7 +152,20 @@ public class AdminService {
 
     @Transactional(readOnly = true)
     public List<AdminStudentResponse> getAllStudents() {
-        return studentRepository.findAll().stream().map(this::toStudentResponse).toList();
+        Map<Long, List<AdminStudentResponse.StudentEnrollmentSummary>> enrollmentsByStudent =
+                enrollmentRepository.findAllDetailed().stream()
+                        .collect(Collectors.groupingBy(
+                                e -> e.getStudent().getId(),
+                                Collectors.mapping(
+                                        e -> new AdminStudentResponse.StudentEnrollmentSummary(
+                                                e.getCourse().getId(),
+                                                e.getCourse().getName(),
+                                                e.getEnrolledAt()),
+                                        Collectors.toList())));
+        return studentRepository.findAll().stream()
+                .map(student -> toStudentResponse(
+                        student, enrollmentsByStudent.getOrDefault(student.getId(), List.of())))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -144,9 +181,23 @@ public class AdminService {
     public List<TeacherStudentResponse> getStudentsForTeacher(Long teacherId) {
         teacherRepository.findById(teacherId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Teacher not found."));
-        // No teacher-course ownership relation exists in the schema yet, so we cannot map courses to a specific teacher.
-        // Return an empty list rather than leaking unrelated students.
-        return List.of();
+        return enrollmentRepository.findAllDetailedByTeacherId(teacherId).stream()
+                .map(this::toTeacherStudentResponse)
+                .toList();
+    }
+
+    private TeacherStudentResponse toTeacherStudentResponse(Enrollment enrollment) {
+        Student student = enrollment.getStudent();
+        UserAccount user = student.getUserAccount();
+        return new TeacherStudentResponse(
+                student.getId(),
+                user != null ? user.getFirstName() : null,
+                user != null ? user.getLastName() : null,
+                user != null ? user.getPhone() : null,
+                student.getYear(),
+                enrollment.getCourse().getId(),
+                enrollment.getCourse().getName(),
+                enrollment.getEnrolledAt());
     }
 
     private PendingTeacherResponse toPendingTeacherResponse(Teacher teacher) {
@@ -163,13 +214,17 @@ public class AdminService {
                 teacher.getReviewedAt());
     }
 
-    private AdminStudentResponse toStudentResponse(Student student) {
+    private AdminStudentResponse toStudentResponse(
+            Student student,
+            List<AdminStudentResponse.StudentEnrollmentSummary> enrollments) {
         UserAccount user = student.getUserAccount();
         return new AdminStudentResponse(
                 student.getId(),
                 user != null ? user.getFirstName() : null,
                 user != null ? user.getLastName() : null,
                 user != null ? user.getPhone() : null,
-                student.getYear());
+                student.getYear(),
+                enrollments.size(),
+                enrollments);
     }
 }

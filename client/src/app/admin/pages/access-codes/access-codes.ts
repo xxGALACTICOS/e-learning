@@ -30,17 +30,17 @@ export class AccessCodes {
     this.message = '';
     const { courseId, count } = this.form.getRawValue();
     if (this.form.invalid || !Number.isInteger(count) || !this.service.getCourseById(courseId)) {
-      this.error = 'Select a course and enter 1 to 1000 cards.';
+      this.error = 'يرجى اختيار كورس وإدخال عدد بطاقات بين 1 و1000.';
       return;
     }
     this.saving = true;
     try {
       await this.service.generateAccessCodes(courseId, count);
       this.page.set(0);
-      this.message = count + ' cards generated successfully.';
+      this.message = `تم إنشاء ${count} كود اشتراك بنجاح.`;
     } catch (error) {
-      const value = error as { error?: { message?: string }; message?: string };
-      this.error = value?.error?.message ?? value?.message ?? 'Could not generate access codes.';
+      const value = error as { error?: { detail?: string; message?: string }; message?: string };
+      this.error = value?.error?.detail ?? value?.error?.message ?? value?.message ?? 'تعذر إنشاء أكواد الاشتراك.';
     } finally { this.saving = false; }
   }
 
@@ -48,11 +48,11 @@ export class AccessCodes {
   view(batch: AdminCodeBatch) { this.selected.set(batch); this.showDetails = true; }
 
   exportCsv(batch: AdminCodeBatch) {
-    const rows = [['Serial', 'Access Code', 'Course'], ...batch.codes.map(code =>
+    const rows = [['الرقم التسلسلي', 'كود الاشتراك', 'الكورس'], ...batch.codes.map(code =>
       [String(code.id), code.code, this.service.getCourseById(batch.courseId)?.name ?? '']
     )];
-    const csv = rows.map(row => row.map(value => '"' + (/^[=+@\\-\\t\\r]/.test(value) ? "'" + value : value).replace(/"/g, '""') + '"').join(',')).join('\\r\\n');
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const csv = rows.map(row => row.map(value => '"' + (/^[=+@\-\t\r]/.test(value) ? "'" + value : value).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
     link.download = 'batch-' + batch.batchId + '.csv';
@@ -62,22 +62,50 @@ export class AccessCodes {
 
   print(batch: AdminCodeBatch) {
     const win = window.open('', '_blank');
-    if (!win) { this.error = 'Allow popups to print cards.'; return; }
+    if (!win) { this.error = 'يرجى السماح بالنوافذ المنبثقة لطباعة البطاقات.'; return; }
     const doc = win.document;
-    doc.title = 'Course access cards';
+    doc.documentElement.lang = 'ar';
+    doc.documentElement.dir = 'rtl';
+    doc.title = 'بطاقات أكواد الاشتراك';
     const style = doc.createElement('style');
-    style.textContent = 'body{font:14px Arial}.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.card{border:1px dashed #555;padding:20px;break-inside:avoid}strong{font-size:18px}';
+    style.textContent = 'body{font:14px Arial,Tahoma,sans-serif;direction:rtl;text-align:right}.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.card{border:1px dashed #555;padding:20px;break-inside:avoid}.brand{font-weight:bold;font-size:16px;direction:ltr;display:inline-block}.code{font-family:monospace;font-weight:bold;font-size:16px;direction:ltr;display:inline-block}';
     doc.head.append(style);
     const grid = doc.createElement('div');
     grid.className = 'cards';
+    const courseName = this.service.getCourseById(batch.courseId)?.name ?? '';
     for (const code of batch.codes) {
       const card = doc.createElement('div');
       card.className = 'card';
-      for (const value of ['Edumate', this.service.getCourseById(batch.courseId)?.name ?? '', 'Valid for one lecture', 'Serial: ' + code.id, 'Access code: ' + code.code]) {
-        const line = doc.createElement('p');
-        line.textContent = value;
-        card.append(line);
-      }
+
+      const brandLine = doc.createElement('p');
+      const brandSpan = doc.createElement('span');
+      brandSpan.className = 'brand';
+      brandSpan.dir = 'ltr';
+      brandSpan.textContent = 'corex64';
+      brandLine.append(brandSpan);
+      card.append(brandLine);
+
+      const courseLine = doc.createElement('p');
+      courseLine.textContent = courseName;
+      card.append(courseLine);
+
+      const validLine = doc.createElement('p');
+      validLine.textContent = 'صالح لتفعيل الاشتراك في الكورس';
+      card.append(validLine);
+
+      const serialLine = doc.createElement('p');
+      serialLine.textContent = 'الرقم التسلسلي: ' + code.id;
+      card.append(serialLine);
+
+      const codeLine = doc.createElement('p');
+      codeLine.append('كود الاشتراك: ');
+      const codeSpan = doc.createElement('span');
+      codeSpan.className = 'code';
+      codeSpan.dir = 'ltr';
+      codeSpan.textContent = code.code;
+      codeLine.append(codeSpan);
+      card.append(codeLine);
+
       grid.append(card);
     }
     doc.body.append(grid);

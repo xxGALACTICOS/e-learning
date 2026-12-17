@@ -58,14 +58,14 @@ export class ResetPassword {
     const c = this.form.controls.password;
     if (!c.touched || c.valid) return null;
     return c.hasError('required')
-      ? 'New password is required.'
-      : 'Password must be at least 8 characters.';
+      ? 'كلمة المرور الجديدة مطلوبة.'
+      : 'يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.';
   }
   get confirmPasswordError(): string | null {
     const c = this.form.controls.confirmPassword;
     if (!c.touched) return null;
-    if (c.hasError('required')) return 'Please confirm your new password.';
-    return this.form.hasError('passwordMismatch') ? 'Passwords do not match.' : null;
+    if (c.hasError('required')) return 'يرجى تأكيد كلمة المرور الجديدة.';
+    return this.form.hasError('passwordMismatch') ? 'كلمتا المرور غير متطابقتين.' : null;
   }
 
   async onSubmit(): Promise<void> {
@@ -76,7 +76,7 @@ export class ResetPassword {
       return;
     }
     if (!this.phone || !this.verificationToken) {
-      this.error.set('Phone verification is missing. Please request a new code.');
+      this.error.set('لم يتم التحقق من رقم الهاتف. يرجى طلب رمز جديد.');
       return;
     }
     this.busy.set(true);
@@ -90,7 +90,7 @@ export class ResetPassword {
       setTimeout(() => void this.router.navigateByUrl('/login'), 1200);
     } catch (error) {
       const e = error as { error?: { detail?: string; message?: string } };
-      this.error.set(e.error?.detail ?? e.error?.message ?? 'Could not reset the password.');
+      this.error.set(e.error?.detail ?? e.error?.message ?? 'تعذر إعادة تعيين كلمة المرور.');
     } finally {
       this.busy.set(false);
     }

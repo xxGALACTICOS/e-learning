@@ -9,5 +9,7 @@ public record TeacherDirectoryResponse(
         String lastName,
         String specialization,
         String bio,
-        SubjectEnum subject) {
+        SubjectEnum subject,
+        String profileImageUrl,
+        long publishedCourseCount) {
 }

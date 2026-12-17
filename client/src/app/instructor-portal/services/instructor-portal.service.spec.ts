@@ -1,4 +1,7 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { toCourseWithLessonsViewModel } from '../../courses/api/course-api.mapper';
 import { CourseService } from '../../courses/services/course.service';
 import { InstructorPortalService } from './instructor-portal.service';
 
@@ -7,87 +10,65 @@ describe('InstructorPortalService', () => {
   let portalService: InstructorPortalService;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({});
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
     courseService = TestBed.inject(CourseService);
     portalService = TestBed.inject(InstructorPortalService);
   });
 
-  it('creates courses, sections, lectures, and learning materials/quizzes', () => {
-    const initialCount = courseService.courses().length;
-
-    const created = courseService.createCourse({
-      title: 'Calculus II',
-      subject: 'Mathematics',
-      year: '3rd Secondary',
-      instructor: 'Dr. Maya Hassan',
+  it('derives grade summaries and assessments from API-synced courses in the store cache', () => {
+    const syncedCourse = toCourseWithLessonsViewModel({
+      id: 'course-api-1',
+      name: 'Calculus II',
       description: 'Integration techniques and series.',
-      image: 'https://example.com/cover.jpg',
+      grade: 'SEC_3',
+      price: 300,
+      coverImage: 'https://example.com/cover.jpg',
+      subject: 'Mathematics',
+      sections: [
+        { id: 'sec-1', courseId: 'course-api-1', name: 'Integration Basics', position: 1 },
+      ],
+      lessons: [
+        {
+          id: 'l-1',
+          name: 'Power rule in reverse',
+          description: 'Video',
+          type: 'TUTORIAL',
+          sectionId: 'sec-1',
+          sectionName: 'Integration Basics',
+          position: 1,
+          materialId: 'm-1',
+          courseId: 'course-api-1',
+          objectKey: null,
+          url: 'https://youtube.com/watch?v=abc12345678',
+          contentType: 'video/youtube',
+          sizeBytes: null,
+        },
+        {
+          id: 'l-2',
+          name: 'Homework 1',
+          description: 'Solve problems 1-5',
+          type: 'HOMEWORK',
+          sectionId: 'sec-1',
+          sectionName: 'Integration Basics',
+          position: 2,
+          materialId: 'm-2',
+          courseId: 'course-api-1',
+          objectKey: 'courses/course-api-1/hw.pdf',
+          url: null,
+          contentType: 'application/pdf',
+          sizeBytes: 2048,
+        },
+      ],
     });
 
-    expect(courseService.courses().length).toBe(initialCount + 1);
-    expect(created.sections.length).toBe(1);
-    expect(courseService.publishedCourses().some((course) => course.id === created.id)).toBe(true);
-    courseService.toggleCourseStatus(created.id);
-    expect(courseService.getCourseById(created.id)?.status).toBe('Archived');
-    expect(courseService.publishedCourses().some((course) => course.id === created.id)).toBe(false);
-    courseService.toggleCourseStatus(created.id);
-    expect(courseService.getCourseById(created.id)?.status).toBe('Published');
-    expect(courseService.publishedCourses().some((course) => course.id === created.id)).toBe(true);
+    courseService.upsertCourse(syncedCourse);
 
-    const section = courseService.addSection(created.id, 'Integration Basics');
-    expect(section).toBeTruthy();
-    expect(courseService.updateSection(created.id, section!.id, 'Integration Techniques')).toBe(
-      true,
-    );
-    expect(courseService.updateSection(created.id, section!.id, '  ')).toBe(false);
-
-    const lessonContainer = section!.lectures[0];
-    expect(lessonContainer).toBeTruthy();
-
-    const material = courseService.addLessonItem(created.id, lessonContainer.id, {
-      type: 'video',
-      title: 'Power rule in reverse',
-      duration: 18,
-    });
-    const quiz = courseService.addLessonItem(created.id, lessonContainer.id, {
-      type: 'quiz',
-      title: 'Antiderivatives checkpoint',
-      duration: 12,
-    });
-    const pdf = courseService.addLessonItem(created.id, lessonContainer.id, {
-      type: 'pdf',
-      title: 'Integration formula sheet',
-      duration: 8,
-      fileUrl: 'https://example.com/integration.pdf',
-      fileName: 'Integration formulas.pdf',
-      status: 'Draft',
-    });
-
-    expect(material?.type).toBe('video');
-    expect(quiz?.type).toBe('quiz');
-    expect(pdf).toMatchObject({
-      fileUrl: 'https://example.com/integration.pdf',
-      fileName: 'Integration formulas.pdf',
-      status: 'Draft',
-    });
-
-    const updatedCourse = courseService.getCourseById(created.id);
-    const updatedSection = updatedCourse?.sections[1];
-    const updatedLessons = updatedSection?.lectures[0].items ?? [];
-    expect(updatedSection?.title).toBe('Integration Techniques');
-    expect(updatedLessons.length).toBe(3);
-
-    courseService.updateLessonItem(created.id, lessonContainer.id, material!.id, { title: 'Power rule' });
-    courseService.toggleLessonItemStatus(created.id, lessonContainer.id, material!.id);
-    expect(
-      courseService
-        .getCourseById(created.id)
-        ?.sections[1].lectures[0].items.find((item) => item.id === material!.id),
-    ).toMatchObject({ title: 'Power rule', status: 'Draft' });
-
-    expect(courseService.deleteSection(created.id, section!.id)).toBe(true);
-    expect(courseService.deleteSection(created.id, section!.id)).toBe(false);
-    expect(courseService.getCourseById(created.id)?.sections).toHaveLength(1);
+    expect(portalService.courses().some((course) => course.id === 'course-api-1')).toBe(true);
+    expect(portalService.getCoursesByGradeId('sec-3').map((c) => c.id)).toContain('course-api-1');
+    expect(portalService.assessments().map((a) => a.id)).toEqual(['l-2']);
+    expect(portalService.totalMaterialCount()).toBe(2);
   });
 
   it('does not seed mock assessments or student submissions', () => {

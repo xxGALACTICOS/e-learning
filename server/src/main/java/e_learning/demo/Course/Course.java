@@ -7,22 +7,34 @@ import java.util.Set;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import e_learning.demo.Lesson.Lesson;
 import e_learning.demo.constants.GradeEnum;
+import e_learning.demo.teacher.Teacher;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 @Entity
-@Table(name = "courses", uniqueConstraints = @UniqueConstraint(name = "uk_course_name_grade", columnNames = { "name",
-        "grade" }))
+@Table(
+        name = "courses",
+        uniqueConstraints = @UniqueConstraint(name = "uk_course_name_grade", columnNames = { "name", "grade" }),
+        indexes = {
+                @Index(name = "idx_courses_teacher_id", columnList = "teacher_id"),
+                @Index(name = "idx_courses_status", columnList = "status")
+        }
+)
 public class Course {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -47,7 +59,19 @@ public class Course {
     @Column(name = "cover_image")
     private String coverImage;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", length = 20)
+    private CourseStatus status = CourseStatus.DRAFT;
 
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "teacher_id")
+    private Teacher teacher;
+
+    @Column(name = "teacher_id", insertable = false, updatable = false)
+    private Long teacherId;
+
+    @JsonIgnore
     @OneToMany(mappedBy = "course")
     private Set<Lesson> lessons = new HashSet<>();
 
@@ -130,7 +154,32 @@ public class Course {
         this.coverImage = coverImage;
     }
 
+    public CourseStatus getStatus() {
+        return status == null ? CourseStatus.DRAFT : status;
+    }
+
+    public void setStatus(CourseStatus status) {
+        this.status = status == null ? CourseStatus.DRAFT : status;
+    }
+
+    public Teacher getTeacher() {
+        return teacher;
+    }
+
+    public void setTeacher(Teacher teacher) {
+        this.teacher = teacher;
+        this.teacherId = teacher == null ? null : teacher.getId();
+    }
+
+    public Long getTeacherId() {
+        return teacherId != null ? teacherId : (teacher == null ? null : teacher.getId());
+    }
+
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
     }
 }

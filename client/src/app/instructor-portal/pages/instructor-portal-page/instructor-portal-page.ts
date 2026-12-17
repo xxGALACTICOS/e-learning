@@ -16,11 +16,13 @@ export class InstructorPortalPage {
   private readonly auth = inject(AuthService);
 
   readonly tabs: InstructorTabItem[] = [
-    { id: 'courses', label: 'Studio', icon: 'heroBookOpenMicro' },
-    { id: 'settings', label: 'Settings', icon: 'heroCog6ToothMicro' },
+    { id: 'courses', label: 'الكورسات', icon: 'heroBookOpenMicro' },
+    { id: 'assessments', label: 'الواجبات والتقييمات', icon: 'heroClipboardDocumentCheckMicro' },
+    { id: 'progress', label: 'تقدم الطلاب', icon: 'heroUsersMicro' },
+    { id: 'settings', label: 'الإعدادات', icon: 'heroCog6ToothMicro' },
   ];
 
-  readonly instructor = computed(() => ({ name: [this.auth.user()?.firstName, this.auth.user()?.lastName].filter(Boolean).join(' ') || 'Teacher' }));
+  readonly instructor = computed(() => ({ name: [this.auth.user()?.firstName, this.auth.user()?.lastName].filter(Boolean).join(' ') || 'معلم' }));
   readonly courseCount = computed(() => this.portalService.courses().length);
   readonly pendingSubmissions = this.portalService.pendingHomeworkCount;
 

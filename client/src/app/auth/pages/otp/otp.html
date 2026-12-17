@@ -1,25 +1,25 @@
 <app-auth-layout
-  heading="Verify Your Phone Number"
-  submitLabel="Verify"
+  heading="تأكيد رقم الهاتف"
+  submitLabel="تحقق"
   [submitDisabled]="busy()"
-  footerText="Remember your password?"
-  footerLinkText="Back to login"
+  footerText="تتذكر كلمة المرور؟"
+  footerLinkText="العودة لتسجيل الدخول"
   footerLink="/login"
   (submitted)="onSubmit()"
 >
   <div [formGroup]="form" class="space-y-5">
     <p class="text-sm leading-6 text-gray-600">
-      Enter the 6-digit verification code.
+      أدخل رمز التحقق المكون من 6 أرقام.
       @if (phone) {
-        <span class="font-semibold text-[#263650]">Phone: {{ phone }}</span>
+        <span class="font-semibold text-[#263650]">رقم الهاتف: <span dir="ltr" class="inline-block">{{ phone }}</span></span>
       }
     </p>
 
     <div>
       <label class="mb-3 block text-sm font-semibold text-[#263650]">
-        Verification code <span class="text-red-500">*</span>
+        رمز التحقق <span class="text-red-500">*</span>
       </label>
-      <div class="flex justify-center gap-2 sm:gap-3">
+      <div dir="ltr" class="flex justify-center gap-2 sm:gap-3">
         @for (
           name of ['digit1', 'digit2', 'digit3', 'digit4', 'digit5', 'digit6'];
           track name;
@@ -28,12 +28,13 @@
           <input
             [formControlName]="name"
             type="text"
+            dir="ltr"
             inputmode="numeric"
             autocomplete="one-time-code"
             maxlength="6"
             pattern="[0-9]*"
             required
-            aria-label="Verification digit {{ i + 1 }}"
+            aria-label="رقم التحقق {{ i + 1 }}"
             class="otp-digit h-12 w-10 rounded-lg border px-2 text-center text-xl font-semibold text-[#263650] outline-none transition focus:border-[#4378ea] focus:ring-2 focus:ring-[#4378ea]/20 sm:h-14 sm:w-12"
             [class.border-gray-300]="!error()"
             [class.border-red-500]="!!error()"
@@ -50,14 +51,14 @@
     </div>
 
     <div class="text-center text-sm text-gray-600">
-      Didn't receive a code?
+      لم يصلك الرمز؟
       <button
         type="button"
         class="font-semibold text-[#4378ea] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
         [disabled]="busy()"
         (click)="resendCode()"
       >
-        Resend Code
+        إعادة إرسال الرمز
       </button>
     </div>
     @if (successMessage()) {

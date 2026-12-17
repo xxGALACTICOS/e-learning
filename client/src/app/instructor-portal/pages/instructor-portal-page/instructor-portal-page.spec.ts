@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -21,6 +23,8 @@ describe('Instructor portal routes', () => {
 
     await TestBed.configureTestingModule({
       providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideRouter(routes),
         {
           provide: AuthService,
@@ -30,8 +34,48 @@ describe('Instructor portal routes', () => {
     }).compileComponents();
 
     const courses = TestBed.inject(CourseService);
-    courses.createCourse({ title: 'Prep Mathematics', subject: 'Mathematics', year: '3rd Prep', instructor: 'Maya Hassan', description: 'Prep course', image: 'https://example.com/prep.jpg', status: 'Published' });
-    courses.createCourse({ title: 'Secondary Physics Draft', subject: 'Physics', year: '3rd Secondary', instructor: 'Maya Hassan', description: 'Draft course', image: 'https://example.com/physics.jpg', status: 'Draft' });
+    courses.replaceCourses([
+      {
+        id: 'course-prep-1',
+        title: 'Prep Mathematics',
+        subject: 'Mathematics',
+        year: 'الثالث الإعدادي',
+        instructor: 'Maya Hassan',
+        description: 'Prep course',
+        image: 'https://example.com/prep.jpg',
+        status: 'Published',
+        price: 150,
+        sections: [
+          {
+            id: 'sec-prep-1',
+            title: 'Term One',
+            lectures: [
+              { id: 'sec-prep-1', title: 'Term One', description: '', publishedAt: '', duration: '0 lessons', price: null, items: [] },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'course-sec-1',
+        title: 'Secondary Physics Draft',
+        subject: 'Physics',
+        year: 'الثالث الثانوي',
+        instructor: 'Maya Hassan',
+        description: 'Draft course',
+        image: 'https://example.com/physics.jpg',
+        status: 'Draft',
+        price: 200,
+        sections: [
+          {
+            id: 'sec-phys-1',
+            title: 'Term One',
+            lectures: [
+              { id: 'sec-phys-1', title: 'Term One', description: '', publishedAt: '', duration: '0 lessons', price: null, items: [] },
+            ],
+          },
+        ],
+      },
+    ]);
   });
 
   it('navigates between sections and preserves grade/course selection in the URL', async () => {
@@ -39,30 +83,30 @@ describe('Instructor portal routes', () => {
     const portal = TestBed.inject(InstructorPortalService);
 
     await harness.navigateByUrl('/instructor-portal');
-    expect(harness.routeNativeElement?.textContent).toContain('Choose a grade');
+    expect(harness.routeNativeElement?.textContent).toContain('اختر الصف الدراسي');
 
     await harness.navigateByUrl('/instructor-portal/assessments');
-    expect(harness.routeNativeElement?.textContent).toContain('Homework grading');
+    expect(harness.routeNativeElement?.textContent).toContain('تقييم الواجبات');
 
     await harness.navigateByUrl('/instructor-portal/progress');
-    expect(harness.routeNativeElement?.textContent).toContain('Student progress & engagement');
+    expect(harness.routeNativeElement?.textContent).toContain('تقدم الطلاب والتفاعل');
 
     const course = portal.getCoursesByGradeId('prep-3')[0];
     await harness.navigateByUrl('/instructor-portal/courses');
-    expect(harness.routeNativeElement?.textContent).toContain('Choose a grade');
+    expect(harness.routeNativeElement?.textContent).toContain('اختر الصف الدراسي');
     const gradeLink = Array.from(harness.routeNativeElement?.querySelectorAll<HTMLAnchorElement>('a') ?? [])
       .find((link) => link.getAttribute('href')?.includes('/courses/grade/prep-3'));
     expect(gradeLink).toBeTruthy();
 
     await harness.navigateByUrl('/instructor-portal/courses/grade/prep-3');
-    expect(harness.routeNativeElement?.textContent).toContain('3rd Prep');
+    expect(harness.routeNativeElement?.textContent).toContain('الثالث الإعدادي');
     const courseLink = Array.from(harness.routeNativeElement?.querySelectorAll<HTMLAnchorElement>('a') ?? [])
       .find((link) => link.getAttribute('href')?.endsWith('/' + course.id));
     expect(courseLink).toBeTruthy();
 
     await harness.navigateByUrl('/instructor-portal/courses/' + course.id);
     expect(harness.routeNativeElement?.textContent).toContain(course.title);
-    expect(harness.routeNativeElement?.textContent).toContain('Lessons & materials');
+    expect(harness.routeNativeElement?.textContent).toContain('الدروس والمواد');
   });
 
   it('filters courses by publication status inside a selected grade', async () => {
@@ -72,7 +116,7 @@ describe('Instructor portal routes', () => {
     if (!draftCourse) throw new Error('Expected a draft course in the test data.');
 
     await harness.navigateByUrl('/instructor-portal/courses/grade/sec-3');
-    const statusFilter = harness.routeNativeElement?.querySelector<HTMLSelectElement>('select[aria-label="Filter by course status"]');
+    const statusFilter = harness.routeNativeElement?.querySelector<HTMLSelectElement>('select[aria-label="تصفية حسب حالة الكورس"]');
     expect(statusFilter).not.toBeNull();
     if (!statusFilter) return;
 
@@ -89,35 +133,50 @@ describe('Instructor portal routes', () => {
     await harness.navigateByUrl('/instructor-portal/courses');
 
     const page = harness.routeNativeElement;
-    expect(page?.textContent).toContain('Create grade');
+    expect(page?.textContent).toContain('إنشاء صف دراسي');
     expect(page?.textContent).not.toContain('Total lectures');
 
     const createGradeButton = Array.from(page?.querySelectorAll('button') ?? [])
-      .find((button) => button.textContent?.includes('Create grade'));
+      .find((button) => button.textContent?.includes('إنشاء صف دراسي'));
     expect(createGradeButton).toBeTruthy();
 
     await harness.navigateByUrl('/instructor-portal/courses/new');
-    expect(harness.routeNativeElement?.textContent).toContain('Create your course');
-    expect(harness.routeNativeElement?.textContent).toContain('Create course & open studio');
+    expect(harness.routeNativeElement?.textContent).toContain('أنشئ كورسك الجديد');
+    expect(harness.routeNativeElement?.textContent).toContain('إنشاء الكورس وفتح الاستوديو');
     expect(harness.routeNativeElement?.textContent).not.toContain('Lead instructor');
     const subjectInput = harness.routeNativeElement?.querySelector<HTMLInputElement>('#editor-course-subject');
     expect(subjectInput?.tagName).toBe('INPUT');
   });
 
-  it('updates the student-facing instructor profile from settings', async () => {
+  it('updates the student-facing instructor profile from settings via backend API', async () => {
     const harness = await RouterTestingHarness.create();
     const portal = TestBed.inject(InstructorPortalService);
+    const http = TestBed.inject(HttpTestingController);
     await harness.navigateByUrl('/instructor-portal/settings');
 
+    http.expectOne('/api/v1/teachers/me').flush({
+      id: 7,
+      firstName: 'Maya',
+      lastName: 'Hassan',
+      phone: '01012345678',
+      specialization: 'Mathematics',
+      bio: 'Original bio',
+      subject: 'MATHEMATICS',
+      profileImageUrl: '',
+      teachingDetails: [],
+      status: 'APPROVED',
+    });
+    harness.detectChanges();
+
     const settings = harness.routeNativeElement;
-    expect(settings?.textContent).toContain('Profile settings');
+    expect(settings?.textContent).toContain('إعدادات الملف الشخصي');
 
     const nameInput = settings?.querySelector<HTMLInputElement>('#profile-name');
     const imageInput = settings?.querySelector<HTMLInputElement>('#profile-image');
     const bioInput = settings?.querySelector<HTMLTextAreaElement>('#profile-bio');
     const frenchOption = Array.from(
       settings?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ?? [],
-    ).find((input) => input.parentElement?.textContent?.includes('French'));
+    ).find((input) => input.parentElement?.textContent?.includes('الفرنسية'));
     expect(nameInput).not.toBeNull();
     expect(imageInput).not.toBeNull();
     expect(bioInput).not.toBeNull();
@@ -134,6 +193,21 @@ describe('Instructor portal routes', () => {
     settings
       ?.querySelector('form')
       ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+    const patchReq = http.expectOne('/api/v1/teachers/me');
+    expect(patchReq.request.method).toBe('PATCH');
+    patchReq.flush({
+      id: 7,
+      firstName: 'Maya',
+      lastName: 'Hassan',
+      phone: '01012345678',
+      specialization: 'Mathematics',
+      bio: 'A refreshed instructor biography.',
+      subject: 'MATHEMATICS',
+      profileImageUrl: 'https://example.com/maya-updated.jpg',
+      teachingDetails: [{ title: 'Teaching Languages', badges: ['French'] }],
+      status: 'APPROVED',
+    });
     harness.detectChanges();
 
     expect(portal.instructor().name).toBe('Maya Hassan');

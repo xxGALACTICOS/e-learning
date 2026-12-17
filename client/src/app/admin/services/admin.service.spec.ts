@@ -57,4 +57,27 @@ describe('AdminService', () => {
     expect(invite.inviteId).toBe('invite-1');
     expect(invite.signupUrl).toBe('http://localhost:4200/signup?token=opaque-token');
   });
+
+  it('approves a teacher and updates course publication status via backend endpoints', async () => {
+    await flushInitialRequests();
+
+    const approvePromise = service.approveTeacher(20);
+    const approveReq = http.expectOne('/api/v1/admin/teachers/20/approve');
+    expect(approveReq.request.method).toBe('POST');
+    approveReq.flush({ teacherId: 20, status: 'APPROVED', reviewedAt: '2026-04-01T12:00:00', message: 'Approved' });
+    await Promise.resolve();
+    http.expectOne('/api/v1/admin/teachers').flush([]);
+    http.expectOne('/api/v1/admin/stats').flush({ totalStudents: 2, totalTeachers: 1, totalCourses: 1, pendingTeachers: 0 });
+    await approvePromise;
+
+    const statusPromise = service.updateCourseStatus('course-1', 'PUBLISHED');
+    const statusReq = http.expectOne('/api/v1/courses/course-1/status');
+    expect(statusReq.request.method).toBe('PATCH');
+    expect(statusReq.request.body).toEqual({ status: 'PUBLISHED' });
+    statusReq.flush({ id: 'course-1', status: 'PUBLISHED' });
+    await Promise.resolve();
+    http.expectOne(r => r.url === '/api/v1/courses').flush({ content: [], totalElements: 0, totalPages: 1, number: 0, size: 100 });
+    http.expectOne('/api/v1/admin/stats').flush({ totalStudents: 2, totalTeachers: 1, totalCourses: 1, pendingTeachers: 0 });
+    await statusPromise;
+  });
 });

@@ -13,10 +13,10 @@ export class Dashboard {
   readonly adminService = inject(AdminService);
 
   readonly stats = computed(() => [
-    { label: 'Total Students', value: this.adminService.totalStudents(), icon: 'heroAcademicCap' },
-    { label: 'Total Teachers', value: this.adminService.totalTeachers(), icon: 'heroUsers' },
-    { label: 'Total Courses', value: this.adminService.totalCourses(), icon: 'heroBookOpen' },
-    { label: 'Pending Teachers', value: this.adminService.stats()?.pendingTeachers ?? 0, icon: 'heroUsers' },
+    { label: 'إجمالي الطلاب', value: this.adminService.totalStudents(), icon: 'heroAcademicCap' },
+    { label: 'إجمالي المعلمين', value: this.adminService.totalTeachers(), icon: 'heroUsers' },
+    { label: 'إجمالي الكورسات', value: this.adminService.totalCourses(), icon: 'heroBookOpen' },
+    { label: 'معلمون قيد المراجعة', value: this.adminService.stats()?.pendingTeachers ?? 0, icon: 'heroUsers' },
   ]);
 
   readonly recentStudents = computed(() =>

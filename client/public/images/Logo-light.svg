@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 68" width="280" height="68" role="img" aria-label="corex64">
+  <defs>
+    <linearGradient id="cx-light-badge" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#60a5fa" />
+      <stop offset="55%" stop-color="#4378ea" />
+      <stop offset="100%" stop-color="#2563eb" />
+    </linearGradient>
+    <linearGradient id="cx-gold-pill" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffd166" />
+      <stop offset="100%" stop-color="#f59e0b" />
+    </linearGradient>
+  </defs>
+
+  <!-- Geometric Core Emblem -->
+  <g transform="translate(4, 6)">
+    <rect x="0" y="0" width="56" height="56" rx="16" fill="url(#cx-light-badge)" />
+    <rect x="5" y="5" width="46" height="46" rx="12" fill="none" stroke="#ffffff" stroke-opacity="0.28" stroke-width="1.25" />
+    <polygon
+      points="28,11 42,19 42,37 28,45 14,37 14,19"
+      fill="none"
+      stroke="#ffffff"
+      stroke-width="2.6"
+      stroke-linejoin="round"
+    />
+    <path
+      d="M21 21 L35 35 M35 21 L21 35"
+      stroke="#dbeafe"
+      stroke-width="2.6"
+      stroke-linecap="round"
+    />
+    <circle cx="28" cy="28" r="4" fill="#ffd166" />
+  </g>
+
+  <!-- Wordmark: corex + 64 -->
+  <text
+    x="74"
+    y="45"
+    font-family="'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif"
+    font-size="34"
+    font-weight="800"
+    letter-spacing="-1.2"
+    fill="#ffffff"
+  >corex</text>
+
+  <!-- 64 Pill Accent -->
+  <g transform="translate(174, 15)">
+    <rect x="0" y="0" width="60" height="38" rx="12" fill="url(#cx-gold-pill)" />
+    <text
+      x="30"
+      y="27"
+      text-anchor="middle"
+      font-family="'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif"
+      font-size="23"
+      font-weight="800"
+      letter-spacing="-0.6"
+      fill="#101b35"
+    >64</text>
+  </g>
+</svg>

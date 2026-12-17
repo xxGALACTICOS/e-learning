@@ -2,12 +2,16 @@ package e_learning.demo.Lesson;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import e_learning.demo.Course.Course;
+import e_learning.demo.Course.CourseAuthorizationService;
 import e_learning.demo.Course.CourseRepository;
 import e_learning.demo.Course.Section;
 import e_learning.demo.Course.SectionRepository;
@@ -22,15 +26,25 @@ import e_learning.demo.Lesson.dtos.CreateLessonRequest;
 import e_learning.demo.Lesson.dtos.LessonDetailResponse;
 import e_learning.demo.Lesson.dtos.LessonWatchResponse;
 import e_learning.demo.Lesson.dtos.UpdateLessonRequest;
+import e_learning.demo.auth.AuthenticatedUser;
 import e_learning.demo.common.BadRequestException;
 import e_learning.demo.config.AwsProperties;
 import e_learning.demo.enrollment.EnrollmentService;
+import e_learning.demo.user.Role;
 import jakarta.persistence.EntityNotFoundException;
+import software.amazon.awssdk.core.ResponseInputStream;
+import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.GetObjectResponse;
+import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
+import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 @Service
 public class LessonService {
+
+    private static final long MAX_VIDEO_CHUNK_BYTES = 2L * 1024L * 1024L;
+    private static final Pattern BYTE_RANGE_PATTERN = Pattern.compile("^bytes=(\\d*)-(\\d*)$");
 
     private final LessonRepository lessonRepository;
     private final CourseRepository courseRepository;
@@ -39,8 +53,11 @@ public class LessonService {
     private final AttachmentRepository attachmentRepository;
     private final HomeworkRepository homeworkRepository;
     private final AwsProperties awsProperties;
+    private final S3Client s3Client;
     private final S3Presigner s3Presigner;
+    private final StreamTokenService streamTokenService;
     private final EnrollmentService enrollmentService;
+    private final CourseAuthorizationService courseAuthorizationService;
 
     public LessonService(
             LessonRepository lessonRepository,
@@ -50,8 +67,11 @@ public class LessonService {
             AttachmentRepository attachmentRepository,
             HomeworkRepository homeworkRepository,
             AwsProperties awsProperties,
+            S3Client s3Client,
             S3Presigner s3Presigner,
-            EnrollmentService enrollmentService) {
+            StreamTokenService streamTokenService,
+            EnrollmentService enrollmentService,
+            CourseAuthorizationService courseAuthorizationService) {
         this.lessonRepository = lessonRepository;
         this.courseRepository = courseRepository;
         this.sectionRepository = sectionRepository;
@@ -59,8 +79,11 @@ public class LessonService {
         this.attachmentRepository = attachmentRepository;
         this.homeworkRepository = homeworkRepository;
         this.awsProperties = awsProperties;
+        this.s3Client = s3Client;
         this.s3Presigner = s3Presigner;
+        this.streamTokenService = streamTokenService;
         this.enrollmentService = enrollmentService;
+        this.courseAuthorizationService = courseAuthorizationService;
     }
 
     public Lesson createLesson(CreateLessonRequest request) {
@@ -79,9 +102,8 @@ public class LessonService {
     }
 
     @Transactional
-    public Lesson createLessonFromUpload(String courseId, CreateLessonFromUploadRequest request) {
-        Course course = this.courseRepository.findById(courseId)
-                .orElseThrow(() -> new EntityNotFoundException("Course not found: " + courseId));
+    public Lesson createLessonFromUpload(String courseId, CreateLessonFromUploadRequest request, AuthenticatedUser actor) {
+        Course course = this.courseAuthorizationService.requireCanManageCourse(actor, courseId);
 
         String materialId = switch (request.type()) {
             case TUTORIAL -> createTutorialMaterial(request);
@@ -134,18 +156,57 @@ public class LessonService {
                 material.sizeBytes());
     }
 
+    /** Public/student-safe lesson metadata that never leaks raw S3 URLs, YouTube links, or S3 paths. */
     @Transactional(readOnly = true)
-    public LessonWatchResponse getLessonWatch(String courseId, String lessonId, Long studentId) {
-        requireCourse(courseId);
-        this.enrollmentService.requireEnrollment(studentId, courseId);
-        return buildWatchResponse(courseId, lessonId);
+    public LessonDetailResponse getSafeLessonDetails(String courseId, String lessonId) {
+        Lesson lesson = getLessonByCourse(courseId, lessonId);
+        MaterialInfo material = resolveMaterial(lesson);
+        return LessonDetailResponse.from(
+                lesson,
+                null,
+                null,
+                material.contentType(),
+                material.sizeBytes());
     }
 
-    /** Teacher/admin material preview. Authorization is enforced by the controller. */
     @Transactional(readOnly = true)
-    public LessonWatchResponse getLessonPreview(String courseId, String lessonId) {
+    public LessonWatchResponse getLessonWatch(String courseId, String lessonId, AuthenticatedUser actor) {
         requireCourse(courseId);
-        return buildWatchResponse(courseId, lessonId);
+        this.enrollmentService.requireEnrollment(actor.phone(), courseId);
+        return buildProtectedWatchResponse(courseId, lessonId, actor, true);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Lesson> getLessonsByCourseForActor(String courseId, AuthenticatedUser actor) {
+        requireReadAccess(courseId, actor);
+        return getLessonsByCourse(courseId);
+    }
+
+    @Transactional(readOnly = true)
+    public LessonDetailResponse getLessonDetailsForActor(String courseId, String lessonId, AuthenticatedUser actor) {
+        requireReadAccess(courseId, actor);
+        if (actor.role() == Role.STUDENT) {
+            return getSafeLessonDetails(courseId, lessonId);
+        }
+        return getLessonDetails(courseId, lessonId);
+    }
+
+    private void requireReadAccess(String courseId, AuthenticatedUser actor) {
+        if (actor.role() == Role.ADMIN) {
+            requireCourse(courseId);
+        } else if (actor.role() == Role.TEACHER) {
+            this.courseAuthorizationService.requireCanManageCourse(actor, courseId);
+        } else {
+            requireCourse(courseId);
+            this.enrollmentService.requireEnrollment(actor.phone(), courseId);
+        }
+    }
+
+    /** Teacher/admin material preview. Enforces course ownership in the service layer. */
+    @Transactional(readOnly = true)
+    public LessonWatchResponse getLessonPreview(String courseId, String lessonId, AuthenticatedUser actor) {
+        this.courseAuthorizationService.requireCanManageCourse(actor, courseId);
+        return buildProtectedWatchResponse(courseId, lessonId, actor, false);
     }
 
     /**
@@ -154,10 +215,145 @@ public class LessonService {
     @Transactional(readOnly = true)
     public LessonWatchResponse getLessonWatchForTest(String courseId, String lessonId) {
         requireCourse(courseId);
-        return buildWatchResponse(courseId, lessonId);
+        return buildLegacyPresignedWatchResponse(courseId, lessonId);
     }
 
-    private LessonWatchResponse buildWatchResponse(String courseId, String lessonId) {
+    /**
+     * Streams protected S3 material bytes directly through the backend after verifying the
+     * user-bound stream token and active enrollment/ownership. Never exposes S3 presigned URLs.
+     */
+    @Transactional(readOnly = true)
+    public ProtectedMaterialStream openProtectedStream(
+            String courseId,
+            String lessonId,
+            String streamToken,
+            String rangeHeader,
+            AuthenticatedUser actor) {
+        this.streamTokenService.validateStreamToken(streamToken, actor.id(), courseId, lessonId);
+        requireReadAccess(courseId, actor);
+
+        Lesson lesson = getLessonByCourse(courseId, lessonId);
+        MaterialInfo material = resolveMaterial(lesson);
+        if (!StringUtils.hasText(material.objectKey())) {
+            throw new BadRequestException("Lesson material is not stored as a streamable file");
+        }
+
+        String bucket = this.awsProperties.s3().bucket();
+        long totalLength = resolveObjectSize(bucket, material.objectKey(), material.sizeBytes());
+        if (totalLength <= 0) {
+            throw new BadRequestException("Lesson material is empty");
+        }
+
+        String contentType = StringUtils.hasText(material.contentType())
+                ? material.contentType()
+                : "application/octet-stream";
+        boolean isMediaStream = lesson.getType() == LessonType.TUTORIAL
+                || contentType.toLowerCase().startsWith("video/")
+                || contentType.toLowerCase().startsWith("audio/");
+
+        long start = 0L;
+        long end = totalLength - 1L;
+        boolean partial = false;
+
+        if (StringUtils.hasText(rangeHeader)) {
+            Matcher matcher = BYTE_RANGE_PATTERN.matcher(rangeHeader.trim());
+            if (matcher.matches()) {
+                String startGroup = matcher.group(1);
+                String endGroup = matcher.group(2);
+                if (StringUtils.hasText(startGroup)) {
+                    start = Long.parseLong(startGroup);
+                    end = StringUtils.hasText(endGroup)
+                            ? Math.min(Long.parseLong(endGroup), totalLength - 1L)
+                            : totalLength - 1L;
+                } else if (StringUtils.hasText(endGroup)) {
+                    long suffixLength = Long.parseLong(endGroup);
+                    start = Math.max(0L, totalLength - suffixLength);
+                    end = totalLength - 1L;
+                }
+                if (start >= totalLength || start > end) {
+                    throw new RangeNotSatisfiableException(totalLength);
+                }
+                if (isMediaStream && !StringUtils.hasText(endGroup)) {
+                    end = Math.min(end, start + MAX_VIDEO_CHUNK_BYTES - 1L);
+                }
+                partial = true;
+            }
+        } else if (isMediaStream && totalLength > MAX_VIDEO_CHUNK_BYTES) {
+            // Even without a Range header, never dump an entire video in one unchunked response.
+            start = 0L;
+            end = MAX_VIDEO_CHUNK_BYTES - 1L;
+            partial = true;
+        }
+
+        GetObjectRequest.Builder getBuilder = GetObjectRequest.builder()
+                .bucket(bucket)
+                .key(material.objectKey());
+        if (partial) {
+            getBuilder.range("bytes=" + start + "-" + end);
+        }
+
+        ResponseInputStream<GetObjectResponse> objectStream = this.s3Client.getObject(getBuilder.build());
+        long contentLength = (end - start) + 1L;
+        return new ProtectedMaterialStream(
+                objectStream,
+                partial ? HttpStatus.PARTIAL_CONTENT : HttpStatus.OK,
+                contentType,
+                contentLength,
+                start,
+                end,
+                totalLength);
+    }
+
+    private long resolveObjectSize(String bucket, String objectKey, Long knownSize) {
+        if (knownSize != null && knownSize > 0) {
+            return knownSize;
+        }
+        HeadObjectResponse head = this.s3Client.headObject(HeadObjectRequest.builder()
+                .bucket(bucket)
+                .key(objectKey)
+                .build());
+        return head.contentLength() != null ? head.contentLength() : 0L;
+    }
+
+    private LessonWatchResponse buildProtectedWatchResponse(
+            String courseId,
+            String lessonId,
+            AuthenticatedUser actor,
+            boolean redactObjectKey) {
+        Lesson lesson = getLessonByCourse(courseId, lessonId);
+        MaterialInfo material = resolveMaterial(lesson);
+
+        if (!StringUtils.hasText(material.objectKey())) {
+            if (StringUtils.hasText(material.url())) {
+                return new LessonWatchResponse(
+                        lesson.getId(),
+                        lesson.getMaterialId(),
+                        null,
+                        material.url(),
+                        material.contentType(),
+                        material.sizeBytes(),
+                        0L);
+            }
+            throw new BadRequestException("Lesson material does not have an object key");
+        }
+
+        String token = this.streamTokenService.generateStreamToken(actor.id(), courseId, lessonId);
+        String streamUrl = "/api/v1/courses/" + courseId + "/lessons/" + lessonId + "/stream?st=" + token;
+        String safeObjectKey = redactObjectKey
+                ? (lesson.getType() == LessonType.TUTORIAL ? null : extractDisplayFileName(material.objectKey()))
+                : material.objectKey();
+
+        return new LessonWatchResponse(
+                lesson.getId(),
+                lesson.getMaterialId(),
+                safeObjectKey,
+                streamUrl,
+                material.contentType(),
+                material.sizeBytes(),
+                this.streamTokenService.getTtlSeconds());
+    }
+
+    private LessonWatchResponse buildLegacyPresignedWatchResponse(String courseId, String lessonId) {
         Lesson lesson = getLessonByCourse(courseId, lessonId);
         MaterialInfo material = resolveMaterial(lesson);
 
@@ -200,8 +396,38 @@ public class LessonService {
                 expiryMinutes * 60L);
     }
 
+    private String extractDisplayFileName(String objectKey) {
+        if (!StringUtils.hasText(objectKey)) return null;
+        int idx = objectKey.lastIndexOf('/');
+        return idx >= 0 ? objectKey.substring(idx + 1) : objectKey;
+    }
+
+    public record ProtectedMaterialStream(
+            ResponseInputStream<GetObjectResponse> stream,
+            HttpStatus status,
+            String contentType,
+            long contentLength,
+            long rangeStart,
+            long rangeEnd,
+            long totalLength) {
+    }
+
+    public static class RangeNotSatisfiableException extends RuntimeException {
+        private final long totalLength;
+
+        public RangeNotSatisfiableException(long totalLength) {
+            super("Requested range is not satisfiable");
+            this.totalLength = totalLength;
+        }
+
+        public long getTotalLength() {
+            return totalLength;
+        }
+    }
+
     @Transactional
-    public Lesson replaceTutorialUrl(String courseId, String lessonId, String url) {
+    public Lesson replaceTutorialUrl(String courseId, String lessonId, String url, AuthenticatedUser actor) {
+        this.courseAuthorizationService.requireCanManageCourse(actor, courseId);
         Lesson lesson = getLessonByCourse(courseId, lessonId);
         if (lesson.getType() != LessonType.TUTORIAL) throw new BadRequestException("Only tutorial lessons accept a video URL");
         String normalized = url == null ? "" : url.trim();
@@ -214,7 +440,8 @@ public class LessonService {
     }
 
     @Transactional
-    public Lesson updateLesson(String courseId, String lessonId, UpdateLessonRequest request) {
+    public Lesson updateLesson(String courseId, String lessonId, UpdateLessonRequest request, AuthenticatedUser actor) {
+        this.courseAuthorizationService.requireCanManageCourse(actor, courseId);
         Lesson lesson = getLessonByCourse(courseId, lessonId);
 
         if (request.name() != null) {
@@ -245,7 +472,8 @@ public class LessonService {
     }
 
     @Transactional
-    public void deleteLesson(String courseId, String lessonId) {
+    public void deleteLesson(String courseId, String lessonId, AuthenticatedUser actor) {
+        this.courseAuthorizationService.requireCanManageCourse(actor, courseId);
         Lesson lesson = getLessonByCourse(courseId, lessonId);
         this.lessonRepository.delete(lesson);
     }

@@ -8,7 +8,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { ACADEMIC_YEARS } from '../../../data/mock-data';
+import { ACADEMIC_YEARS } from '../../../shared/config/app-ui.config';
 import { AuthLayout } from '../../components/auth-layout/auth-layout';
 import { AuthService, SignupData } from '../../services/auth.service';
 
@@ -89,7 +89,7 @@ export class Signup {
       this.form.controls.phone.updateValueAndValidity();
     } catch (error) {
       this.inviteValid.set(false);
-      this.error.set(this.errorMessage(error, 'This teacher invitation is invalid or expired.'));
+      this.error.set(this.errorMessage(error, 'رابط دعوة المعلم غير صالح أو منتهي الصلاحية.'));
     } finally {
       this.inviteLoading.set(false);
     }
@@ -105,25 +105,25 @@ export class Signup {
     const c = this.form.controls.phone;
     if (!c.touched || c.valid) return null;
     return c.hasError('required')
-      ? 'Phone number is required.'
-      : 'Enter a valid Egyptian phone number.';
+      ? 'رقم الهاتف مطلوب.'
+      : 'أدخل رقم هاتف مصري صحيح.';
   }
   get yearError(): string | null {
     const c = this.form.controls.year;
-    return c.touched && c.invalid ? 'Select your year.' : null;
+    return c.touched && c.invalid ? 'يرجى اختيار الصف الدراسي.' : null;
   }
   get passwordError(): string | null {
     const c = this.form.controls.password;
     if (!c.touched || c.valid) return null;
     return c.hasError('required')
-      ? 'Password is required.'
-      : 'Password must be at least 8 characters.';
+      ? 'كلمة المرور مطلوبة.'
+      : 'يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.';
   }
   get confirmPasswordError(): string | null {
     const c = this.form.controls.confirmPassword;
     if (!c.touched) return null;
-    if (c.hasError('required')) return 'Confirm your password.';
-    return this.form.hasError('passwordMismatch') ? 'Passwords do not match.' : null;
+    if (c.hasError('required')) return 'يرجى تأكيد كلمة المرور.';
+    return this.form.hasError('passwordMismatch') ? 'كلمتا المرور غير متطابقتين.' : null;
   }
 
   async onSubmit(): Promise<void> {
@@ -137,7 +137,7 @@ export class Signup {
     const { firstName, lastName, phone, year, password } = values;
     if (this.token) {
       if (!this.inviteValid()) {
-        this.error.set('This invitation is not valid. Ask the administrator for a new link.');
+        this.error.set('رابط الدعوة غير صالح. يرجى طلب رابط جديد من الإدارة.');
         return;
       }
       try {
@@ -154,7 +154,7 @@ export class Signup {
           },
         });
       } catch (error) {
-        this.error.set(this.errorMessage(error, 'Could not send the verification code. Please try again.'));
+        this.error.set(this.errorMessage(error, 'تعذر إرسال رمز التحقق. يرجى المحاولة مرة أخرى.'));
       }
       return;
     }
@@ -167,14 +167,14 @@ export class Signup {
       });
     } catch (error) {
       this.error.set(
-        this.errorMessage(error, 'Could not send the verification code. Please try again.'),
+        this.errorMessage(error, 'تعذر إرسال رمز التحقق. يرجى المحاولة مرة أخرى.'),
       );
     }
   }
 
   private requiredError(name: 'firstName' | 'lastName'): string | null {
     const c = this.form.controls[name];
-    return c.touched && c.invalid ? 'This field is required.' : null;
+    return c.touched && c.invalid ? 'هذا الحقل مطلوب.' : null;
   }
   private errorMessage(error: unknown, fallback: string): string {
     const e = error as { error?: { detail?: string; message?: string } };

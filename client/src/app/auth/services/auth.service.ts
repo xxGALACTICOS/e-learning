@@ -43,8 +43,10 @@ const LEGACY_TOKEN_KEY = 'e-learning.token';
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly session = signal<AuthUser | null>(null);
+  private readonly sessionRestoredState = signal(false);
   readonly user = this.session.asReadonly();
   readonly isLoggedIn = computed(() => this.session() !== null);
+  readonly sessionRestored = this.sessionRestoredState.asReadonly();
 
   async sendOtp(phone: string, purpose: 'SIGNUP' | 'PASSWORD_RESET', inviteToken?: string): Promise<OtpSendResponse> {
     return firstValueFrom(this.http.post<OtpSendResponse>(`${API}/otp/send`, { phone, purpose, ...(inviteToken ? { inviteToken } : {}) }));
@@ -63,12 +65,26 @@ export class AuthService {
 
   async signup(data: SignupData, verificationToken: string): Promise<void> {
     const gradeValues: Record<string, string> = {
+      '3rd Primary': 'PRIMARY_3',
+      '4th Primary': 'PRIMARY_4',
+      '5th Primary': 'PRIMARY_5',
+      '6th Primary': 'PRIMARY_6',
       '1st Prep': 'PREP_1',
       '2nd Prep': 'PREP_2',
       '3rd Prep': 'PREP_3',
       '1st Secondary': 'SEC_1',
       '2nd Secondary': 'SEC_2',
       '3rd Secondary': 'SEC_3',
+      'الثالث الابتدائي': 'PRIMARY_3',
+      'الرابع الابتدائي': 'PRIMARY_4',
+      'الخامس الابتدائي': 'PRIMARY_5',
+      'السادس الابتدائي': 'PRIMARY_6',
+      'الأول الإعدادي': 'PREP_1',
+      'الثاني الإعدادي': 'PREP_2',
+      'الثالث الإعدادي': 'PREP_3',
+      'الأول الثانوي': 'SEC_1',
+      'الثاني الثانوي': 'SEC_2',
+      'الثالث الثانوي': 'SEC_3',
     };
     const response = await firstValueFrom(
       this.http.post<AuthResponse>(`${API}/register`, {
@@ -117,7 +133,14 @@ export class AuthService {
       this.setSession(response);
     } catch {
       this.session.set(null);
+    } finally {
+      this.sessionRestoredState.set(true);
     }
+  }
+
+  clearSession(): void {
+    this.session.set(null);
+    this.removeLegacyClientToken();
   }
 
   async resetPassword(
@@ -146,12 +169,16 @@ export class AuthService {
 
   private setSession(response: AuthResponse): void {
     const displayYears: Record<string, string> = {
-      PREP_1: '1st Prep',
-      PREP_2: '2nd Prep',
-      PREP_3: '3rd Prep',
-      SEC_1: '1st Secondary',
-      SEC_2: '2nd Secondary',
-      SEC_3: '3rd Secondary',
+      PRIMARY_3: 'الثالث الابتدائي',
+      PRIMARY_4: 'الرابع الابتدائي',
+      PRIMARY_5: 'الخامس الابتدائي',
+      PRIMARY_6: 'السادس الابتدائي',
+      PREP_1: 'الأول الإعدادي',
+      PREP_2: 'الثاني الإعدادي',
+      PREP_3: 'الثالث الإعدادي',
+      SEC_1: 'الأول الثانوي',
+      SEC_2: 'الثاني الثانوي',
+      SEC_3: 'الثالث الثانوي',
     };
     this.session.set({
       id: response.id,

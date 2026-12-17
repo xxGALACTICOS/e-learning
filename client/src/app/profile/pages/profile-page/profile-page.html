@@ -1,5 +1,5 @@
-<div class="min-h-screen bg-[#ecebfc] p-5">
-  <div class="mx-auto flex w-full max-w-[1240px] flex-col gap-5">
+<div class="min-h-screen bg-[#f5f7fc] px-4 py-6 sm:px-6 sm:py-8">
+  <div class="mx-auto flex w-full max-w-7xl flex-col gap-6 sm:gap-7">
     <app-profile-header
       class="block"
       [name]="displayName()"
@@ -8,7 +8,7 @@
       [phone]="phone()"
     />
 
-    <div class="grid grid-cols-1 gap-5 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-[250px_minmax(0,1fr)] lg:items-start lg:gap-6">
       <app-profile-sidebar
         class="block"
         [tabs]="tabs"
@@ -18,24 +18,50 @@
         (logout)="logout()"
       />
 
-      <section class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-7">
-        @switch (activeTab()) {
-          @case ('progress') {
-            <app-progress-panel
-              class="block"
-              [courses]="courseProgress"
-              [overallProgress]="overallProgress()"
-            />
-          }
-          @case ('grades') {
-            <app-grades-panel class="block" [rows]="gradeRows" [averageGrade]="averageGrade()" />
-          }
-          @case ('personal') {
-            <app-personal-panel
-              class="block"
-              [fields]="personalFields()"
-              [isLoggedIn]="isLoggedIn()"
-            />
+      <section class="min-w-0 rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-[0_16px_48px_rgba(20,33,61,.06)] sm:p-7 lg:p-8">
+        @if (loading()) {
+          <div role="status" class="flex flex-col gap-4 py-8">
+            <div class="h-6 w-48 animate-pulse rounded bg-gray-100"></div>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div class="h-24 animate-pulse rounded-xl bg-gray-100"></div>
+              <div class="h-24 animate-pulse rounded-xl bg-gray-100"></div>
+            </div>
+            <div class="h-32 animate-pulse rounded-xl bg-gray-100"></div>
+          </div>
+        } @else if (error(); as message) {
+          <div role="alert" class="rounded-xl border border-rose-200 bg-rose-50 p-6 text-center">
+            <p class="text-sm font-semibold text-rose-700">{{ message }}</p>
+            <button
+              type="button"
+              (click)="refresh()"
+              class="mt-4 inline-flex cursor-pointer items-center rounded-full bg-[#4378ea] px-5 py-2 text-xs font-bold text-white hover:bg-[#3465d4]"
+            >
+              حاول مرة أخرى
+            </button>
+          </div>
+        } @else {
+          @switch (activeTab()) {
+            @case ('progress') {
+              <app-progress-panel
+                class="block"
+                [courses]="courseProgress()"
+                [overallProgress]="overallProgress()"
+                [analytics]="analytics()"
+              />
+            }
+            @case ('homeworks') {
+              <app-homeworks-panel class="block" [homeworks]="homeworkRows()" />
+            }
+            @case ('grades') {
+              <app-grades-panel class="block" [rows]="gradeRows()" [averageGrade]="averageGrade()" />
+            }
+            @case ('personal') {
+              <app-personal-panel
+                class="block"
+                [fields]="personalFields()"
+                [isLoggedIn]="isLoggedIn()"
+              />
+            }
           }
         }
       </section>

@@ -78,6 +78,7 @@ public class Lesson {
                 this.position = position;
                 this.materialId = materialId;
                 this.course = course;
+                this.courseId = course == null ? null : course.getId();
         }
 
         public Lesson(String id, String name, String description, LessonType type, Section section, Integer position,
@@ -156,10 +157,11 @@ public class Lesson {
 
         public void setCourse(Course course) {
                 this.course = course;
+                this.courseId = course == null ? null : course.getId();
         }
 
         public String getCourseId() {
-                return courseId;
+                return courseId != null ? courseId : (course == null ? null : course.getId());
         }
 
         public LocalDateTime getCreatedAt() {

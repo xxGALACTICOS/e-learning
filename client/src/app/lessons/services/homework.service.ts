@@ -1,77 +1,99 @@
-import { Injectable, signal } from '@angular/core';
-import { HomeworkSubmission, HomeworkUploadInput } from '../models/homework.model';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable, catchError, of, tap, throwError } from 'rxjs';
+import { ApiGrade } from '../../courses/api/course-api.models';
+import { StudentLearningService } from '../../courses/api/student-learning.service';
 
-function formatTimestamp(date = new Date()): string {
-  const day = date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: '2-digit',
-    year: 'numeric',
-  });
-  const time = date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+export type ApiHomeworkSubmissionStatus = 'SUBMITTED' | 'GRADED';
 
-  return `${day} · ${time}`;
+export interface ApiHomeworkSubmission {
+  id: string;
+  courseId: string;
+  courseName: string;
+  sectionName: string | null;
+  lessonId: string;
+  lessonName: string;
+  studentId: number;
+  studentName: string;
+  studentYear: ApiGrade;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  downloadUrl: string;
+  status: ApiHomeworkSubmissionStatus;
+  score: number | null;
+  maxScore: number;
+  feedback: string | null;
+  submittedAt: string;
+  gradedAt: string | null;
 }
 
-function submissionId(): string {
-  return `hw-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+export interface GradeHomeworkInput {
+  score: number;
+  maxScore?: number;
+  feedback: string;
 }
 
+/** Persistent API service for student homework submissions and instructor grading. */
 @Injectable({
   providedIn: 'root',
 })
 export class HomeworkService {
-  private readonly submissionsState = signal<HomeworkSubmission[]>([]);
+  private readonly http = inject(HttpClient);
+  private readonly learning = inject(StudentLearningService);
 
-  readonly submissions = this.submissionsState.asReadonly();
-
-  findForStudent(lessonId: string, studentName: string): HomeworkSubmission | undefined {
-    return this.submissionsState().find(
-      (item) => item.lessonId === lessonId && item.studentName === studentName,
-    );
+  getMySubmission(lessonId: string): Observable<ApiHomeworkSubmission | null> {
+    return this.http
+      .get<ApiHomeworkSubmission>(
+        `/api/v1/lessons/${encodeURIComponent(lessonId)}/homework/submission/me`,
+      )
+      .pipe(
+        catchError((error: unknown) => {
+          if (error instanceof HttpErrorResponse && error.status === 404) {
+            return of(null);
+          }
+          return throwError(() => error);
+        }),
+      );
   }
 
-  upload(input: HomeworkUploadInput): HomeworkSubmission {
-    const existing = this.findForStudent(input.lessonId, input.studentName);
-    const submission: HomeworkSubmission = {
-      ...input,
-      id: existing?.id ?? submissionId(),
-      submittedAt: formatTimestamp(),
-      status: 'Pending',
-      score: null,
-      feedback: '',
-    };
-
-    this.submissionsState.update((list) =>
-      existing
-        ? list.map((item) => (item.id === existing.id ? submission : item))
-        : [submission, ...list],
-    );
-
-    return submission;
+  uploadSubmission(lessonId: string, file: File): Observable<ApiHomeworkSubmission> {
+    const body = new FormData();
+    body.append('file', file, file.name);
+    return this.http
+      .post<ApiHomeworkSubmission>(
+        `/api/v1/lessons/${encodeURIComponent(lessonId)}/homework/submission`,
+        body,
+      )
+      .pipe(tap(() => this.learning.notifyActivity()));
   }
 
-  remove(submissionId: string): boolean {
-    const exists = this.submissionsState().some((item) => item.id === submissionId);
-    if (!exists) return false;
-
-    this.submissionsState.update((list) => list.filter((item) => item.id !== submissionId));
-    return true;
+  deleteMySubmission(lessonId: string): Observable<void> {
+    return this.http
+      .delete<void>(`/api/v1/lessons/${encodeURIComponent(lessonId)}/homework/submission/me`)
+      .pipe(tap(() => this.learning.notifyActivity()));
   }
 
-  grade(submissionId: string, score: number, feedback: string): boolean {
-    const target = this.submissionsState().find((item) => item.id === submissionId);
-    if (!target) return false;
+  listInstructorSubmissions(
+    filters: { courseId?: string; status?: ApiHomeworkSubmissionStatus } = {},
+  ): Observable<ApiHomeworkSubmission[]> {
+    let params = new HttpParams();
+    if (filters.courseId && filters.courseId !== 'all') {
+      params = params.set('courseId', filters.courseId);
+    }
+    if (filters.status) {
+      params = params.set('status', filters.status);
+    }
+    return this.http.get<ApiHomeworkSubmission[]>('/api/v1/homework-submissions', { params });
+  }
 
-    const bounded = Math.min(target.maxScore, Math.max(0, Math.round(score)));
-
-    this.submissionsState.update((list) =>
-      list.map((item) =>
-        item.id === submissionId
-          ? { ...item, score: bounded, feedback: feedback.trim(), status: 'Graded' }
-          : item,
-      ),
+  gradeSubmission(
+    submissionId: string,
+    input: GradeHomeworkInput,
+  ): Observable<ApiHomeworkSubmission> {
+    return this.http.patch<ApiHomeworkSubmission>(
+      `/api/v1/homework-submissions/${encodeURIComponent(submissionId)}/grade`,
+      input,
     );
-
-    return true;
   }
 }

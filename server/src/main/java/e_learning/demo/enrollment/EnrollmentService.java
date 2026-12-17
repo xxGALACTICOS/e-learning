@@ -2,6 +2,8 @@ package e_learning.demo.enrollment;
 
 import e_learning.demo.Course.Course;
 import e_learning.demo.Course.CourseRepository;
+import e_learning.demo.Course.CourseStatus;
+import e_learning.demo.common.BadRequestException;
 import e_learning.demo.student.Student;
 import e_learning.demo.student.StudentService;
 import e_learning.demo.common.ConflictException;
@@ -27,6 +29,9 @@ public class EnrollmentService {
         Student student = getStudent(phone);
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new EntityNotFoundException("Course not found: " + courseId));
+        if (course.getStatus() != CourseStatus.PUBLISHED) {
+            throw new BadRequestException("This course is not currently open for enrollment.");
+        }
         if (enrollmentRepository.existsByStudent_IdAndCourse_Id(student.getId(), courseId)) {
             throw new ConflictException("Student is already enrolled in this course.");
         }

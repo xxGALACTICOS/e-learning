@@ -97,4 +97,20 @@ describe('InstructorCourseStore', () => {
     http.expectOne('/api/v1/courses/course-1').flush(emptyCourse);
     expect(store.courseState('course-1')).toBe('ready');
   });
+
+  it('persists publication status transitions via PATCH /api/v1/courses/:id/status', () => {
+    store.loadCourse('course-1');
+    http.expectOne('/api/v1/courses/course-1').flush({ ...emptyCourse, status: 'DRAFT' });
+    expect(cache.getCourseById('course-1')?.status).toBe('Draft');
+
+    let updatedStatus: string | undefined;
+    store.updateCourseStatus('course-1', 'Published').subscribe((c) => (updatedStatus = c.status));
+    const req = http.expectOne('/api/v1/courses/course-1/status');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ status: 'PUBLISHED' });
+    req.flush({ ...emptyCourse, status: 'PUBLISHED' });
+
+    expect(updatedStatus).toBe('Published');
+    expect(cache.getCourseById('course-1')?.status).toBe('Published');
+  });
 });

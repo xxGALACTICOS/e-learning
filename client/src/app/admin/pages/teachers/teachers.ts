@@ -21,6 +21,8 @@ export class Teachers {
   showDeleteDialog = false;
   selectedTeacher: AdminTeacher | null = null;
   readonly saving = signal(false);
+  readonly actionMessage = signal('');
+  readonly actionError = signal('');
   error = '';
   inviteUrl = '';
   inviteExpiresAt = '';
@@ -44,6 +46,25 @@ export class Teachers {
     );
   });
   readonly pagedTeachers = computed(() => this.filteredTeachers().slice(this.page() * 10, this.page() * 10 + 10));
+
+  subjectLabel(subject: string | null | undefined): string {
+    switch (subject) {
+      case 'MATHEMATICS': return 'الرياضيات';
+      case 'ARABIC': return 'اللغة العربية';
+      case 'ENGLISH': return 'اللغة الإنجليزية';
+      case 'SCIENCE': return 'العلوم';
+      case 'SOCIAL_STUDIES': return 'الدراسات الاجتماعية';
+      default: return subject || '—';
+    }
+  }
+
+  statusLabel(status: AdminTeacher['status']): string {
+    switch (status) {
+      case 'PENDING': return 'قيد المراجعة';
+      case 'APPROVED': return 'معتمد';
+      case 'REJECTED': return 'مرفوض';
+    }
+  }
 
   openAddDialog() {
     this.selectedTeacher = null;
@@ -82,7 +103,7 @@ export class Teachers {
     this.error = '';
     if (this.teacherForm.invalid) {
       this.teacherForm.markAllAsTouched();
-      this.error = 'Please enter all required fields correctly.';
+      this.error = 'يرجى إدخال جميع الحقول المطلوبة بشكل صحيح.';
       return;
     }
     const form = this.teacherForm.getRawValue();
@@ -104,7 +125,7 @@ export class Teachers {
           note: form.bio.trim() || undefined,
         });
         if (!invite.signupUrl || !invite.token) {
-          throw new Error('The server created no usable invitation link. Check the API response and APP_FRONTEND_BASE_URL configuration.');
+          throw new Error('لم يتمكن الخادم من إنشاء رابط دعوة صالح. يرجى مراجعة إعدادات النظام.');
         }
         this.inviteUrl = invite.signupUrl;
         this.inviteExpiresAt = invite.expiresAt;
@@ -115,7 +136,7 @@ export class Teachers {
         this.selectedTeacher = null;
       }
     } catch (error) {
-      this.error = this.errorMessage(error, 'Could not save teacher.');
+      this.error = this.errorMessage(error, 'تعذر حفظ بيانات المعلم.');
     } finally { this.saving.set(false); }
   }
 
@@ -125,7 +146,26 @@ export class Teachers {
       await navigator.clipboard.writeText(this.inviteUrl);
       this.inviteCopied = true;
     } catch {
-      this.error = 'Could not copy automatically. Select and copy the link manually.';
+      this.error = 'تعذر النسخ تلقائياً. يرجى تحديد الرابط ونسخه يدوياً.';
+    }
+  }
+
+  async reviewTeacher(teacher: AdminTeacher, decision: 'approve' | 'reject') {
+    this.actionMessage.set('');
+    this.actionError.set('');
+    this.saving.set(true);
+    try {
+      if (decision === 'approve') {
+        await this.adminService.approveTeacher(teacher.id);
+        this.actionMessage.set(`تم اعتماد المعلم ${teacher.firstName} ${teacher.lastName}.`);
+      } else {
+        await this.adminService.rejectTeacher(teacher.id);
+        this.actionMessage.set(`تم رفض طلب المعلم ${teacher.firstName} ${teacher.lastName}.`);
+      }
+    } catch (error) {
+      this.actionError.set(this.errorMessage(error, 'تعذر تحديث حالة اعتماد المعلم.'));
+    } finally {
+      this.saving.set(false);
     }
   }
 
@@ -144,7 +184,7 @@ export class Teachers {
       this.selectedTeacher = null;
       this.page.set(0);
     } catch (error) {
-      this.error = this.errorMessage(error, 'Could not delete teacher.');
+      this.error = this.errorMessage(error, 'تعذر حذف المعلم.');
     } finally { this.saving.set(false); }
   }
 

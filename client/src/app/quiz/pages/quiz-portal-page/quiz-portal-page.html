@@ -3,15 +3,15 @@
     <div
       class="mx-auto grid w-full max-w-[1240px] grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:grid-cols-3 sm:px-6 lg:px-8"
     >
-      <a routerLink="/" class="flex shrink-0 items-center" aria-label="Edumate home">
-        <img src="/images/Logo.svg" alt="Edumate" class="h-8 w-auto max-w-[132px] object-contain" />
+      <a routerLink="/" class="flex shrink-0 items-center" aria-label="الصفحة الرئيسية corex64">
+        <img src="/images/Logo.svg" alt="corex64" class="h-8 w-auto max-w-[132px] object-contain" />
       </a>
 
       <div class="flex justify-end sm:justify-center">
         <div
-          class="flex shrink-0 items-center gap-2 rounded-full border border-[#e3eaf4] bg-[#f8faff] py-1 pl-1.5 pr-2.5"
+          class="flex shrink-0 items-center gap-2 rounded-full border border-[#e3eaf4] bg-[#f8faff] py-1 ps-1.5 pe-2.5"
           [attr.aria-label]="
-            timerStatusLabel() + ': ' + timeLabel() + (mode() === 'student' ? ' remaining' : '')
+            timerStatusLabel() + ': ' + timeLabel() + (mode() === 'student' ? ' متبقٍ' : '')
           "
         >
           <span class="relative flex size-7 shrink-0 items-center justify-center text-[#4378ea]">
@@ -40,28 +40,29 @@
             <p class="text-[9px] font-semibold text-[#9aa7ba]">
               {{ timerStatusLabel() }}
             </p>
-            <p class="mt-1 text-sm font-extrabold tabular-nums" [class]="timerToneClass()">
+            <p dir="ltr" class="mt-1 text-sm font-extrabold tabular-nums" [class]="timerToneClass()">
               {{ timeLabel() }}
             </p>
           </div>
           @if (mode() === 'instructor') {
-            <label class="flex items-center gap-1 border-l border-[#e3eaf4] pl-2">
+            <label class="flex items-center gap-1 border-s border-[#e3eaf4] ps-2">
               <input
                 type="number"
+                dir="ltr"
                 min="1"
                 max="180"
                 [value]="durationMinutes()"
-                aria-label="Quiz duration in minutes"
+                aria-label="مدة الاختبار بالدقائق"
                 class="w-9 bg-transparent text-center text-xs font-bold text-[#263650] outline-none"
                 (change)="setDurationMinutes($any($event.target).value)"
               />
-              <span class="text-[9px] font-bold text-[#9aa7ba]">min</span>
+              <span class="text-[9px] font-bold text-[#9aa7ba]">دقيقة</span>
             </label>
           }
         </div>
       </div>
 
-      <div class="col-span-2 min-w-0 text-right sm:col-span-1">
+      <div class="col-span-2 min-w-0 text-end sm:col-span-1">
         <h1 class="truncate text-sm font-extrabold text-[#263650]">{{ quiz().title }}</h1>
         <p class="truncate text-[11px] font-medium text-[#9aa7ba]">{{ quiz().courseTitle }}</p>
       </div>
@@ -74,47 +75,47 @@
         <span>{{ quiz().courseTitle }}</span>
         <span class="size-1 rounded-full bg-[#cbd7e9]"></span>
         <span
-          >{{ questions().length }} {{ questions().length === 1 ? 'question' : 'questions' }}</span
+          >{{ questions().length }} {{ questions().length === 1 ? 'سؤال' : 'أسئلة' }}</span
         >
         <span class="size-1 rounded-full bg-[#cbd7e9]"></span>
-        <span>{{ totalPoints() }} {{ totalPoints() === 1 ? 'point' : 'points' }}</span>
+        <span>{{ totalPoints() }} {{ totalPoints() === 1 ? 'درجة' : 'درجات' }}</span>
       </p>
 
       <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-        <div
-          class="flex rounded-full border border-[#e3eaf4] bg-[#f6f8fc] p-1"
-          role="group"
-          aria-label="Switch quiz view"
-        >
-          <a
-            routerLink="/quiz/instructor"
-            [class]="modeTabClass('instructor')"
-            [attr.aria-current]="mode() === 'instructor' ? 'page' : null"
-          >
-            Instructor
-          </a>
-          <a
-            routerLink="/quiz/student"
-            [class]="modeTabClass('student')"
-            [attr.aria-current]="mode() === 'student' ? 'page' : null"
-          >
-            Student
-          </a>
-        </div>
-
-        @if (mode() === 'instructor') {
+        @if (mode() === 'instructor' && hasQuizContext()) {
           <button
             type="button"
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#4378ea] px-4 py-2 text-xs font-bold text-white shadow-[0_10px_24px_-14px_rgba(67,120,234,0.9)] transition-colors hover:bg-[#2f60ca]"
+            [disabled]="saving() || loading()"
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#4378ea] px-4 py-2 text-xs font-bold text-white shadow-[0_10px_24px_-14px_rgba(67,120,234,0.9)] transition-colors hover:bg-[#2f60ca] disabled:opacity-60"
             (click)="saveQuiz()"
           >
             <ng-icon [name]="saved() ? 'heroCheckMicro' : 'heroPencilSquareMicro'" class="size-4" />
-            {{ saved() ? 'Saved' : 'Save quiz' }}
+            {{ saving() ? 'جارٍ الحفظ...' : saved() ? 'تم الحفظ' : 'حفظ الاختبار' }}
           </button>
         }
       </div>
     </div>
 
-    <app-quiz-workspace [mode]="mode()" [backLink]="backLink()" />
+    @if (errorMessage(); as err) {
+      <p class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+        {{ err }}
+      </p>
+    }
+
+    @if (!hasQuizContext()) {
+      <div class="rounded-2xl border border-[#e7ecf4] bg-white p-8 text-center text-sm text-[#64748b]">
+        @if (mode() === 'instructor') {
+          اختر درس اختبار من داخل <a routerLink="/instructor-portal/courses" class="font-bold text-[#4378ea] underline">لوحة المعلّم</a> لتعديل الأسئلة وحفظها.
+        } @else {
+          افتح اختبارًا من صفحة كورس مشترك به للبدء وحفظ نتيجتك.
+        }
+      </div>
+    } @else if (loading()) {
+      <div class="rounded-2xl border border-[#e7ecf4] bg-white p-8 text-center text-sm text-[#64748b]">
+        جارٍ تحميل الاختبار...
+      </div>
+    } @else {
+      <app-quiz-workspace [mode]="mode()" [backLink]="backLink()" />
+    }
   </main>
 </div>

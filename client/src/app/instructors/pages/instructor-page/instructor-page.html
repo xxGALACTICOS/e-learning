@@ -1,21 +1,115 @@
-<div class="bg-[#ecebfc] min-h-screen">
-    <app-instructor-hero
-        [instructor]="instructor()"
-        [instructorDetails]="instructorDetails()"
-    />
-    <div class="mx-5 mt-5 rounded-2xl border border-gray-300 bg-white px-5 pb-10 pt-6">
-        <h1 class="mb-8 text-[clamp(1.25rem,2.4vw,1.5rem)]">Instructor's Courses</h1>
-        <div class="mx-auto grid w-full max-w-[1240px] grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
-            @for (course of courses; track course.id) {
-                <app-course-card
-                    class="block h-full"
-                    [id]="course.id"
-                    [image]="course.image"
-                    [title]="course.title"
-                    [instructor]="course.instructor"
-                    [year]="course.year"
-                />
-            }
-        </div>
+<div class="min-h-screen bg-[#f5f7fc] pb-16">
+  @if (status() === 'loading') {
+    <div class="mx-auto max-w-6xl px-5 py-16">
+      <div class="h-80 animate-pulse rounded-[2rem] bg-white shadow-sm"></div>
+      <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        @for (i of [1, 2, 3]; track i) {
+          <div class="h-96 animate-pulse rounded-[2rem] bg-white shadow-sm"></div>
+        }
+      </div>
     </div>
+  } @else if (status() === 'not-found') {
+    <div class="mx-auto max-w-lg px-6 py-24 text-center">
+      <h1 class="text-2xl font-black text-[#14213d]">المعلم غير موجود</h1>
+      <p class="mt-2 text-sm leading-7 text-slate-500">
+        ملف هذا المعلم غير موجود أو لم يعد متاحاً حالياً.
+      </p>
+      <a
+        routerLink="/"
+        class="mt-6 inline-flex rounded-full bg-[#4378ea] px-6 py-3 text-xs font-extrabold text-white hover:bg-[#2f60ca]"
+      >
+        → العودة للرئيسية
+      </a>
+    </div>
+  } @else if (status() === 'error') {
+    <div class="mx-auto max-w-lg px-6 py-24 text-center">
+      <h1 class="text-2xl font-black text-[#14213d]">تعذر تحميل بيانات المعلم</h1>
+      <p class="mt-2 text-sm leading-7 text-slate-500">
+        حدث خطأ أثناء تحميل ملف المعلم. يرجى المحاولة مرة أخرى.
+      </p>
+      <button
+        type="button"
+        class="mt-6 cursor-pointer rounded-full bg-[#4378ea] px-6 py-3 text-xs font-extrabold text-white hover:bg-[#2f60ca]"
+        (click)="retry()"
+      >
+        إعادة المحاولة
+      </button>
+    </div>
+  } @else if (instructor(); as teacher) {
+    <div class="bg-[#ecebfc] pb-4">
+      <div class="mx-auto max-w-7xl px-5 pt-5">
+        <a
+          routerLink="/"
+          fragment="teachers"
+          class="inline-flex items-center gap-2 rounded-full bg-white/80 px-4 py-2 text-xs font-bold text-[#263650] shadow-sm backdrop-blur transition hover:bg-white hover:text-[#4378ea]"
+        >
+          → العودة إلى جميع المعلمين
+        </a>
+      </div>
+      <app-instructor-hero
+        [instructor]="teacher"
+        [instructorDetails]="instructorDetails()"
+      />
+    </div>
+
+    <div class="mx-auto -mt-4 max-w-7xl px-5">
+      <div class="grid gap-4 rounded-[2rem] border border-slate-200/80 bg-white p-5 shadow-[0_14px_45px_rgba(15,23,42,.06)] sm:grid-cols-3 sm:p-6">
+        <div class="rounded-2xl bg-[#f5f7fc] px-5 py-4">
+          <p class="text-[11px] font-extrabold text-slate-400">التخصص الدراسي</p>
+          <p class="mt-1.5 text-lg font-black text-[#14213d]">{{ subjectLabel() }}</p>
+        </div>
+        <div class="rounded-2xl bg-[#f5f7fc] px-5 py-4">
+          <p class="text-[11px] font-extrabold text-slate-400">الكورسات المنشورة</p>
+          <p class="mt-1.5 text-lg font-black text-[#14213d]">
+            {{ courses().length }} {{ courses().length === 1 ? 'كورس' : 'كورسات' }}
+          </p>
+        </div>
+        <div class="rounded-2xl bg-[#f5f7fc] px-5 py-4">
+          <p class="text-[11px] font-extrabold text-slate-400">الصفوف الدراسية</p>
+          <p class="mt-1.5 truncate text-lg font-black text-[#14213d]">
+            {{ gradesTaught().length ? gradesTaught().join(' · ') : 'جميع المراحل' }}
+          </p>
+        </div>
+      </div>
+
+      <section class="mt-10">
+        <div class="mb-7 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p class="text-xs font-extrabold text-blue-600">مكتبة الكورسات</p>
+            <h2 class="mt-2 text-2xl font-black tracking-tight text-[#14213d] sm:text-3xl">
+              كورسات {{ teacher.name }}
+            </h2>
+          </div>
+          <span class="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600">
+            {{ courses().length }} {{ courses().length === 1 ? 'كورس منشور' : 'كورسات منشورة' }}
+          </span>
+        </div>
+
+        @if (courses().length > 0) {
+          <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            @for (course of courses(); track course.id) {
+              <app-course-card
+                class="block h-full"
+                [id]="course.id"
+                [image]="course.image"
+                [title]="course.title"
+                [description]="course.description"
+                [subject]="course.subject"
+                [price]="course.price"
+                [instructor]="course.instructor"
+                [year]="course.year"
+              />
+            }
+          </div>
+        } @else {
+          <div class="rounded-[2rem] border border-dashed border-slate-300 bg-white p-12 text-center">
+            <p class="font-bold text-[#14213d]">لا توجد كورسات منشورة حالياً</p>
+            <p class="mt-2 text-sm text-slate-500">
+              لم يقم هذا المعلم بنشر كورسات بعد. تفقّد الصفحة قريباً!
+            </p>
+          </div>
+        }
+      </section>
+    </div>
+  }
 </div>
