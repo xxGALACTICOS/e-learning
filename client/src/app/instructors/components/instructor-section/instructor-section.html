@@ -1,111 +1,106 @@
-<section id="teachers" class="relative isolate bg-white px-5 py-16 sm:py-20">
-  <div class="mx-auto w-full max-w-7xl">
-    <div class="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-      <div>
-        <p class="text-xs font-extrabold tracking-wide text-blue-600">
-          نخبة من المعلمين
-        </p>
-        <h2 class="mt-2 text-2xl font-black tracking-tight text-[#14213d] sm:text-4xl">
-          تعلّم مع <span class="text-blue-600">أفضل المعلمين المتخصصين.</span>
-        </h2>
-        <p class="mt-2 max-w-2xl text-sm leading-7 text-slate-500">
-          تعرّف على خبرات كل معلم وتخصصه الدراسي واستعرض جميع كورساته المنشورة.
-        </p>
-      </div>
-      @if (!loading() && !loadError() && instructors().length > 0) {
-        <span class="inline-flex self-start rounded-full border border-slate-200 bg-[#f5f7fc] px-4 py-2 text-xs font-bold text-slate-600 sm:self-auto">
-          {{ instructors().length }} {{ instructors().length === 1 ? 'معلم' : 'معلمين' }}
-        </span>
-      }
-    </div>
+<div id="teachers" class="mt-8 flex flex-col">
+  <h2 class="text-center text-[clamp(1.25rem,2.4vw,1.75rem)] font-bold text-[#263650]">
+    تعرّف على <span class="text-[#4378ea] underline">نخبة المعلمين في مصر</span>
+  </h2>
 
+  <section class="select-none px-5 py-10 sm:py-12 lg:py-14">
     @if (loading()) {
-      <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        @for (i of [1, 2, 3]; track i) {
-          <div class="h-80 animate-pulse rounded-[2rem] border border-slate-100 bg-[#f5f7fc]"></div>
-        }
-      </div>
+      <p class="text-center text-sm text-[#6b7280]">جاري تحميل قائمة المعلمين...</p>
     } @else if (loadError()) {
-      <div class="rounded-3xl border border-rose-100 bg-[#f5f7fc] p-8 text-center">
-        <p class="text-sm font-semibold text-rose-700">تعذر تحميل قائمة المعلمين حالياً.</p>
+      <div class="mx-auto max-w-md text-center">
+        <p class="text-sm text-[#6b7280]">تعذر تحميل قائمة المعلمين حالياً.</p>
         <button
           type="button"
           (click)="load()"
-          class="mt-4 cursor-pointer rounded-full bg-[#14213d] px-6 py-2.5 text-xs font-bold text-white hover:bg-blue-700"
+          class="mt-3 cursor-pointer rounded-xl bg-[#4378ea] px-5 py-2 text-xs font-bold text-white transition hover:bg-[#2f60ca]"
         >
           حاول مرة أخرى
         </button>
       </div>
     } @else if (instructors().length === 0) {
-      <div class="rounded-3xl border border-dashed border-slate-300 bg-[#f5f7fc] p-12 text-center">
-        <p class="font-bold text-[#14213d]">دليل المعلمين قيد التجهيز.</p>
-        <p class="mt-2 text-sm text-slate-500">سيظهر المعلمون المعتمدون هنا فور انضمامهم للمنصة.</p>
-      </div>
+      <p class="text-center text-sm text-[#6b7280]">لا يوجد معلمون معتمدون متاحون حالياً.</p>
     } @else {
-      <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        @for (instructor of instructors(); track instructor.id) {
-          <a
-            [routerLink]="['/instructor', instructor.id]"
-            class="group relative flex h-full flex-col overflow-hidden rounded-[2rem] border border-slate-200/80 bg-white shadow-[0_12px_40px_rgba(15,23,42,.06)] transition duration-300 hover:-translate-y-1.5 hover:border-blue-200 hover:shadow-[0_26px_65px_rgba(37,99,235,.14)] focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-blue-300"
+      <div
+        class="mx-auto grid w-full max-w-[1240px] grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-[clamp(.5rem,2vw,1.5rem)]"
+      >
+        <button
+          type="button"
+          class="grid size-[clamp(32px,4vw,44px)] cursor-pointer place-items-center rounded-full border border-[#dce3ed] bg-white text-[#263650] transition-colors duration-[160ms] hover:border-[#4378ea] hover:bg-[#4378ea] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[#a9c1ff] focus-visible:outline-offset-[3px]"
+          (click)="showPrevious()"
+          aria-label="المعلمون السابقون"
+        >
+          <svg
+            class="aspect-square w-2/5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
           >
-            <div class="relative h-28 bg-gradient-to-br p-5" [class]="instructor.accentGradient">
-              <div aria-hidden="true" class="absolute -left-8 -top-10 size-36 rounded-full border-[20px] border-white/10"></div>
-              <div class="relative flex items-center justify-between gap-2">
-                <span class="rounded-full border border-white/20 bg-white/15 px-3 py-1 text-[11px] font-extrabold text-white backdrop-blur-md">
-                  {{ instructor.subjectLabel }}
-                </span>
-                <span class="rounded-full bg-[#101b35]/40 px-3 py-1 text-[11px] font-bold text-white/90 backdrop-blur-md">
-                  {{ instructor.publishedCourseCount }}
-                  {{ instructor.publishedCourseCount === 1 ? 'كورس' : 'كورسات' }}
-                </span>
-              </div>
-            </div>
+            <path d="m9 18 6-6-6-6" />
+          </svg>
+        </button>
 
-            <div class="relative flex flex-1 flex-col px-6 pb-6 pt-0">
-              <div class="-mt-11 mb-4 flex items-end justify-between">
+        <swiper-container
+          #instructorSwiper
+          class="w-full overflow-hidden"
+          slides-per-view="1.7"
+          space-between="12"
+          breakpoints='{"560":{"slidesPerView":3,"spaceBetween":16},"800":{"slidesPerView":5,"spaceBetween":15},"1100":{"slidesPerView":6,"spaceBetween":24}}'
+        >
+          @for (instructor of instructors(); track instructor.id) {
+            <swiper-slide class="h-auto">
+              <a
+                [routerLink]="['/instructor', instructor.id]"
+                class="group flex flex-col items-center gap-[.75rem] px-0 pb-2 pt-1"
+              >
                 @if (instructor.image) {
                   <img
+                    class="aspect-square w-[clamp(76px,9vw,112px)] cursor-pointer rounded-full border-4 border-white object-cover shadow-[0_3px_14px_rgb(23_36_59_/_12%)] transition-transform duration-200 group-hover:scale-105"
                     [src]="instructor.image"
                     [alt]="instructor.name"
                     loading="lazy"
-                    class="size-20 rounded-2xl border-4 border-white object-cover shadow-md transition duration-300 group-hover:scale-105"
                   />
                 } @else {
                   <div
-                    class="grid size-20 place-items-center rounded-2xl border-4 border-white bg-[#e8efff] text-2xl font-black text-[#4378ea] shadow-md transition duration-300 group-hover:scale-105"
+                    class="grid aspect-square w-[clamp(76px,9vw,112px)] place-items-center rounded-full border-4 border-white bg-[#f5f7ff] text-2xl font-extrabold text-[#4378ea] shadow-[0_3px_14px_rgb(23_36_59_/_12%)] transition-transform duration-200 group-hover:scale-105"
                   >
                     {{ instructor.initials }}
                   </div>
                 }
-                <span class="grid size-10 place-items-center rounded-full bg-blue-50 text-blue-700 transition group-hover:bg-blue-600 group-hover:text-white">
-                  ↖
-                </span>
-              </div>
+                <div class="text-center">
+                  <h3 class="m-0 text-[.95rem] font-bold text-[#263650] transition-colors group-hover:text-[#4378ea]">
+                    {{ instructor.name }}
+                  </h3>
+                  <p class="mt-0.5 text-xs font-medium text-[#6b7280]">
+                    {{ instructor.subjectLabel }}
+                  </p>
+                </div>
+              </a>
+            </swiper-slide>
+          }
+        </swiper-container>
 
-              <h3 class="text-xl font-black tracking-tight text-[#14213d] transition group-hover:text-blue-700">
-                {{ instructor.name }}
-              </h3>
-              <p class="mt-1 text-xs font-bold text-blue-600">
-                {{ instructor.specialization }}
-              </p>
-
-              <p class="mt-3 line-clamp-2 text-sm leading-6 text-slate-500">
-                {{
-                  instructor.bio ||
-                    'اكتشف دروساً منظمة، شروحات مبسطة، وتدريبات عملية مصممة لتفوق الطلاب.'
-                }}
-              </p>
-
-              <div class="mt-auto flex items-center justify-between border-t border-dashed border-slate-200 pt-4 mt-5">
-                <span class="text-xs font-extrabold text-[#14213d] group-hover:text-blue-700">
-                  عرض الملف الشخصي والكورسات
-                </span>
-                <span class="text-sm font-black text-blue-600 transition group-hover:-translate-x-1">←</span>
-              </div>
-            </div>
-          </a>
-        }
+        <button
+          type="button"
+          class="grid size-[clamp(32px,4vw,44px)] cursor-pointer place-items-center rounded-full border border-[#dce3ed] bg-white text-[#263650] transition-colors duration-[160ms] hover:border-[#4378ea] hover:bg-[#4378ea] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[#a9c1ff] focus-visible:outline-offset-[3px]"
+          (click)="showNext()"
+          aria-label="المعلمون التاليون"
+        >
+          <svg
+            class="aspect-square w-2/5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+        </button>
       </div>
     }
-  </div>
-</section>
+  </section>
+</div>

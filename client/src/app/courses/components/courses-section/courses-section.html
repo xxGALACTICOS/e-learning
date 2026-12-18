@@ -1,62 +1,40 @@
-<section id="grades" class="relative isolate overflow-hidden bg-[#f5f7fc] px-5 py-16 sm:py-20">
-  <div aria-hidden="true" class="pointer-events-none absolute -right-40 -top-48 -z-10 size-[36rem] rounded-full bg-blue-100/70 blur-3xl"></div>
-  <div aria-hidden="true" class="pointer-events-none absolute -bottom-56 -left-40 -z-10 size-[34rem] rounded-full bg-indigo-100/60 blur-3xl"></div>
-  <div class="mx-auto w-full max-w-7xl">
-    <div class="flex flex-col gap-5">
-      @if (loading()) {
-        <div class="mb-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <p class="text-xs font-extrabold text-blue-600">الكورسات حسب الصف الدراسي</p>
-            <h2 class="mt-2 text-2xl font-black text-[#14213d] sm:text-4xl">
-              اختر صفّك الدراسي. <span class="text-blue-600">وابدأ رحلة تفوّقك.</span>
-            </h2>
-          </div>
-        </div>
-        <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          @for (i of [1, 2, 3]; track i) { <div class="h-56 animate-pulse rounded-[2rem] bg-white shadow-sm"></div> }
-        </div>
-      } @else if (loadError()) {
-        <div class="rounded-3xl border border-rose-100 bg-white p-8 text-center">
-          <p class="text-sm font-semibold text-rose-700">تعذّر تحميل الصفوف الدراسية حاليًا.</p>
-          <button type="button" (click)="load()" class="mt-4 rounded-full bg-[#14213d] px-6 py-3 text-sm font-bold text-white">حاول مرة أخرى</button>
-        </div>
-      } @else {
-        <div class="mb-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <p class="text-xs font-extrabold text-blue-600">الكورسات حسب الصف الدراسي</p>
-            <h2 class="mt-2 text-2xl font-black text-[#14213d] sm:text-4xl">
-              اختر صفّك الدراسي. <span class="text-blue-600">وابدأ رحلة تفوّقك.</span>
-            </h2>
-            <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-              كورسات مركّزة، ومسارات تعليمية واضحة، وكل ما تحتاجه للتقدّم درسًا بعد درس.
-            </p>
-          </div>
-          <span class="hidden rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 shadow-xs sm:inline-flex">{{ grades().length }} {{ grades().length === 1 ? 'صف دراسي متاح' : 'صفوف دراسية متاحة' }}</span>
-        </div>
-        <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          @for (grade of grades(); track grade.id; let i = $index) {
-            <a [routerLink]="['/grade', grade.id]"
-              class="rise group relative flex min-h-60 flex-col justify-between overflow-hidden rounded-[2rem] bg-gradient-to-br p-7 text-white shadow-[0_18px_45px_rgba(20,33,61,.13)] transition duration-300 hover:-translate-y-2 hover:shadow-[0_28px_60px_rgba(20,33,61,.22)] focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-blue-300"
-              [class]="grade.gradient" [style.animation-delay.ms]="i * 65">
-              <span aria-hidden="true" class="pointer-events-none absolute -end-5 -top-12 text-[15rem] font-black leading-none text-white/[.12] transition duration-500 group-hover:-translate-y-3 group-hover:scale-105">{{ grade.number }}</span>
-              <span aria-hidden="true" class="pointer-events-none absolute -bottom-20 -start-16 size-64 rounded-full border-[34px] border-white/[.09]"></span>
-              <div class="relative flex items-center justify-between gap-3">
-                <span class="rounded-full border border-white/20 bg-white/15 px-3 py-1.5 text-[11px] font-extrabold backdrop-blur">المرحلة {{ grade.stage }}</span>
-                <span class="text-xs font-bold text-white/80">{{ grade.count }} {{ grade.count === 1 ? 'كورس' : 'كورسات' }}</span>
-              </div>
-              <div class="relative mt-12">
-                <p class="text-xs font-bold text-white/75">مسارك التعليمي</p>
-                <h3 class="mt-2 text-3xl font-black">{{ grade.label }}</h3>
-                <span class="mt-5 inline-flex items-center gap-3 text-sm font-extrabold text-white">استكشف الكورسات <span class="grid size-9 place-items-center rounded-full bg-white/20 transition group-hover:-translate-x-1 group-hover:bg-white group-hover:text-[#14213d]">←</span></span>
-              </div>
-            </a>
-          } @empty {
-            <div class="col-span-full rounded-3xl border border-dashed border-slate-300 bg-white/80 p-12 text-center">
-              <p class="font-bold text-[#14213d]">جارٍ تجهيز الكورسات.</p><p class="mt-2 text-sm text-slate-500">ستظهر الكورسات المنشورة هنا قريبًا.</p>
-            </div>
-          }
-        </div>
+<section id="grades" class="px-5 py-[clamp(1.5rem,4vw,3rem)]">
+  <h2 class="mb-10 text-center text-[clamp(1.25rem,2.4vw,1.75rem)] font-bold text-[#263650]">
+    تصفح <span class="text-[#4378ea] underline">أحدث الكورسات</span>
+  </h2>
+
+  @if (loading()) {
+    <p class="text-center text-sm text-[#6b7280]">جاري تحميل الكورسات...</p>
+  } @else if (loadError()) {
+    <div class="mx-auto max-w-md text-center">
+      <p class="text-sm text-[#6b7280]">تعذّر تحميل الكورسات حالياً.</p>
+      <button
+        type="button"
+        (click)="load()"
+        class="mt-3 cursor-pointer rounded-xl bg-[#4378ea] px-5 py-2 text-xs font-bold text-white transition hover:bg-[#2f60ca]"
+      >
+        حاول مرة أخرى
+      </button>
+    </div>
+  } @else {
+    <div class="mx-auto grid w-full max-w-[1240px] grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+      @for (course of courses(); track course.id) {
+        <app-course-card
+          class="block h-full"
+          [id]="course.id"
+          [image]="course.coverImage ?? ''"
+          [title]="course.name"
+          [instructor]="course.teacherName ?? ''"
+          [year]="gradeLabel(course.grade)"
+          [description]="course.description"
+          [subject]="course.subject ?? ''"
+          [price]="course.price"
+        />
+      } @empty {
+        <p class="col-span-full rounded-xl border border-dashed border-gray-300 p-8 text-center text-sm text-gray-500">
+          لا توجد كورسات منشورة متاحة حالياً.
+        </p>
       }
     </div>
-  </div>
+  }
 </section>

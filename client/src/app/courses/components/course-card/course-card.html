@@ -1,41 +1,38 @@
-<a [routerLink]="['/course', id]"
-  class="group relative flex h-full flex-col overflow-hidden rounded-[2rem] border border-slate-200/80 bg-white shadow-[0_12px_40px_rgba(15,23,42,.06)] transition duration-300 hover:-translate-y-2 hover:border-blue-200 hover:shadow-[0_28px_70px_rgba(37,99,235,.15)] focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-blue-300">
-  <div class="relative aspect-[16/10] overflow-hidden bg-gradient-to-br from-[#17294e] via-[#3158a7] to-[#718ee7]">
-    <div aria-hidden="true" class="absolute -right-12 -top-16 size-64 rounded-full border-[32px] border-white/10"></div>
-    <div aria-hidden="true" class="absolute -bottom-20 -left-10 size-56 rounded-full bg-white/10 blur-2xl"></div>
-    <span aria-hidden="true" class="absolute bottom-2 left-6 text-[8rem] font-black leading-none text-white/15">{{ title.charAt(0) }}</span>
+<a
+  [routerLink]="['/course', id]"
+  class="flex h-full flex-col gap-3 rounded-3xl border border-gray-300 bg-white px-2 transition-shadow duration-300 hover:shadow-md"
+>
+  <div class="-mx-2 overflow-hidden rounded-t-3xl bg-[#eef3ff]" id="HEADER">
     @if (image) {
-      <img [src]="image" [alt]="title" loading="lazy" class="relative z-10 h-full w-full object-cover transition duration-700 group-hover:scale-105" />
+      <img [src]="image" [alt]="title" loading="lazy" class="aspect-[1732/1024] w-full object-cover" />
+    } @else {
+      <div class="grid aspect-[1732/1024] w-full place-items-center text-3xl font-extrabold text-[#4378ea]">
+        {{ title.charAt(0) }}
+      </div>
     }
-    <div class="absolute inset-0 bg-gradient-to-t from-[#101b35]/75 via-transparent to-transparent"></div>
-    <div class="absolute start-5 top-5 flex flex-wrap gap-2">
-      @if (year) { <span class="rounded-full border border-white/20 bg-[#101b35]/45 px-3 py-1.5 text-[11px] font-extrabold text-white backdrop-blur-md">{{ year }}</span> }
-      @if (subject) { <span class="rounded-full bg-white/90 px-3 py-1.5 text-[11px] font-extrabold text-[#17294e] shadow-sm">{{ subject }}</span> }
-    </div>
-    <span class="absolute bottom-5 start-5 text-xs font-bold text-white/85">كورس مصمم لتقدّمك خطوة بخطوة</span>
   </div>
 
-  <div class="flex flex-1 flex-col p-6 sm:p-7">
-    <div class="flex items-start justify-between gap-4">
-      <h3 class="line-clamp-2 text-xl font-black leading-tight text-[#14213d] transition group-hover:text-blue-700">{{ title }}</h3>
-      <span class="grid size-10 shrink-0 place-items-center rounded-full bg-blue-50 text-blue-700 transition group-hover:bg-blue-600 group-hover:text-white">↖</span>
-    </div>
-    @if (instructor) { <p class="mt-2 text-sm font-semibold text-blue-700">{{ instructor }}</p> }
-    @if (description) {
-      <p class="mt-4 line-clamp-3 text-sm leading-6 text-slate-500">{{ description }}</p>
-    } @else {
-      <p class="mt-4 text-sm leading-6 text-slate-500">استكشف محتوى الكورس، وتابع كل قسم، وابنِ فهمك درسًا بعد درس.</p>
+  <div class="mx-2 flex flex-col gap-1" id="BODY">
+    <h3 class="truncate text-base font-bold text-[#263650]">{{ title }}</h3>
+    @if (instructor) {
+      <p class="truncate text-sm text-[#6b7280]">{{ instructor }}</p>
     }
-    <div class="mt-auto flex items-end justify-between gap-4 border-t border-dashed border-slate-200 pt-6 mt-6">
-      <div>
-        <p class="text-[11px] font-extrabold text-slate-400">سعر الكورس</p>
-        @if (price !== null && price !== undefined) {
-          <p class="mt-1 text-3xl font-black text-[#14213d] tabular-nums">{{ price | number }} <span class="text-xs font-extrabold text-slate-400">ج.م</span></p>
-        } @else {
-          <p class="mt-1 text-sm font-bold text-slate-500">عرض التفاصيل</p>
-        }
-      </div>
-      <span class="inline-flex items-center gap-2 rounded-full bg-[#14213d] px-4 py-3 text-xs font-extrabold text-white transition group-hover:bg-blue-600">استكشف الكورس <span aria-hidden="true">←</span></span>
+  </div>
+
+  <div class="-mx-2 mt-auto flex flex-col gap-2 pt-2 text-xs" id="FOOTER">
+    <div class="mx-4 flex items-center justify-between gap-2 text-[#263650]">
+      @if (year) {
+        <div class="flex items-center gap-1 font-semibold">
+          <ng-icon class="text-[#4378ea]" name="heroBookmarkMicro" />
+          <span>{{ year }}</span>
+        </div>
+      }
+      @if (price !== null && price !== undefined) {
+        <span class="font-extrabold text-[#4378ea] tabular-nums">{{ price | number }} ج.م</span>
+      }
     </div>
+    <span class="w-full rounded-b-3xl bg-[#4378ea] py-2.5 text-center text-base font-semibold text-white transition-colors hover:bg-[#2f60ca]">
+      عرض الكورس
+    </span>
   </div>
 </a>

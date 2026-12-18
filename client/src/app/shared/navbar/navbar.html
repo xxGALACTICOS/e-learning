@@ -1,136 +1,94 @@
-<header class="pointer-events-none sticky top-3 z-50 mt-3 mb-2 w-full px-3 select-none sm:px-6">
-  <nav
-    aria-label="التنقل الرئيسي"
-    class="pointer-events-auto mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-3 rounded-full border border-slate-200/85 bg-white/85 px-3.5 shadow-[0_14px_38px_rgba(16,27,53,0.10)] ring-1 ring-white/80 backdrop-blur-xl transition-shadow duration-200 hover:shadow-[0_18px_44px_rgba(16,27,53,0.14)] sm:px-5"
+<nav
+  aria-label="التنقل الرئيسي"
+  class="sticky top-0 z-50 flex h-20 items-center justify-between bg-white shadow-md select-none"
+>
+  <a
+    routerLink="/"
+    aria-label="الصفحة الرئيسية corex64"
+    class="flex shrink-0 items-center"
   >
-    <!-- Brand -->
+    <img src="/images/Logo.svg" alt="corex64 Logo" class="h-10 w-auto cursor-pointer sm:h-11" />
+  </a>
+
+  <div class="flex items-center gap-5 sm:gap-8">
     <a
-      routerLink="/"
-      aria-label="الصفحة الرئيسية corex64"
-      class="flex shrink-0 items-center rounded-full py-1 px-1.5 transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4378ea]"
+      href="/#teachers"
+      (click)="goToSection('teachers', $event)"
+      class="nav-link hidden text-[#263650] transition-colors duration-200 hover:text-[#4378ea] md:inline"
     >
-      <img src="/images/Logo.svg" alt="corex64 Logo" class="h-8 w-auto object-contain sm:h-9" />
+      المعلمون
+    </a>
+    <a
+      href="/#grades"
+      (click)="goToSection('grades', $event)"
+      class="nav-link hidden text-[#263650] transition-colors duration-200 hover:text-[#4378ea] md:inline"
+    >
+      الكورسات
     </a>
 
-    <!-- Center Links -->
-    <div class="hidden items-center gap-1 rounded-full bg-slate-100/75 p-1 md:flex">
+    @if (isStudent()) {
       <a
-        href="/#teachers"
-        (click)="goToSection('teachers', $event)"
-        class="rounded-full px-4 py-1.5 text-xs font-bold text-[#263650] transition hover:bg-white hover:text-[#4378ea] hover:shadow-xs"
+        routerLink="/profile"
+        [queryParams]="{ tab: 'progress' }"
+        routerLinkActive="text-[#4378ea]"
+        [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'exact', matrixParams: 'ignored', fragment: 'ignored' }"
+        class="nav-link text-[#263650] transition-colors duration-200 hover:text-[#4378ea]"
       >
-        المعلمون
+        كورساتي
       </a>
       <a
-        href="/#grades"
-        (click)="goToSection('grades', $event)"
-        class="rounded-full px-4 py-1.5 text-xs font-bold text-[#263650] transition hover:bg-white hover:text-[#4378ea] hover:shadow-xs"
+        routerLink="/profile"
+        [queryParams]="{ tab: 'grades' }"
+        routerLinkActive="text-[#4378ea]"
+        [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'exact', matrixParams: 'ignored', fragment: 'ignored' }"
+        class="nav-link hidden text-[#263650] transition-colors duration-200 hover:text-[#4378ea] sm:inline"
       >
-        الكورسات
+        درجاتي
       </a>
-      @if (isStudent()) {
-        <a
-          routerLink="/profile"
-          [queryParams]="{ tab: 'progress' }"
-          routerLinkActive="bg-white text-[#4378ea] shadow-xs"
-          [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'exact', matrixParams: 'ignored', fragment: 'ignored' }"
-          class="rounded-full px-4 py-1.5 text-xs font-bold text-[#263650] transition hover:bg-white hover:text-[#4378ea] hover:shadow-xs"
-        >
-          كورساتي
-        </a>
-        <a
-          routerLink="/profile"
-          [queryParams]="{ tab: 'grades' }"
-          routerLinkActive="bg-white text-[#4378ea] shadow-xs"
-          [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'exact', matrixParams: 'ignored', fragment: 'ignored' }"
-          class="rounded-full px-4 py-1.5 text-xs font-bold text-[#263650] transition hover:bg-white hover:text-[#4378ea] hover:shadow-xs"
-        >
-          درجاتي
-        </a>
-      }
-      @if (showInstructorLink()) {
-        <a
-          routerLink="/instructor-portal"
-          routerLinkActive="bg-white text-[#4378ea] shadow-xs"
-          class="rounded-full px-4 py-1.5 text-xs font-bold text-[#263650] transition hover:bg-white hover:text-[#4378ea] hover:shadow-xs"
-        >
-          بوابة المعلم
-        </a>
-      }
-      @if (isAdmin()) {
-        <a
-          routerLink="/admin"
-          routerLinkActive="bg-white text-[#4378ea] shadow-xs"
-          class="rounded-full px-4 py-1.5 text-xs font-bold text-[#263650] transition hover:bg-white hover:text-[#4378ea] hover:shadow-xs"
-        >
-          لوحة الإدارة
-        </a>
-      }
-    </div>
+    }
 
-    <!-- Right Actions -->
-    <div class="flex shrink-0 items-center gap-2">
-      @if (isStudent()) {
-        <a
-          routerLink="/profile"
-          [queryParams]="{ tab: 'progress' }"
-          class="rounded-full px-2.5 py-1.5 text-xs font-bold text-[#263650] transition hover:text-[#4378ea] md:hidden"
-        >
-          كورساتي
-        </a>
-        <a
-          routerLink="/profile"
-          [queryParams]="{ tab: 'grades' }"
-          class="hidden rounded-full px-2.5 py-1.5 text-xs font-bold text-[#263650] transition hover:text-[#4378ea] sm:inline-flex md:hidden"
-        >
-          درجاتي
-        </a>
-      }
-      @if (isAdmin()) {
-        <a
-          routerLink="/admin"
-          class="rounded-full px-2.5 py-1.5 text-xs font-bold text-[#263650] transition hover:text-[#4378ea] md:hidden"
-        >
-          الإدارة
-        </a>
-      }
-      @if (showInstructorLink()) {
-        <a
-          routerLink="/instructor-portal"
-          class="hidden rounded-full px-2.5 py-1.5 text-xs font-bold text-[#263650] transition hover:text-[#4378ea] sm:inline-flex md:hidden"
-        >
-          بوابة المعلم
-        </a>
-      }
+    @if (showInstructorLink()) {
+      <a
+        routerLink="/instructor-portal"
+        routerLinkActive="text-[#4378ea]"
+        class="nav-link text-[#263650] transition-colors duration-200 hover:text-[#4378ea]"
+      >
+        بوابة المعلم
+      </a>
+    }
 
-      @if (user()) {
-        <a
-          [routerLink]="accountRoute()"
-          class="group flex items-center gap-2.5 rounded-full border border-[#dce3ed] bg-[#f5f7ff] py-1 pe-3 ps-1 text-xs font-extrabold text-[#14213d] transition hover:border-[#4378ea] hover:bg-white"
-          [attr.aria-label]="accountLabel()"
-          [attr.title]="user()!.firstName + ' ' + user()!.lastName"
-        >
-          <span
-            class="flex size-8 items-center justify-center rounded-full bg-[#4378ea] text-xs font-extrabold text-white shadow-xs transition-transform group-hover:scale-105"
-          >
-            {{ initials() }}
-          </span>
-          <span class="hidden max-w-[110px] truncate sm:inline">{{ user()!.firstName }}</span>
-        </a>
-      } @else {
-        <a
-          routerLink="/login"
-          class="rounded-full px-3.5 py-2 text-xs font-bold text-[#263650] transition hover:bg-slate-100 hover:text-[#4378ea] sm:px-4"
-        >
-          تسجيل الدخول
-        </a>
-        <a
-          routerLink="/signup"
-          class="rounded-full bg-[#4378ea] px-4 py-2 text-xs font-extrabold text-white shadow-[0_8px_20px_-8px_rgba(67,120,234,0.85)] transition hover:-translate-y-0.5 hover:bg-[#3163d6] sm:px-5"
-        >
-          إنشاء حساب
-        </a>
-      }
-    </div>
-  </nav>
-</header>
+    @if (isAdmin()) {
+      <a
+        routerLink="/admin"
+        routerLinkActive="text-[#4378ea]"
+        class="nav-link text-[#263650] transition-colors duration-200 hover:text-[#4378ea]"
+      >
+        لوحة الإدارة
+      </a>
+    }
+
+    @if (user()) {
+      <a
+        [routerLink]="accountRoute()"
+        class="flex size-10 items-center justify-center rounded-full bg-[#f5f7ff] text-sm font-extrabold text-[#4378ea] ring-2 ring-[#dce3ed] transition-shadow duration-200 hover:ring-[#4378ea]"
+        [attr.aria-label]="accountLabel()"
+        [attr.title]="user()!.firstName + ' ' + user()!.lastName"
+      >
+        {{ initials() }}
+      </a>
+    } @else {
+      <a
+        routerLink="/login"
+        class="nav-link text-[#263650] transition-colors duration-200 hover:text-[#4378ea]"
+      >
+        تسجيل الدخول
+      </a>
+      <a
+        routerLink="/signup"
+        class="nav-link text-[#263650] transition-colors duration-200 hover:text-[#4378ea]"
+      >
+        إنشاء حساب
+      </a>
+    }
+  </div>
+</nav>

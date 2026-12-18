@@ -24,18 +24,20 @@ describe('Navbar', () => {
     await fixture.whenStable();
   });
 
-  it('renders centered floating navbar with corex64 logo and Arabic links', () => {
+  it('renders full-width sticky navbar with corex64 logo and Arabic links', () => {
     expect(component).toBeTruthy();
     const host = fixture.nativeElement as HTMLElement;
     const nav = host.querySelector('nav');
     const logo = host.querySelector('img[alt="corex64 Logo"]');
 
     expect(nav).toBeTruthy();
-    expect(nav?.className).toContain('mx-auto');
-    expect(nav?.className).toContain('rounded-full');
+    expect(nav?.className).toContain('bg-white');
+    expect(nav?.className).toContain('sticky');
     expect(logo).toBeTruthy();
     expect(host.textContent).toContain('المعلمون');
     expect(host.textContent).toContain('الكورسات');
+    expect(host.textContent).toContain('تسجيل الدخول');
+    expect(host.textContent).toContain('إنشاء حساب');
     expect(host.textContent).not.toContain('بوابة المعلم');
     expect(host.textContent).not.toContain('كورساتي');
     expect(host.textContent).not.toContain('درجاتي');

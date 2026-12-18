@@ -1,10 +1,12 @@
 import { Component } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 @Component({
-  imports: [RouterLink],
+  imports: [],
   selector: 'app-footer',
   templateUrl: './footer.html',
 })
 export class Footer {
+  preventNavigation(event: Event): void {
+    event.preventDefault();
+  }
 }

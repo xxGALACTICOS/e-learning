@@ -9,7 +9,7 @@
   --corex-muted: #64748b;
   --corex-line: #e5eaf2;
   --corex-surface: #ffffff;
-  --corex-page: #f7f9fd;
+  --corex-page: #ffffff;
   --corex-radius-card: 1.5rem;
   --corex-shadow-card: 0 12px 36px rgb(20 33 61 / 6%);
   font-family: 'Cairo', 'Plus Jakarta Sans', sans-serif;
@@ -32,9 +32,7 @@ body {
   min-height: 100vh;
   margin: 0;
   color: var(--corex-ink);
-  background:
-    radial-gradient(ellipse at 50% -30rem, rgb(219 232 255 / 62%), transparent 55rem),
-    var(--corex-page);
+  background: var(--corex-page);
   font-family: 'Cairo', 'Plus Jakarta Sans', sans-serif;
   line-height: 1.6;
 }

@@ -2,6 +2,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { vi } from 'vitest';
+
+vi.mock('swiper/element/bundle', () => ({ register: vi.fn() }));
+
 import { InstructorSection } from './instructor-section';
 
 describe('InstructorSection', () => {
@@ -18,7 +22,7 @@ describe('InstructorSection', () => {
 
   afterEach(() => http.verify());
 
-  it('renders approved teachers from the API with course counts and links to their profile page', () => {
+  it('renders approved teachers from the API in the carousel and links to their profile page', () => {
     const fixture = TestBed.createComponent(InstructorSection);
     fixture.detectChanges();
 
@@ -38,8 +42,7 @@ describe('InstructorSection', () => {
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Amr Ashraf');
-    expect(text).toContain('3 كورسات');
-    expect(text).toContain('Senior Arabic educator.');
+    expect(text).toContain('اللغة العربية');
     const link = fixture.nativeElement.querySelector('a') as HTMLAnchorElement | null;
     expect(link?.getAttribute('href')).toBe('/instructor/7');
   });

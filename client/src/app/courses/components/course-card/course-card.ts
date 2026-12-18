@@ -1,9 +1,12 @@
 import { Component, Input } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { heroBookmarkMicro } from '@ng-icons/heroicons/micro';
 
 @Component({
-  imports: [RouterLink, DecimalPipe],
+  imports: [NgIcon, RouterLink, DecimalPipe],
+  viewProviders: [provideIcons({ heroBookmarkMicro })],
   selector: 'app-course-card',
   styleUrl: './course-card.css',
   templateUrl: './course-card.html',

@@ -1,14 +1,77 @@
-.hero-canvas {
-  background:
-    radial-gradient(circle at 86% 18%, rgba(96, 165, 250, 0.28) 0%, transparent 45%),
-    radial-gradient(circle at 12% 88%, rgba(67, 120, 234, 0.35) 0%, transparent 48%),
-    linear-gradient(125deg, #081533 0%, #0d2b73 52%, #1a4fd0 100%);
+* {
+  user-select: none;
 }
 
-.hero-grid {
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
-  background-size: 38px 38px;
-  mask-image: radial-gradient(ellipse at 70% 40%, #000 35%, transparent 85%);
+.hero-image {
+  display: block;
+  width: 100%;
+}
+
+button {
+  background-color: white;
+  padding: 0.25em clamp(0.75em, 1.3vw, 1.15em);
+  font-size: clamp(0.9rem, 1.35vw, 1.35rem);
+  font-weight: 700;
+  border-radius: clamp(8px, 1vw, 15px);
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.hero-actions {
+  gap: clamp(0.5rem, 2.5vw, 2.5rem);
+}
+
+.hero-actions-desktop {
+  bottom: clamp(1rem, 5.5vw, 5rem);
+  left: clamp(1rem, 5.5vw, 5rem);
+}
+
+.hero-actions-mobile {
+  gap: clamp(0.75rem, 4vw, 1.5rem);
+}
+
+button:hover {
+  transform: translateY(-3px);
+}
+
+.login {
+  background-color: #4378ea;
+  color: white;
+  border: 2px solid #4378ea;
+}
+
+.login:hover {
+  background-color: #2f60ca;
+  border-color: #2f60ca;
+  box-shadow: 0 5px 15px rgba(67, 120, 234, 0.3);
+}
+
+.signup {
+  color: #4378ea;
+  border: 2px solid #4378ea;
+}
+
+.signup:hover {
+  background-color: #f0f0f0;
+  box-shadow: 0 5px 15px rgba(67, 120, 234, 0.3);
+}
+
+.welcome {
+  color: white;
+  font-size: clamp(1rem, 1.8vw, 1.6rem);
+  font-weight: 800;
+  text-shadow: 0 2px 10px rgba(38, 54, 80, 0.55);
+  text-decoration: none;
+  transition: opacity 0.2s ease;
+}
+
+.welcome:hover {
+  opacity: 0.9;
+}
+
+@media (max-width: 767px) {
+  .hero-actions-mobile .welcome {
+    color: #4378ea;
+    text-shadow: none;
+  }
 }

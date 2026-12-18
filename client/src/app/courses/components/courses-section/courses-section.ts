@@ -1,22 +1,18 @@
 import { Component, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ApiCourse } from '../../api/course-api.models';
 import { CourseApiService } from '../../api/course-api.service';
-import { GRADES, GradeInfo, listAllPublicCourses } from '../../catalog';
+import { findGrade, listAllPublicCourses } from '../../catalog';
+import { CourseCard } from '../course-card/course-card';
 
-interface GradeTile extends GradeInfo {
-  count: number;
-}
-
-/** Landing page block: only the grades that currently have courses. */
 @Component({
-  imports: [RouterLink],
+  imports: [CourseCard],
   selector: 'app-courses-section',
   styleUrl: './courses-section.css',
   templateUrl: './courses-section.html',
 })
 export class CoursesSection {
   private readonly courseApi = inject(CourseApiService);
-  readonly grades = signal<GradeTile[]>([]);
+  readonly courses = signal<ApiCourse[]>([]);
   readonly loading = signal(true);
   readonly loadError = signal(false);
 
@@ -29,12 +25,7 @@ export class CoursesSection {
     this.loadError.set(false);
     listAllPublicCourses(this.courseApi).subscribe({
       next: (courses) => {
-        this.grades.set(
-          GRADES.map((grade) => ({
-            ...grade,
-            count: courses.filter((course) => course.grade === grade.id).length,
-          })).filter((grade) => grade.count > 0),
-        );
+        this.courses.set(courses);
         this.loading.set(false);
       },
       error: () => {
@@ -42,5 +33,9 @@ export class CoursesSection {
         this.loading.set(false);
       },
     });
+  }
+
+  gradeLabel(code: string): string {
+    return findGrade(code)?.label ?? code;
   }
 }
