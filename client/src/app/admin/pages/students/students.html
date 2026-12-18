@@ -1,7 +1,7 @@
 <section>
   <div class="mb-6">
     <h1 class="text-2xl font-bold">الطلاب</h1>
-    <p class="text-gray-500 mt-1">حسابات الطلاب المسجلة على المنصة.</p>
+    <p class="text-gray-500 mt-1">حسابات الطلاب المسجلة على المنصة وإدارة اشتراكاتهم في الكورسات.</p>
   </div>
   <div class="max-w-[280px] rounded-2xl border border-gray-200 bg-white p-5 shadow-sm mb-5">
     <p class="text-sm text-gray-500">إجمالي الطلاب</p>
@@ -10,6 +10,12 @@
   @if (adminService.errors().students) {
     <p class="mb-4 text-sm text-red-600" role="alert">{{ adminService.errors().students }}</p>
     <button class="secondary-btn mb-4" (click)="adminService.loadStudents()">إعادة المحاولة</button>
+  }
+  @if (actionMessage()) {
+    <p class="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-700" role="status">{{ actionMessage() }}</p>
+  }
+  @if (actionError()) {
+    <p class="mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-medium text-red-700" role="alert">{{ actionError() }}</p>
   }
   <div class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
     <div class="flex flex-wrap items-center gap-4 mb-5">
@@ -24,7 +30,15 @@
     </div>
     <div class="overflow-x-auto rounded-xl border border-gray-200">
       <table class="dashboard-table">
-        <thead><tr><th>الاسم</th><th>رقم الهاتف</th><th>الصف الدراسي</th><th>الاشتراكات</th></tr></thead>
+        <thead>
+          <tr>
+            <th>الاسم</th>
+            <th>رقم الهاتف</th>
+            <th>الصف الدراسي</th>
+            <th>الاشتراكات</th>
+            <th>الإجراءات</th>
+          </tr>
+        </thead>
         <tbody>
           @for (student of pagedStudents(); track student.id) {
             <tr>
@@ -41,9 +55,28 @@
                   <span class="text-xs text-gray-400">لا يوجد</span>
                 }
               </td>
+              <td>
+                <div class="flex items-center gap-3">
+                  <button
+                    type="button"
+                    class="cursor-pointer text-blue-600 font-semibold hover:underline"
+                    (click)="openEnrollmentsDialog(student)"
+                  >
+                    إدارة الكورسات
+                  </button>
+                  <button
+                    type="button"
+                    class="cursor-pointer text-red-600 font-semibold hover:underline"
+                    aria-label="حذف الطالب"
+                    (click)="openDeleteDialog(student)"
+                  >
+                    حذف
+                  </button>
+                </div>
+              </td>
             </tr>
           } @empty {
-            <tr><td colspan="4" class="text-center">{{ adminService.loading().students ? 'جارٍ تحميل بيانات الطلاب...' : 'لا يوجد طلاب.' }}</td></tr>
+            <tr><td colspan="5" class="text-center">{{ adminService.loading().students ? 'جارٍ تحميل بيانات الطلاب...' : 'لا يوجد طلاب.' }}</td></tr>
           }
         </tbody>
       </table>
@@ -56,4 +89,144 @@
       </div>
     }
   </div>
+
+  <p-dialog
+    header="إدارة كورسات الطالب"
+    [(visible)]="showEnrollmentsDialog"
+    [modal]="true"
+    [draggable]="false"
+    styleClass="admin-dialog"
+    maskStyleClass="admin-mask"
+    [style]="{ width: '560px', maxWidth: '95vw' }"
+  >
+    @if (selectedStudent(); as student) {
+      <div class="space-y-5">
+        <div class="rounded-xl border border-gray-200 bg-[#f9fafc] p-3.5 text-sm">
+          <p class="font-bold text-[#263650]">{{ student.firstName }} {{ student.lastName }}</p>
+          <p class="mt-0.5 text-xs text-gray-500">
+            <span dir="ltr">{{ student.phone }}</span> · {{ yearLabel(student.year) }}
+          </p>
+        </div>
+
+        @if (dialogMessage()) {
+          <p class="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-sm font-medium text-emerald-700" role="status">{{ dialogMessage() }}</p>
+        }
+        @if (dialogError()) {
+          <p class="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-sm font-medium text-red-700" role="alert">{{ dialogError() }}</p>
+        }
+
+        <div class="space-y-2.5">
+          <h3 class="text-sm font-bold text-[#263650]">تسجيل الطالب في كورس</h3>
+          @if (availableCourses().length > 0) {
+            <div class="flex flex-wrap items-center gap-2.5">
+              <select
+                class="student-select flex-1 min-w-[220px]"
+                aria-label="اختر الكورس لتسجيل الطالب"
+                [value]="selectedCourseId()"
+                (change)="selectedCourseId.set($any($event.target).value); dialogError.set('')"
+              >
+                <option value="">اختر الكورس...</option>
+                @for (course of availableCourses(); track course.id) {
+                  <option [value]="course.id">{{ courseOptionLabel(course) }}</option>
+                }
+              </select>
+              <button
+                type="button"
+                class="primary-btn"
+                [disabled]="saving() || !selectedCourseId()"
+                (click)="enrollInSelectedCourse()"
+              >
+                {{ saving() ? 'جارٍ التسجيل...' : 'تسجيل في الكورس' }}
+              </button>
+            </div>
+          } @else {
+            <p class="text-sm text-gray-500">
+              {{ adminService.courses().length === 0 ? 'لا توجد كورسات متاحة على المنصة حالياً.' : 'الطالب مسجل بالفعل في جميع الكورسات المتاحة.' }}
+            </p>
+          }
+        </div>
+
+        <div class="space-y-2.5">
+          <h3 class="text-sm font-bold text-[#263650]">الكورسات المسجل بها ({{ selectedEnrollments().length }})</h3>
+          @if (selectedEnrollments().length > 0) {
+            <div class="max-h-64 overflow-y-auto rounded-xl border border-gray-200 divide-y divide-gray-100">
+              @for (enrollment of selectedEnrollments(); track enrollment.courseId) {
+                <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-3">
+                  <div>
+                    <p class="text-sm font-semibold text-[#263650]">{{ enrollment.courseName }}</p>
+                    <p class="text-xs text-gray-500">تاريخ الاشتراك: {{ enrollment.enrolledAt | date:'dd MMM yyyy' }}</p>
+                  </div>
+                  @if (pendingRemoveCourseId() === enrollment.courseId) {
+                    <div class="flex items-center gap-2">
+                      <button
+                        type="button"
+                        class="delete-btn !px-3 !py-1.5 !text-xs"
+                        [disabled]="saving()"
+                        (click)="confirmRemoveEnrollment(enrollment)"
+                      >
+                        {{ saving() ? 'جارٍ الإزالة...' : 'تأكيد الإزالة' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="secondary-btn !px-3 !py-1.5 !text-xs"
+                        [disabled]="saving()"
+                        (click)="cancelRemoveEnrollment()"
+                      >
+                        إلغاء
+                      </button>
+                    </div>
+                  } @else {
+                    <button
+                      type="button"
+                      class="cursor-pointer rounded-full bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-100 disabled:opacity-40"
+                      [disabled]="saving()"
+                      (click)="requestRemoveEnrollment(enrollment.courseId)"
+                    >
+                      إزالة من الكورس
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          } @else {
+            <p class="rounded-xl border border-dashed border-gray-200 p-4 text-center text-sm text-gray-500">
+              الطالب غير مسجل في أي كورس حالياً.
+            </p>
+          }
+        </div>
+
+        <div class="flex justify-end pt-2">
+          <button type="button" class="secondary-btn" (click)="showEnrollmentsDialog = false">إغلاق</button>
+        </div>
+      </div>
+    }
+  </p-dialog>
+
+  <p-dialog
+    header="حذف الطالب نهائياً"
+    [(visible)]="showDeleteDialog"
+    [modal]="true"
+    [draggable]="false"
+    styleClass="admin-dialog"
+    maskStyleClass="admin-mask"
+    [style]="{ width: '430px', maxWidth: '95vw' }"
+  >
+    @if (selectedStudent(); as student) {
+      <p>
+        هل أنت متأكد من حذف الطالب <strong>{{ student.firstName }} {{ student.lastName }}</strong> نهائياً؟
+      </p>
+      <p class="mt-2 text-sm text-gray-500">
+        سيتم حذف حساب الطالب وجميع اشتراكاته في الكورسات وتقدمه في الدروس ونتائج الاختبارات والواجبات المسلمة بشكل نهائي.
+      </p>
+      @if (dialogError()) {
+        <p class="mt-3 text-sm text-red-600" role="alert">{{ dialogError() }}</p>
+      }
+      <div class="flex justify-end gap-3 mt-6">
+        <button type="button" class="secondary-btn" [disabled]="saving()" (click)="showDeleteDialog = false">إلغاء</button>
+        <button type="button" class="delete-btn" [disabled]="saving()" (click)="deleteStudent()">
+          {{ saving() ? 'جارٍ الحذف...' : 'حذف نهائياً' }}
+        </button>
+      </div>
+    }
+  </p-dialog>
 </section>

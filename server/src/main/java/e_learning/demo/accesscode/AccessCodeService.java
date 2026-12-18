@@ -53,7 +53,7 @@ public class AccessCodeService {
         if (!accessCode.getCourse().getId().equals(normalizedCourseId)) {
             throw new BadRequestException("Access code does not belong to this course.");
         }
-        if (accessCode.getUsedBy() != null) {
+        if (accessCode.getUsedBy() != null || accessCode.getUsedAt() != null) {
             throw new ConflictException("Access code has already been redeemed.");
         }
         if (accessCode.getExpiresAt() != null && accessCode.getExpiresAt().isBefore(LocalDateTime.now())) {

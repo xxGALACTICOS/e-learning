@@ -8,9 +8,19 @@ import e_learning.demo.admin.dto.PendingTeacherResponse;
 import e_learning.demo.admin.dto.TeacherReviewResponse;
 import e_learning.demo.admin.dto.UpdateTeacherRequest;
 import e_learning.demo.admin.dto.TeacherStudentResponse;
+import e_learning.demo.Course.Course;
 import e_learning.demo.Course.CourseRepository;
+import e_learning.demo.Lesson.Types.Quiz.QuizResultRepository;
+import e_learning.demo.accesscode.AccessCode;
+import e_learning.demo.accesscode.AccessCodeRepository;
+import e_learning.demo.common.ConflictException;
 import e_learning.demo.enrollment.Enrollment;
 import e_learning.demo.enrollment.EnrollmentRepository;
+import e_learning.demo.enrollment.dto.EnrollmentResponse;
+import e_learning.demo.homeworksubmission.HomeworkStorageService;
+import e_learning.demo.homeworksubmission.HomeworkSubmission;
+import e_learning.demo.homeworksubmission.HomeworkSubmissionRepository;
+import e_learning.demo.lessonprogress.LessonProgressRepository;
 import e_learning.demo.student.Student;
 import e_learning.demo.student.StudentRepository;
 import e_learning.demo.teacher.Teacher;
@@ -42,6 +52,11 @@ public class AdminService {
     private final StudentRepository studentRepository;
     private final CourseRepository courseRepository;
     private final EnrollmentRepository enrollmentRepository;
+    private final LessonProgressRepository lessonProgressRepository;
+    private final QuizResultRepository quizResultRepository;
+    private final HomeworkSubmissionRepository homeworkSubmissionRepository;
+    private final HomeworkStorageService homeworkStorageService;
+    private final AccessCodeRepository accessCodeRepository;
 
     @Transactional
     public CreateTeacherResponse createTeacher(CreateTeacherRequest request, Long adminUserId) {
@@ -166,6 +181,86 @@ public class AdminService {
                 .map(student -> toStudentResponse(
                         student, enrollmentsByStudent.getOrDefault(student.getId(), List.of())))
                 .toList();
+    }
+
+    @Transactional
+    public void deleteStudent(Long studentId) {
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Student not found."));
+
+        List<String> storageKeys = homeworkSubmissionRepository.findAllByStudent_Id(studentId).stream()
+                .map(HomeworkSubmission::getStorageKey)
+                .filter(key -> key != null && !key.isBlank())
+                .toList();
+
+        homeworkSubmissionRepository.deleteAllByStudent_Id(studentId);
+        lessonProgressRepository.deleteAllByStudent_Id(studentId);
+        quizResultRepository.deleteAllByStudent_Id(studentId);
+        enrollmentRepository.deleteAllByStudent_Id(studentId);
+
+        List<AccessCode> redeemedCodes = accessCodeRepository.findAllByUsedBy_Id(studentId);
+        if (!redeemedCodes.isEmpty()) {
+            LocalDateTime fallbackUsedAt = LocalDateTime.now();
+            for (AccessCode code : redeemedCodes) {
+                if (code.getUsedAt() == null) {
+                    code.setUsedAt(fallbackUsedAt);
+                }
+                code.setUsedBy(null);
+            }
+            accessCodeRepository.saveAllAndFlush(redeemedCodes);
+        }
+
+        homeworkSubmissionRepository.flush();
+        lessonProgressRepository.flush();
+        quizResultRepository.flush();
+        enrollmentRepository.flush();
+
+        UserAccount user = student.getUserAccount();
+        studentRepository.delete(student);
+        studentRepository.flush();
+        if (user != null) {
+            userRepository.delete(user);
+            userRepository.flush();
+        }
+
+        storageKeys.forEach(homeworkStorageService::deleteQuietly);
+    }
+
+    @Transactional
+    public EnrollmentResponse enrollStudentInCourse(Long studentId, String courseId) {
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Student not found."));
+        String normalizedCourseId = courseId == null ? "" : courseId.trim();
+        Course course = courseRepository.findById(normalizedCourseId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found."));
+        if (enrollmentRepository.existsByStudent_IdAndCourse_Id(student.getId(), normalizedCourseId)) {
+            throw new ConflictException("Student is already enrolled in this course.");
+        }
+
+        Enrollment enrollment = new Enrollment();
+        enrollment.setStudent(student);
+        enrollment.setCourse(course);
+        Enrollment saved = enrollmentRepository.saveAndFlush(enrollment);
+        return new EnrollmentResponse(
+                saved.getId(),
+                course.getId(),
+                course.getName(),
+                course.getCoverImage(),
+                course.getGrade(),
+                saved.getEnrolledAt());
+    }
+
+    @Transactional
+    public void unenrollStudentFromCourse(Long studentId, String courseId) {
+        if (!studentRepository.existsById(studentId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Student not found.");
+        }
+        String normalizedCourseId = courseId == null ? "" : courseId.trim();
+        Enrollment enrollment = enrollmentRepository.findByStudent_IdAndCourse_Id(studentId, normalizedCourseId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Student is not enrolled in this course."));
+        enrollmentRepository.delete(enrollment);
+        enrollmentRepository.flush();
     }
 
     @Transactional(readOnly = true)

@@ -13,4 +13,6 @@ public interface AccessCodeRepository extends JpaRepository<AccessCode, Long> {
     boolean existsByCode(String code);
 
     List<AccessCode> findAllByCourse_IdOrderByCreatedAtDesc(String courseId);
+
+    List<AccessCode> findAllByUsedBy_Id(Long studentId);
 }

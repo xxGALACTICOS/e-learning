@@ -80,4 +80,46 @@ describe('AdminService', () => {
     http.expectOne('/api/v1/admin/stats').flush({ totalStudents: 2, totalTeachers: 1, totalCourses: 1, pendingTeachers: 0 });
     await statusPromise;
   });
+
+  it('enrolls, unenrolls, and deletes students via admin backend endpoints', async () => {
+    await flushInitialRequests();
+
+    const enrollPromise = service.enrollStudent(10, 'course-1');
+    const enrollReq = http.expectOne('/api/v1/admin/students/10/enrollments');
+    expect(enrollReq.request.method).toBe('POST');
+    expect(enrollReq.request.body).toEqual({ courseId: 'course-1' });
+    enrollReq.flush({ id: 1, courseId: 'course-1', courseName: 'Algebra', enrolledAt: '2026-04-01T12:00:00' });
+    await Promise.resolve();
+    http.expectOne('/api/v1/admin/students').flush([
+      {
+        id: 10, firstName: 'Student', lastName: 'One', phone: '01000000000', year: 'SEC_1',
+        enrolledCoursesCount: 1,
+        enrollments: [{ courseId: 'course-1', courseName: 'Algebra', enrolledAt: '2026-04-01T12:00:00' }],
+      },
+    ]);
+    await enrollPromise;
+    expect(service.students()[0].enrollments?.length).toBe(1);
+
+    const unenrollPromise = service.unenrollStudent(10, 'course-1');
+    const unenrollReq = http.expectOne('/api/v1/admin/students/10/enrollments/course-1');
+    expect(unenrollReq.request.method).toBe('DELETE');
+    unenrollReq.flush(null);
+    await Promise.resolve();
+    http.expectOne('/api/v1/admin/students').flush([
+      { id: 10, firstName: 'Student', lastName: 'One', phone: '01000000000', year: 'SEC_1', enrolledCoursesCount: 0, enrollments: [] },
+    ]);
+    await unenrollPromise;
+    expect(service.students()[0].enrollments).toEqual([]);
+
+    const deletePromise = service.deleteStudent(10);
+    const deleteReq = http.expectOne('/api/v1/admin/students/10');
+    expect(deleteReq.request.method).toBe('DELETE');
+    deleteReq.flush(null);
+    await Promise.resolve();
+    http.expectOne('/api/v1/admin/students').flush([]);
+    http.expectOne('/api/v1/admin/stats').flush({ totalStudents: 0, totalTeachers: 1, totalCourses: 1, pendingTeachers: 0 });
+    await deletePromise;
+    expect(service.students()).toEqual([]);
+    expect(service.totalStudents()).toBe(0);
+  });
 });

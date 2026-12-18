@@ -198,6 +198,21 @@ export class AdminService {
     await Promise.all([this.loadTeachers(), this.loadDashboard()]);
   }
 
+  async deleteStudent(id: number): Promise<void> {
+    await firstValueFrom(this.http.delete<void>(`/api/v1/admin/students/${id}`));
+    await Promise.all([this.loadStudents(), this.loadDashboard()]);
+  }
+
+  async enrollStudent(studentId: number, courseId: string): Promise<void> {
+    await firstValueFrom(this.http.post(`/api/v1/admin/students/${studentId}/enrollments`, { courseId }));
+    await this.loadStudents();
+  }
+
+  async unenrollStudent(studentId: number, courseId: string): Promise<void> {
+    await firstValueFrom(this.http.delete<void>(`/api/v1/admin/students/${studentId}/enrollments/${encodeURIComponent(courseId)}`));
+    await this.loadStudents();
+  }
+
   async createCourse(data: Omit<AdminCourse, 'id' | 'createdAt' | 'status'>): Promise<void> {
     await firstValueFrom(this.http.post('/api/v1/courses', data));
     await Promise.all([this.loadCourses(), this.loadDashboard()]);

@@ -11,6 +11,8 @@ public interface LessonProgressRepository extends JpaRepository<LessonProgress, 
     long countByStudent_IdAndLesson_Course_Id(Long studentId, String courseId);
     List<LessonProgress> findAllByStudent_IdAndLesson_Course_Id(Long studentId, String courseId);
 
+    void deleteAllByStudent_Id(Long studentId);
+
     @Query("""
             select lp.student.id, lp.lesson.course.id, count(lp), max(lp.completedAt)
             from LessonProgress lp

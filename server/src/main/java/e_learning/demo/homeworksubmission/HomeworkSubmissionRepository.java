@@ -83,4 +83,8 @@ public interface HomeworkSubmissionRepository extends JpaRepository<HomeworkSubm
             where c.id in :courseIds
             """)
     List<HomeworkSubmission> findAllByCourseIdIn(@Param("courseIds") List<String> courseIds);
+
+    List<HomeworkSubmission> findAllByStudent_Id(Long studentId);
+
+    void deleteAllByStudent_Id(Long studentId);
 }
