@@ -77,16 +77,30 @@ class ProtectedMaterialStreamIntegrationTest {
         String phone1 = "0154" + String.format("%07d", Math.abs(suffix.hashCode()) % 10_000_000);
         String phone2 = "0155" + String.format("%07d", Math.abs((suffix + "b").hashCode()) % 10_000_000);
 
-        UserAccount user1 = userAccountRepository.saveAndFlush(
-                new UserAccount(phone1, "hashed-pw", Role.STUDENT));
-        Student student1 = studentRepository.saveAndFlush(
-                new Student("Sara", "Ali", GradeEnum.SEC_3, user1));
+        UserAccount user1 = new UserAccount();
+        user1.setFirstName("Sara");
+        user1.setLastName("Ali");
+        user1.setPhone(phone1);
+        user1.setPassword("hashed-pw");
+        user1.setRole(Role.STUDENT);
+        user1 = userAccountRepository.saveAndFlush(user1);
+        Student student1 = new Student();
+        student1.setYear(GradeEnum.SEC_3);
+        student1.setUserAccount(user1);
+        student1 = studentRepository.saveAndFlush(student1);
         student1Cookie = new Cookie("access_token", jwtService.generateToken(user1.getId()));
 
-        UserAccount user2 = userAccountRepository.saveAndFlush(
-                new UserAccount(phone2, "hashed-pw", Role.STUDENT));
-        Student student2 = studentRepository.saveAndFlush(
-                new Student("Omar", "Nabil", GradeEnum.SEC_3, user2));
+        UserAccount user2 = new UserAccount();
+        user2.setFirstName("Omar");
+        user2.setLastName("Nabil");
+        user2.setPhone(phone2);
+        user2.setPassword("hashed-pw");
+        user2.setRole(Role.STUDENT);
+        user2 = userAccountRepository.saveAndFlush(user2);
+        Student student2 = new Student();
+        student2.setYear(GradeEnum.SEC_3);
+        student2.setUserAccount(user2);
+        student2 = studentRepository.saveAndFlush(student2);
         student2Cookie = new Cookie("access_token", jwtService.generateToken(user2.getId()));
 
         course = new Course("Protected Video Course " + suffix, "Description", GradeEnum.SEC_3, 300, null, "Physics");
@@ -107,8 +121,15 @@ class ProtectedMaterialStreamIntegrationTest {
                 section, 1, tutorial.getId(), course));
 
         // Enroll both students to prove even another enrolled student cannot reuse student1's stream token.
-        enrollmentRepository.saveAndFlush(new Enrollment(student1, course));
-        enrollmentRepository.saveAndFlush(new Enrollment(student2, course));
+        Enrollment enrollment1 = new Enrollment();
+        enrollment1.setStudent(student1);
+        enrollment1.setCourse(course);
+        enrollmentRepository.saveAndFlush(enrollment1);
+
+        Enrollment enrollment2 = new Enrollment();
+        enrollment2.setStudent(student2);
+        enrollment2.setCourse(course);
+        enrollmentRepository.saveAndFlush(enrollment2);
 
         when(s3Client.getObject(any(GetObjectRequest.class))).thenAnswer(invocation -> {
             GetObjectRequest req = invocation.getArgument(0);
