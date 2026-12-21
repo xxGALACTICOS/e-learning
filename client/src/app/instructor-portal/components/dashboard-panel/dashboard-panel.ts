@@ -3,6 +3,7 @@ import { Component, EventEmitter, Input, Output, computed, inject } from '@angul
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   heroAcademicCapMicro,
+  heroArrowLeftMicro,
   heroBookOpenMicro,
   heroClipboardDocumentCheckMicro,
   heroUsersMicro,
@@ -15,6 +16,7 @@ import { InstructorPortalService } from '../../services/instructor-portal.servic
   viewProviders: [
     provideIcons({
       heroAcademicCapMicro,
+      heroArrowLeftMicro,
       heroBookOpenMicro,
       heroClipboardDocumentCheckMicro,
       heroUsersMicro,
@@ -37,11 +39,14 @@ export class InstructorDashboard {
   readonly publishedAssessmentCount = this.portal.publishedAssessmentsCount;
   readonly submissions = this.portal.homeworkSubmissions;
   readonly recentSubmissions = computed(() => this.submissions().slice(0, 3));
-  readonly coursesWithFoldersCount = computed(
-    () => this.courses().filter((course) => course.sections.length > 0).length,
+  readonly draftCourses = computed(
+    () => this.courses().filter((course) => course.status === 'Draft').length,
   );
   readonly activeTrackCount = computed(
     () => this.grades().filter((grade) => grade.courseCount > 0).length,
+  );
+  readonly publishedCourseCount = computed(
+    () => this.courses().filter((course) => (course.status ?? 'Published') === 'Published').length,
   );
 
   assessmentTitle(submission: { assessmentId: string; lessonTitle?: string }): string {
@@ -49,11 +54,15 @@ export class InstructorDashboard {
       submission.lessonTitle ??
       this.portal.assessments().find((assessment) => assessment.id === submission.assessmentId)
         ?.title ??
-      'Homework'
+      'واجب'
     );
   }
 
+  submissionStatusLabel(status: string): string {
+    return status === 'Pending' ? 'تم التسليم' : 'تم التقييم';
+  }
+
   courseTitle(courseId: string): string {
-    return this.courses().find((course) => course.id === courseId)?.title ?? 'Course';
+    return this.courses().find((course) => course.id === courseId)?.title ?? 'كورس';
   }
 }

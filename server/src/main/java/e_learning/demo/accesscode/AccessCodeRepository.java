@@ -14,5 +14,5 @@ public interface AccessCodeRepository extends JpaRepository<AccessCode, Long> {
 
     List<AccessCode> findAllByCourse_IdOrderByCreatedAtDesc(String courseId);
 
-    void deleteAllByCourse_Id(String courseId);
+    List<AccessCode> findAllByUsedBy_Id(Long studentId);
 }

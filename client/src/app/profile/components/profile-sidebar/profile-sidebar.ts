@@ -4,8 +4,8 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   heroAcademicCapMicro,
   heroArrowRightStartOnRectangleMicro,
-  heroBookOpenMicro,
   heroChartBarMicro,
+  heroClipboardDocumentCheckMicro,
   heroUserMicro,
 } from '@ng-icons/heroicons/micro';
 import { ProfileTab, ProfileTabItem } from '../../models/profile.model';
@@ -16,8 +16,8 @@ import { ProfileTab, ProfileTabItem } from '../../models/profile.model';
     provideIcons({
       heroAcademicCapMicro,
       heroArrowRightStartOnRectangleMicro,
-      heroBookOpenMicro,
       heroChartBarMicro,
+      heroClipboardDocumentCheckMicro,
       heroUserMicro,
     }),
   ],

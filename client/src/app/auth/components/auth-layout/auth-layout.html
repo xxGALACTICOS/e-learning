@@ -1,27 +1,29 @@
-<div
-  class="grid min-h-[calc(100vh-8rem)] grid-cols-1 items-center gap-8 px-6 py-10 lg:grid-cols-2 lg:gap-12 lg:px-[8%]"
->
-  <section class="flex justify-center border border-gray-200 rounded-xl shadow-lg">
-    <div class="w-full max-w-md rounded-2xl bg-white p-8 sm:p-10">
-      <h1 class="text-lg font-extrabold text-gray-500 text-center">{{ heading }}</h1>
+<div class="relative isolate grid min-h-[calc(100vh-8rem)] grid-cols-1 items-center gap-8 overflow-hidden px-4 py-8 sm:px-6 sm:py-12 lg:grid-cols-2 lg:gap-16 lg:px-[8%]">
+  <div aria-hidden="true" class="pointer-events-none absolute -left-40 top-1/3 -z-10 size-[28rem] rounded-full bg-blue-100/60 blur-3xl"></div>
+  <div aria-hidden="true" class="pointer-events-none absolute -right-40 -top-40 -z-10 size-[30rem] rounded-full bg-indigo-100/60 blur-3xl"></div>
 
-      <form class="mt-8 space-y-5" novalidate (submit)="onSubmit($event)">
+  <section class="flex justify-center">
+    <div class="w-full max-w-md rounded-[2rem] border border-slate-200/80 bg-white p-6 shadow-[0_24px_80px_rgba(20,33,61,.11)] sm:p-10">
+      <p class="mb-3 text-center text-xs font-extrabold tracking-wide text-blue-600">منصة corex64 التعليمية</p>
+      <h1 class="text-center text-2xl font-black tracking-tight text-[#14213d] sm:text-3xl">{{ heading }}</h1>
+
+      <form class="mt-7 space-y-5 sm:mt-9" novalidate (submit)="onSubmit($event)">
         <ng-content />
 
         <button
           type="submit"
           [disabled]="submitDisabled"
-          class="w-full rounded-lg bg-[#4378ea] px-4 py-3 font-bold text-white transition hover:bg-[#3568d8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4378ea] cursor-pointer"
+          class="w-full cursor-pointer rounded-2xl bg-gradient-to-l from-[#315fc2] to-[#4378ea] px-4 py-3.5 font-extrabold text-white shadow-[0_12px_24px_-12px_rgba(49,95,194,.8)] transition hover:-translate-y-0.5 hover:shadow-[0_16px_30px_-12px_rgba(49,95,194,.75)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4378ea] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {{ submitLabel }}
         </button>
       </form>
 
-      <p class="mt-8 text-center text-sm text-gray-600">
+      <p class="mt-7 border-t border-slate-100 pt-6 text-center text-sm text-slate-500">
         {{ footerText }}
         <a
           [routerLink]="footerLink"
-          class="font-bold text-[#4378ea] hover:underline cursor-pointer"
+          class="cursor-pointer font-extrabold text-blue-700 decoration-2 underline-offset-4 hover:underline"
         >
           {{ footerLinkText }}
         </a>
@@ -29,11 +31,18 @@
     </div>
   </section>
 
-  <div class="flex justify-center">
-    <img
-      class="h-auto w-full max-w-[440px] select-none hidden lg:block"
-      src="/images/landing-section.svg"
-      alt="A student learning online with a laptop"
-    />
+  <div class="relative hidden justify-center lg:flex">
+    <div aria-hidden="true" class="absolute inset-x-10 top-12 bottom-12 rounded-[3rem] bg-gradient-to-br from-blue-100/70 via-white/30 to-indigo-100/80 blur-2xl"></div>
+    <div class="relative grid w-full max-w-xl place-items-center rounded-[3rem] border border-white/80 bg-white/55 p-8 shadow-[0_30px_90px_rgba(49,95,194,.10)] backdrop-blur-sm">
+      <img
+        class="h-auto w-full max-w-[440px] select-none"
+        src="/images/landing-section.svg"
+        alt="طالب يتعلم عبر الإنترنت باستخدام حاسوب محمول"
+      />
+      <div class="absolute bottom-8 right-8 rounded-2xl border border-white bg-white/90 px-5 py-3 shadow-lg shadow-blue-950/5 backdrop-blur">
+        <p class="text-xs font-bold text-slate-500">خطوة صغيرة كل يوم</p>
+        <p class="mt-0.5 text-sm font-black text-[#14213d]">تصنع فرقًا كبيرًا في مستقبلك</p>
+      </div>
+    </div>
   </div>
 </div>

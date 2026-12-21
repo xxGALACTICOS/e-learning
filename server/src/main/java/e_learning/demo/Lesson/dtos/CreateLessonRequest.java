@@ -6,7 +6,7 @@ public record CreateLessonRequest(
         String name,
         String description,
         LessonType type,
-        String sectionName,
+        String sectionId,
         Integer position,
         String materialId,
         String courseId) {

@@ -3,7 +3,7 @@ import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   heroAcademicCap,
-  heroArrowRightStartOnRectangle,
+  heroArrowRightOnRectangle,
   heroBookOpen,
   heroHome,
   heroKey,
@@ -16,12 +16,12 @@ import { AuthService } from '../../../auth/services/auth.service';
   imports: [RouterLink, RouterLinkActive, NgIcon],
   viewProviders: [
     provideIcons({
-      heroAcademicCap,
-      heroArrowRightStartOnRectangle,
-      heroBookOpen,
       heroHome,
-      heroKey,
       heroUsers,
+      heroAcademicCap,
+      heroBookOpen,
+      heroKey,
+      heroArrowRightOnRectangle,
     }),
   ],
   templateUrl: './admin-sidebar.html',
@@ -32,15 +32,15 @@ export class AdminSidebar {
   private readonly router = inject(Router);
 
   readonly links = [
-    { label: 'Dashboard', path: '/admin', icon: 'heroHome', enabled: true },
-    { label: 'Teachers', path: '/admin/teachers', icon: 'heroUsers', enabled: true },
-    { label: 'Students', path: '/admin/students', icon: 'heroAcademicCap', enabled: true },
-    { label: 'Courses', path: '/admin/courses', icon: 'heroBookOpen', enabled: true },
-    { label: 'Access Codes', path: '/admin/access-codes', icon: 'heroKey', enabled: true },
+    { label: 'نظرة عامة', path: '/admin', icon: 'heroHome', enabled: true },
+    { label: 'المعلمون', path: '/admin/teachers', icon: 'heroUsers', enabled: true },
+    { label: 'الطلاب', path: '/admin/students', icon: 'heroAcademicCap', enabled: true },
+    { label: 'الكورسات', path: '/admin/courses', icon: 'heroBookOpen', enabled: true },
+    { label: 'أكواد الاشتراك', path: '/admin/access-codes', icon: 'heroKey', enabled: true },
   ];
 
-  logout(): void {
-    this.auth.logout();
-    void this.router.navigateByUrl('/');
+  async logout(): Promise<void> {
+    await this.auth.logout();
+    await this.router.navigateByUrl('/login');
   }
 }

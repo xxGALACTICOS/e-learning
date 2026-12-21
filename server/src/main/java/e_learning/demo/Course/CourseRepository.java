@@ -1,47 +1,50 @@
 package e_learning.demo.Course;
 
+import e_learning.demo.constants.GradeEnum;
 import java.util.List;
-import java.util.Optional;
-
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
-import e_learning.demo.constants.GradeEnum;
-
-/**
- * Course lookups exclude soft-deleted rows ({@code deletedAt != null}) by default;
- * use the explicit {@code *DeletedAtIsNull} finders below.
- */
 public interface CourseRepository extends JpaRepository<Course, String> {
+    @Override
+    @EntityGraph(attributePaths = {"teacher", "teacher.userAccount"})
+    Page<Course> findAll(Pageable pageable);
 
-    Optional<Course> findByIdAndDeletedAtIsNull(String id);
+    @EntityGraph(attributePaths = {"teacher", "teacher.userAccount"})
+    Page<Course> findByGrade(GradeEnum grade, Pageable pageable);
 
-    boolean existsByIdAndDeletedAtIsNull(String id);
+    @EntityGraph(attributePaths = {"teacher", "teacher.userAccount"})
+    Page<Course> findByStatus(CourseStatus status, Pageable pageable);
 
-    Page<Course> findByDeletedAtIsNull(Pageable pageable);
+    @EntityGraph(attributePaths = {"teacher", "teacher.userAccount"})
+    Page<Course> findByGradeAndStatus(GradeEnum grade, CourseStatus status, Pageable pageable);
 
-    Page<Course> findByGradeAndDeletedAtIsNull(GradeEnum grade, Pageable pageable);
+    @EntityGraph(attributePaths = {"teacher", "teacher.userAccount"})
+    Page<Course> findByTeacher_Id(Long teacherId, Pageable pageable);
 
-    Page<Course> findByTeacherIdAndDeletedAtIsNull(Long teacherId, Pageable pageable);
+    @EntityGraph(attributePaths = {"teacher", "teacher.userAccount"})
+    Page<Course> findByTeacher_IdAndGrade(Long teacherId, GradeEnum grade, Pageable pageable);
 
-    Page<Course> findByTeacherIdAndGradeAndDeletedAtIsNull(Long teacherId, GradeEnum grade, Pageable pageable);
+    @EntityGraph(attributePaths = {"teacher", "teacher.userAccount"})
+    Page<Course> findByTeacher_IdAndStatus(Long teacherId, CourseStatus status, Pageable pageable);
 
-    List<Course> findByTeacherIdAndDeletedAtIsNull(Long teacherId);
+    @EntityGraph(attributePaths = {"teacher", "teacher.userAccount"})
+    Page<Course> findByTeacher_IdAndGradeAndStatus(
+            Long teacherId, GradeEnum grade, CourseStatus status, Pageable pageable);
 
-    List<Course> findByStatusAndDeletedAtIsNullOrderByCreatedAtDesc(CourseStatus status);
+    List<Course> findAllByTeacher_Id(Long teacherId);
 
-    List<Course> findAllByDeletedAtIsNull();
+    List<Course> findAllByTeacher_IdAndStatus(Long teacherId, CourseStatus status);
 
-    boolean existsByNameIgnoreCaseAndGradeAndTeacherIdAndDeletedAtIsNull(
-            String name, GradeEnum grade, Long teacherId);
+    long countByStatus(CourseStatus status);
 
-    boolean existsByNameIgnoreCaseAndGradeAndTeacherIdAndDeletedAtIsNullAndIdNot(
-            String name, GradeEnum grade, Long teacherId, String id);
+    @Query("select c.teacher.id, count(c) from Course c where c.status = :status and c.teacher is not null group by c.teacher.id")
+    List<Object[]> countCoursesByTeacherAndStatus(@Param("status") CourseStatus status);
 
-    long countByDeletedAtIsNull();
-
-    @Query("select distinct c.grade from Course c where c.deletedAt is null order by c.grade")
+    @Query("select distinct c.grade from Course c order by c.grade")
     List<GradeEnum> findDistinctGrades();
 }

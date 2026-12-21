@@ -16,6 +16,4 @@ public interface PendingUploadRepository extends JpaRepository<PendingUpload, St
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from PendingUpload p where p.objectKey = :objectKey")
     Optional<PendingUpload> findByObjectKeyForUpdate(@Param("objectKey") String objectKey);
-
-    void deleteAllByCourseId(String courseId);
 }

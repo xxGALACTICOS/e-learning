@@ -1,10 +1,11 @@
 import { Component, Input } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { heroBookmarkMicro } from '@ng-icons/heroicons/micro';
-import { RouterLink } from '@angular/router';
 
 @Component({
-  imports: [NgIcon, RouterLink],
+  imports: [NgIcon, RouterLink, DecimalPipe],
   viewProviders: [provideIcons({ heroBookmarkMicro })],
   selector: 'app-course-card',
   styleUrl: './course-card.css',
@@ -16,4 +17,7 @@ export class CourseCard {
   @Input() title = '';
   @Input() instructor = '';
   @Input() year = '';
+  @Input() description = '';
+  @Input() subject = '';
+  @Input() price: number | null | undefined = null;
 }

@@ -12,9 +12,9 @@
         {{ quiz().title }}
       </h2>
       <p class="mt-2 max-w-lg text-sm leading-6 text-[#7b8799]">
-        {{ questions().length }} {{ questions().length === 1 ? 'question' : 'questions' }} ·
-        {{ totalPoints() }} {{ totalPoints() === 1 ? 'point' : 'points' }} · {{ durationMinutes() }}
-        {{ durationMinutes() === 1 ? 'minute' : 'minutes' }}. Auto-submits when time runs out.
+        {{ questions().length }} {{ questions().length === 1 ? 'سؤال' : 'أسئلة' }} ·
+        {{ totalPoints() }} {{ totalPoints() === 1 ? 'درجة' : 'درجات' }} · {{ durationMinutes() }}
+        {{ durationMinutes() === 1 ? 'دقيقة' : 'دقائق' }}. يتم تسليم الاختبار تلقائيًا عند انتهاء الوقت.
       </p>
       <button
         type="button"
@@ -22,7 +22,7 @@
         (click)="startQuiz()"
       >
         <ng-icon name="heroPlayMicro" class="size-4" />
-        Start quiz
+        ابدأ الاختبار
       </button>
     </div>
   } @else if (selectedQuestion(); as question) {
@@ -41,8 +41,8 @@
               {{ selectedIndex() + 1 }}
             </span>
             <p class="text-xs font-bold text-[#263650]">
-              Question {{ selectedIndex() + 1 }}
-              <span class="font-medium text-gray-400">of {{ questions().length }}</span>
+              السؤال {{ selectedIndex() + 1 }}
+              <span class="font-medium text-gray-400">من {{ questions().length }}</span>
             </p>
             @if (mode() === 'instructor') {
               <label
@@ -50,21 +50,22 @@
               >
                 <input
                   type="number"
+                  dir="ltr"
                   min="1"
                   max="100"
                   step="1"
                   [value]="question.points"
-                  [attr.aria-label]="'Points for question ' + (selectedIndex() + 1)"
+                  [attr.aria-label]="'درجة السؤال ' + (selectedIndex() + 1)"
                   class="w-8 bg-transparent text-center font-bold text-[#263650] outline-none"
                   (change)="updatePoints($any($event.target).value)"
                 />
-                {{ question.points === 1 ? 'pt' : 'pts' }}
+                {{ question.points === 1 ? 'درجة' : 'درجات' }}
               </label>
             } @else {
               <span
                 class="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#7b8799] ring-1 ring-[#e3eaf4]"
               >
-                {{ question.points }} {{ question.points === 1 ? 'pt' : 'pts' }}
+                {{ question.points }} {{ question.points === 1 ? 'درجة' : 'درجات' }}
               </span>
             }
           </div>
@@ -77,12 +78,12 @@
               (click)="deleteQuestion()"
             >
               <ng-icon name="heroTrashMicro" class="size-4" />
-              Delete
+              حذف
             </button>
           } @else {
             <p class="text-[11px] font-semibold text-[#7b8799]">
               <span class="font-extrabold text-[#263650]">{{ answeredCount() }}</span> /
-              {{ questions().length }} answered
+              {{ questions().length }} تمت الإجابة
             </p>
           }
         </div>
@@ -90,7 +91,7 @@
         <!-- Question navigator -->
         <div class="rounded-2xl border border-[#e3eaf4] bg-white p-3">
           <div class="mb-2 flex items-center justify-between gap-2">
-            <p class="text-[10px] font-semibold text-[#9aa7ba]">Questions</p>
+            <p class="text-[10px] font-semibold text-[#9aa7ba]">الأسئلة</p>
           </div>
 
           <div class="flex flex-wrap gap-2">
@@ -98,7 +99,7 @@
               <button
                 type="button"
                 [class]="dotClass(dot)"
-                [attr.aria-label]="'Go to question ' + (i + 1)"
+                [attr.aria-label]="'الانتقال إلى السؤال ' + (i + 1)"
                 [attr.aria-current]="dot.id === question.id ? 'step' : null"
                 (click)="selectQuestion(dot.id)"
               >
@@ -109,7 +110,7 @@
               <button
                 type="button"
                 class="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-dashed border-[#cfdbee] bg-white text-[#7b8799] transition-colors hover:border-[#4378ea] hover:bg-[#f5f7ff] hover:text-[#4378ea]"
-                aria-label="Add question"
+                aria-label="إضافة سؤال"
                 (click)="addQuestion()"
               >
                 <ng-icon name="heroPlusMicro" class="size-4" />
@@ -137,7 +138,7 @@
                 >
                   <img
                     [src]="question.imageUrl"
-                    [alt]="'Illustration for question ' + (selectedIndex() + 1)"
+                    [alt]="'صورة توضيحية للسؤال ' + (selectedIndex() + 1)"
                     class="h-44 w-full object-contain sm:h-56"
                     (error)="imageFailed.set(true)"
                   />
@@ -151,12 +152,12 @@
                         class="cursor-pointer rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-bold text-[#263650] transition-colors hover:bg-white"
                         (click)="fileInput.click()"
                       >
-                        Replace
+                        تغيير
                       </button>
                       <button
                         type="button"
                         class="flex size-7 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-rose-500/80"
-                        aria-label="Remove question image"
+                        aria-label="حذف صورة السؤال"
                         (click)="removeImage()"
                       >
                         <ng-icon name="heroXMarkMicro" class="size-3.5" />
@@ -177,9 +178,9 @@
                   >
                     <ng-icon name="heroCloudArrowUpMicro" class="size-6" />
                   </span>
-                  <span class="text-sm font-extrabold text-[#263650]">Upload an image</span>
+                  <span class="text-sm font-extrabold text-[#263650]">رفع صورة</span>
                   <span class="text-[11px] font-medium text-gray-400">
-                    Drag &amp; drop or click to browse · PNG, JPG up to 5MB
+                    اسحب الصورة وأفلتها هنا أو انقر للاختيار · PNG أو JPG حتى 5 م.ب
                   </span>
                 </button>
               }
@@ -188,7 +189,7 @@
                 <div class="overflow-hidden rounded-2xl border border-[#e3eaf4] bg-white">
                   <img
                     [src]="question.imageUrl"
-                    [alt]="'Illustration for question ' + (selectedIndex() + 1)"
+                    [alt]="'صورة توضيحية للسؤال ' + (selectedIndex() + 1)"
                     class="h-44 w-full object-contain sm:h-56"
                     (error)="imageFailed.set(true)"
                   />
@@ -213,7 +214,7 @@
             <textarea
               rows="4"
               [value]="question.prompt"
-              placeholder="Type the question, or upload an image above and add any extra context..."
+              placeholder="اكتب نص السؤال، أو ارفع صورة في الأعلى وأضف أي توضيح إضافي..."
               class="min-h-[104px] w-full resize-none bg-transparent text-sm font-semibold leading-6 text-[#263650] outline-none placeholder:font-medium placeholder:text-gray-300"
               (input)="updatePrompt($any($event.target).value)"
             ></textarea>
@@ -224,7 +225,7 @@
               </p>
             } @else {
               <p class="text-sm font-medium italic text-gray-400">
-                Look at the image and choose the best answer.
+                انظر إلى الصورة واختر الإجابة الصحيحة.
               </p>
             }
           }
@@ -244,7 +245,7 @@
       <!-- ============================ ANSWERS PANEL ============================ -->
       <div class="flex min-w-0 flex-col rounded-[24px] border border-[#e3eaf4] bg-white p-4 sm:p-5">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <p class="text-[10px] font-semibold text-[#9aa7ba]">Answers</p>
+          <p class="text-[10px] font-semibold text-[#9aa7ba]">الاختيارات</p>
         </div>
 
         <div class="flex flex-col gap-2.5">
@@ -256,7 +257,7 @@
               [attr.aria-pressed]="
                 mode() === 'instructor' ? isChoiceCorrect(choice) : isChoiceSelected(choice)
               "
-              [attr.aria-label]="'Option ' + choice.label + ': ' + (choice.text || 'no text yet')"
+              [attr.aria-label]="'الاختيار ' + choice.label + ': ' + (choice.text || 'بدون نص بعد')"
               (click)="onChoiceClick(choice.id)"
               (keydown.enter)="onRowActivate($event, choice.id)"
               (keydown.space)="onRowActivate($event, choice.id)"
@@ -265,7 +266,7 @@
                 <button
                   type="button"
                   [class]="radioClass(choice)"
-                  [attr.aria-label]="'Mark option ' + choice.label + ' as the correct answer'"
+                  [attr.aria-label]="'تحديد الاختيار ' + choice.label + ' كإجابة صحيحة'"
                   [attr.aria-pressed]="isChoiceCorrect(choice)"
                   (click)="$event.stopPropagation(); onChoiceClick(choice.id)"
                 >
@@ -285,8 +286,8 @@
                 <input
                   type="text"
                   [value]="choice.text"
-                  [placeholder]="'Type choice ' + choice.label"
-                  [attr.aria-label]="'Choice ' + choice.label + ' text'"
+                  [placeholder]="'اكتب الاختيار ' + choice.label"
+                  [attr.aria-label]="'نص الاختيار ' + choice.label"
                   class="min-w-0 flex-1 bg-transparent text-sm font-semibold text-[#263650] outline-none placeholder:font-medium placeholder:text-gray-300"
                   (click)="$event.stopPropagation()"
                   (keydown)="$event.stopPropagation()"
@@ -296,14 +297,14 @@
                   type="button"
                   class="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-gray-300 transition-colors hover:bg-rose-50 hover:text-rose-500 disabled:cursor-default disabled:opacity-30"
                   [disabled]="question.choices.length <= 2"
-                  [attr.aria-label]="'Remove choice ' + choice.label"
+                  [attr.aria-label]="'حذف الاختيار ' + choice.label"
                   (click)="$event.stopPropagation(); removeChoice(choice.id)"
                 >
                   <ng-icon name="heroXMarkMicro" class="size-3.5" />
                 </button>
               } @else {
                 <span class="min-w-0 flex-1 text-sm font-semibold text-[#263650]">
-                  {{ choice.text || 'Untitled choice' }}
+                  {{ choice.text || 'اختيار بدون عنوان' }}
                 </span>
                 @if (submitted() && isChoiceCorrect(choice)) {
                   <ng-icon name="heroCheckCircleMicro" class="size-4 shrink-0 text-emerald-500" />
@@ -325,7 +326,7 @@
                 (click)="addChoice()"
               >
                 <ng-icon name="heroPlusMicro" class="size-3.5" />
-                Add choice
+                إضافة اختيار
               </button>
               <span
                 [class]="
@@ -335,8 +336,8 @@
               >
                 {{
                   correctChoiceLabel()
-                    ? 'Correct answer: ' + correctChoiceLabel()
-                    : 'No correct answer selected'
+                    ? 'الإجابة الصحيحة: ' + correctChoiceLabel()
+                    : 'لم يتم تحديد إجابة صحيحة'
                 }}
               </span>
             </div>
@@ -345,9 +346,9 @@
               class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3"
             >
               <div>
-                <p class="text-[11px] font-semibold text-emerald-700">Quiz complete</p>
+                <p class="text-[11px] font-semibold text-emerald-700">اكتمل الاختبار</p>
                 <p class="mt-0.5 text-lg font-extrabold text-[#263650]">
-                  {{ displayCorrect() }} / {{ displayTotal() }} correct
+                  {{ correctCount() }} / {{ questions().length }} إجابة صحيحة
                   <span class="text-xs font-bold text-[#7b8799]">· {{ scorePercent() }}%</span>
                 </p>
               </div>
@@ -356,8 +357,8 @@
                   [routerLink]="link"
                   class="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#263650] ring-1 ring-[#d5e2f5] transition-colors hover:bg-[#f5f7ff]"
                 >
-                  <ng-icon name="heroArrowLeftMicro" class="size-4" />
-                  Back to lesson
+                  <ng-icon name="heroArrowRightMicro" class="size-4" />
+                  العودة إلى الكورس
                 </a>
               }
             </div>
@@ -367,23 +368,18 @@
             >
               <p class="text-[11px] font-semibold text-[#7b8799]">
                 @if (!allAnswered()) {
-                  {{ questions().length - answeredCount() }} left
+                  متبقٍ {{ questions().length - answeredCount() }}
                 }
               </p>
-              <div class="flex flex-col items-end gap-1">
-                @if (error(); as message) {
-                  <p class="text-[11px] font-semibold text-rose-600" role="alert">{{ message }}</p>
-                }
-                <button
-                  type="button"
-                  class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#4378ea] px-5 py-2.5 text-xs font-bold text-white shadow-[0_10px_24px_-12px_rgba(67,120,234,0.9)] transition-colors hover:bg-[#2f60ca] disabled:cursor-not-allowed disabled:opacity-40"
-                  [disabled]="!allAnswered() || submitting()"
-                  [attr.title]="allAnswered() ? null : 'Answer every question before submitting'"
-                  (click)="submitQuiz()"
-                >
-                  {{ submitting() ? 'Submitting…' : 'Submit quiz' }}
-                </button>
-              </div>
+              <button
+                type="button"
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#4378ea] px-5 py-2.5 text-xs font-bold text-white shadow-[0_10px_24px_-12px_rgba(67,120,234,0.9)] transition-colors hover:bg-[#2f60ca] disabled:cursor-not-allowed disabled:opacity-40"
+                [disabled]="!allAnswered()"
+                [attr.title]="allAnswered() ? null : 'أجب عن جميع الأسئلة قبل التسليم'"
+                (click)="submitQuiz()"
+              >
+                تسليم الاختبار
+              </button>
             </div>
           }
         </div>

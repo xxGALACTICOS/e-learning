@@ -1,13 +1,13 @@
 <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
   <div>
     <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#7b8ba5]">
-      Academic workspace
+      بوابة المعلم
     </p>
     <h1 class="mt-1 text-2xl font-bold tracking-tight text-[#263650]">
-      {{ selectedGrade()?.label ?? 'All courses' }}
+      {{ selectedGrade()?.label ?? 'كل الكورسات' }}
     </h1>
     <p class="mt-1 text-sm text-[#7b8799]">
-      Browse courses and manage their details{{ selectedGrade() ? ' for this year.' : '.' }}
+      تصفح الكورسات وأدر تفاصيلها{{ selectedGrade() ? ' لهذا الصف الدراسي.' : '.' }}
     </p>
   </div>
 
@@ -18,24 +18,24 @@
         class="rounded-lg border border-[#dce4f0] bg-white px-3.5 py-2 text-xs font-semibold text-[#52627a] transition hover:border-[#4378ea] hover:text-[#4378ea]"
         (click)="viewAllCourses()"
       >
-        View all courses
+        عرض كل الكورسات
       </button>
     }
 
     <a
       routerLink="/instructor-portal/courses/new"
       [queryParams]="{ year: selectedGrade()?.label }"
-      aria-label="Add course"
+      aria-label="إضافة كورس"
       class="inline-flex items-center gap-1.5 rounded-full bg-[#4378ea] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#2f60ca]"
     >
-      Add Course
+      إضافة كورس
     </a>
   </div>
 </div>
 
 @if (gradeId() && !selectedGrade()) {
   <p class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800" role="alert">
-    This course year could not be found.
+    لم يتم العثور على هذا الصف الدراسي.
   </p>
 } @else {
   <app-courses-panel class="block" [gradeId]="gradeId()" />

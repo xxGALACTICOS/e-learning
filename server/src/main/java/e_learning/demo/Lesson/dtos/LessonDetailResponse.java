@@ -14,7 +14,9 @@ public record LessonDetailResponse(
         String description,
         @Schema(description = "Lesson type.", example = "TUTORIAL")
         LessonType type,
-        @Schema(description = "Section/module name.", example = "Week 1")
+        @Schema(description = "Section ID.")
+        String sectionId,
+        @Schema(description = "Section name.", example = "Week 1")
         String sectionName,
         @Schema(description = "Lesson position/order within the course.", example = "1")
         Integer position,
@@ -29,13 +31,7 @@ public record LessonDetailResponse(
         @Schema(description = "Material MIME type (when known).", example = "video/mp4")
         String contentType,
         @Schema(description = "Material size in bytes (when known).", example = "104857600")
-        Long sizeBytes,
-        @Schema(description = "External URL for link-based lessons.", example = "https://www.youtube.com/watch?v=dQw4w9WgXcQ")
-        String externalUrl,
-        @Schema(description = "Lesson/article text content or homework metadata JSON.")
-        String content,
-        @Schema(description = "Whether the lesson is visible to students.", example = "true")
-        boolean published) {
+        Long sizeBytes) {
 
     public static LessonDetailResponse from(
             Lesson lesson,
@@ -48,6 +44,7 @@ public record LessonDetailResponse(
                 lesson.getName(),
                 lesson.getDescription(),
                 lesson.getType(),
+                lesson.getSectionId(),
                 lesson.getSectionName(),
                 lesson.getPosition(),
                 lesson.getMaterialId(),
@@ -55,9 +52,6 @@ public record LessonDetailResponse(
                 objectKey,
                 url,
                 contentType,
-                sizeBytes,
-                lesson.getExternalUrl(),
-                lesson.getContent(),
-                lesson.isPublished());
+                sizeBytes);
     }
 }

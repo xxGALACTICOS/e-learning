@@ -1,131 +1,232 @@
-﻿<section>
+<section>
   <div class="mb-6">
-    <h1 class="text-2xl font-bold">Students</h1>
-    <p class="text-gray-500 mt-1">Manage student accounts</p>
+    <h1 class="text-2xl font-bold">الطلاب</h1>
+    <p class="text-gray-500 mt-1">حسابات الطلاب المسجلة على المنصة وإدارة اشتراكاتهم في الكورسات.</p>
   </div>
-  @if (loadError()) {
-    <p class="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ loadError() }}</p>
-  }
   <div class="max-w-[280px] rounded-2xl border border-gray-200 bg-white p-5 shadow-sm mb-5">
-    <p class="text-sm text-gray-500">Total Students</p>
-    <h2 class="text-3xl font-bold mt-2">{{ loading() ? '…' : totalStudents() }}</h2>
+    <p class="text-sm text-gray-500">إجمالي الطلاب</p>
+    <h2 class="text-3xl font-bold mt-2">{{ adminService.totalStudents() }}</h2>
   </div>
+  @if (adminService.errors().students) {
+    <p class="mb-4 text-sm text-red-600" role="alert">{{ adminService.errors().students }}</p>
+    <button class="secondary-btn mb-4" (click)="adminService.loadStudents()">إعادة المحاولة</button>
+  }
+  @if (actionMessage()) {
+    <p class="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-700" role="status">{{ actionMessage() }}</p>
+  }
+  @if (actionError()) {
+    <p class="mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-medium text-red-700" role="alert">{{ actionError() }}</p>
+  }
   <div class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
     <div class="flex flex-wrap items-center gap-4 mb-5">
-      <div class="search-box"><ng-icon name="heroMagnifyingGlass" size="20" /><input #q
-          placeholder="Search by name or phone..." [value]="search()" (input)="search.set(q.value); page.set(0)" />
+      <div class="search-box">
+        <input #q placeholder="ابحث بالاسم أو رقم الهاتف..." [value]="search()" (input)="search.set(q.value); page.set(0)" />
       </div>
-      <select class="student-select" aria-label="Filter by year" #y (change)="year.set(y.value); page.set(0)">
-        <option value="">All Years</option>@for (item of years; track item) {<option [value]="item">{{ yearLabel(item) }}</option>}
+      <select class="student-select" aria-label="تصفية حسب الصف الدراسي" #y (change)="year.set(y.value); page.set(0)">
+        <option value="">كل الصفوف الدراسية</option>
+        @for (item of years; track item) { <option [value]="item">{{ yearLabel(item) }}</option> }
       </select>
+      @if (adminService.loading().students) { <span class="text-sm text-gray-500" role="status">جارٍ تحميل بيانات الطلاب...</span> }
     </div>
     <div class="overflow-x-auto rounded-xl border border-gray-200">
       <table class="dashboard-table">
         <thead>
           <tr>
-            <th>Name</th>
-            <th>Phone</th>
-            <th>Year</th>
-            <th>Enrolled Courses</th>
-            <th>Created At</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>@for (s of pagedStudents(); track s.id) {
-          <tr>
-            <td>{{ s.firstName }} {{ s.lastName }}</td>
-            <td>{{ s.phone }}</td>
-            <td>{{ yearLabel(s.year) }}</td>
-            <td><button class="secondary-btn" (click)="openCourses(s)">{{ getStudentCourses(s.id).length }}
-                Courses</button></td>
-            <td>{{ s.createdAt ? (s.createdAt | date:'dd MMM yyyy') : '—' }}</td>
-            <td>
-              <div class="flex gap-3">
-                <button class="text-blue-600" aria-label="Edit student" (click)="openEdit(s)"><ng-icon
-                    name="heroPencilSquare" size="20" /></button>
-                <button class="text-red-600" aria-label="Delete student" (click)="openDelete(s)"><ng-icon
-                    name="heroTrash" size="20" /></button>
-              </div>
-            </td>
-          </tr>
-          } @empty {<tr>
-            <td colspan="6" class="text-center">{{ loading() ? 'Loading students...' : 'No students found.' }}</td>
-          </tr>}
-        </tbody>
-      </table>
-    </div>
-    @if (filteredStudents().length > 5) {
-    <div class="flex justify-end items-center gap-4 mt-4"><button class="secondary-btn" [disabled]="page()===0"
-        (click)="page.set(page()-1)">Previous</button><span>Page {{ page()+1 }}</span><button class="secondary-btn"
-        [disabled]="(page()+1)*5>=filteredStudents().length" (click)="page.set(page()+1)">Next</button></div>
-    }
-  </div>
-  <p-dialog header="Edit Student" [(visible)]="showEdit" [modal]="true" [draggable]="false" styleClass="admin-dialog"
-    maskStyleClass="admin-mask"
-    [style]="{width:'480px',maxWidth:'95vw',border:'1px solid #dce3ed',borderRadius:'20px',background:'white',overflow:'hidden'}">
-    <form [formGroup]="form" (ngSubmit)="saveStudent()" class="flex flex-col gap-4">
-      <div class="grid grid-cols-2 gap-4">
-        <div class="form-field"><label for="sf">First Name *</label><input id="sf" formControlName="firstName" /></div>
-        <div class="form-field"><label for="sl">Last Name *</label><input id="sl" formControlName="lastName" /></div>
-      </div>
-      <div class="form-field"><label for="sp">Phone *</label><input id="sp" type="tel" formControlName="phone" /></div>
-      <div class="form-field"><label for="sy">Academic Year *</label><select id="sy" class="student-select"
-          formControlName="year">@for (item of years; track item) {<option [value]="item">{{ yearLabel(item) }}</option>}</select>
-      </div>
-      @if(error){<p class="text-red-600 text-sm">{{error}}</p>}
-      <div class="flex justify-end gap-3"><button type="button" class="secondary-btn"
-          (click)="showEdit=false">Cancel</button><button class="primary-btn" type="submit">Save Changes</button></div>
-    </form>
-  </p-dialog>
-  <p-dialog header="Delete Student" [(visible)]="showDelete" [modal]="true" [draggable]="false"
-    styleClass="admin-dialog" maskStyleClass="admin-mask"
-    [style]="{width:'400px',maxWidth:'95vw',border:'1px solid #dce3ed',borderRadius:'20px',background:'white'}">
-    <p>Are you sure you want to delete <strong>{{selected()?.firstName}} {{selected()?.lastName}}</strong>?</p>
-    <div class="flex justify-end gap-3 mt-6"><button class="secondary-btn"
-        (click)="showDelete=false">Cancel</button><button class="delete-btn" (click)="deleteStudent()">Delete</button>
-    </div>
-  </p-dialog>
-  <p-dialog header="Enrolled Courses" [(visible)]="showCourses" [modal]="true" [draggable]="false"
-    styleClass="admin-dialog" maskStyleClass="admin-mask"
-    [style]="{width:'640px',maxWidth:'95vw',border:'1px solid #dce3ed',borderRadius:'20px',background:'white'}">
-    <div class="flex justify-between items-center gap-3 mb-4">
-      <p>{{selected()?.firstName}} {{selected()?.lastName}} · {{enrolled().length}} Courses</p><button
-        class="primary-btn" (click)="adding=true; enrollError=''; enrollForm.reset()"
-        [disabled]="adding || !availableCourses().length"><ng-icon name="heroPlus" size="20" /> Enroll Student</button>
-    </div>
-    <div class="overflow-auto max-h-60">
-      <table class="dashboard-table">
-        <thead>
-          <tr>
-            <th>Course Name</th>
-            <th>Enrolled At</th>
-            <th>Actions</th>
+            <th>الاسم</th>
+            <th>رقم الهاتف</th>
+            <th>الصف الدراسي</th>
+            <th>الاشتراكات</th>
+            <th>الإجراءات</th>
           </tr>
         </thead>
         <tbody>
-          @for(e of enrolled(); track e.id){<tr>
-            <td>{{courseTitle(e.courseId)}}</td>
-            <td>{{e.enrolledAt | date:'dd MMM yyyy'}}</td>
-            <td><button type="button" class="text-red-600 text-xs font-semibold" (click)="removeEnrollment(e)">Remove</button></td>
-          </tr>} @empty {<tr>
-            <td colspan="3">No enrolled courses.</td>
-          </tr>}
+          @for (student of pagedStudents(); track student.id) {
+            <tr>
+              <td>{{ student.firstName }} {{ student.lastName }}</td>
+              <td dir="ltr">{{ student.phone }}</td>
+              <td>{{ yearLabel(student.year) }}</td>
+              <td>
+                @if (student.enrollments && student.enrollments.length > 0) {
+                  <span class="font-semibold text-[#263650]">{{ student.enrollments.length }}</span>
+                  <span class="ms-1.5 text-xs text-gray-500">
+                    ({{ student.enrollments[0].courseName }}@if (student.enrollments.length > 1) { و{{ student.enrollments.length - 1 }} آخرين })
+                  </span>
+                } @else {
+                  <span class="text-xs text-gray-400">لا يوجد</span>
+                }
+              </td>
+              <td>
+                <div class="flex items-center gap-3">
+                  <button
+                    type="button"
+                    class="cursor-pointer text-blue-600 font-semibold hover:underline"
+                    (click)="openEnrollmentsDialog(student)"
+                  >
+                    إدارة الكورسات
+                  </button>
+                  <button
+                    type="button"
+                    class="cursor-pointer text-red-600 font-semibold hover:underline"
+                    aria-label="حذف الطالب"
+                    (click)="openDeleteDialog(student)"
+                  >
+                    حذف
+                  </button>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="5" class="text-center">{{ adminService.loading().students ? 'جارٍ تحميل بيانات الطلاب...' : 'لا يوجد طلاب.' }}</td></tr>
+          }
         </tbody>
       </table>
     </div>
-    @if(adding){
-    <form class="flex flex-col gap-4 mt-5 border border-gray-200 rounded-xl p-4" [formGroup]="enrollForm"
-      (ngSubmit)="enrollStudent()">
-      <div class="form-field"><label for="ec">Course *</label><select id="ec" class="student-select"
-          formControlName="courseId">
-          <option value="">Select course</option>@for(c of availableCourses();track c.id){<option [value]="c.id">
-            {{c.title}}</option>}
-        </select></div>
-      @if(enrollError){<p class="text-red-600 text-sm">{{enrollError}}</p>}
-      <div class="flex justify-end gap-3"><button type="button" class="secondary-btn"
-          (click)="adding=false">Cancel</button><button class="primary-btn" type="submit">Enroll Student</button></div>
-    </form>
+    @if (filteredStudents().length > 10) {
+      <div class="flex justify-end items-center gap-4 mt-4">
+        <button class="secondary-btn" [disabled]="page() === 0" (click)="page.set(page() - 1)">السابق</button>
+        <span>صفحة {{ page() + 1 }}</span>
+        <button class="secondary-btn" [disabled]="(page() + 1) * 10 >= filteredStudents().length" (click)="page.set(page() + 1)">التالي</button>
+      </div>
     }
-    <div class="flex justify-end mt-4"><button class="secondary-btn" (click)="showCourses=false">Close</button></div>
+  </div>
+
+  <p-dialog
+    header="إدارة كورسات الطالب"
+    [(visible)]="showEnrollmentsDialog"
+    [modal]="true"
+    [draggable]="false"
+    styleClass="admin-dialog"
+    maskStyleClass="admin-mask"
+    [style]="{ width: '560px', maxWidth: '95vw' }"
+  >
+    @if (selectedStudent(); as student) {
+      <div class="space-y-5">
+        <div class="rounded-xl border border-gray-200 bg-[#f9fafc] p-3.5 text-sm">
+          <p class="font-bold text-[#263650]">{{ student.firstName }} {{ student.lastName }}</p>
+          <p class="mt-0.5 text-xs text-gray-500">
+            <span dir="ltr">{{ student.phone }}</span> · {{ yearLabel(student.year) }}
+          </p>
+        </div>
+
+        @if (dialogMessage()) {
+          <p class="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-sm font-medium text-emerald-700" role="status">{{ dialogMessage() }}</p>
+        }
+        @if (dialogError()) {
+          <p class="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-sm font-medium text-red-700" role="alert">{{ dialogError() }}</p>
+        }
+
+        <div class="space-y-2.5">
+          <h3 class="text-sm font-bold text-[#263650]">تسجيل الطالب في كورس</h3>
+          @if (availableCourses().length > 0) {
+            <div class="flex flex-wrap items-center gap-2.5">
+              <select
+                class="student-select flex-1 min-w-[220px]"
+                aria-label="اختر الكورس لتسجيل الطالب"
+                [value]="selectedCourseId()"
+                (change)="selectedCourseId.set($any($event.target).value); dialogError.set('')"
+              >
+                <option value="">اختر الكورس...</option>
+                @for (course of availableCourses(); track course.id) {
+                  <option [value]="course.id">{{ courseOptionLabel(course) }}</option>
+                }
+              </select>
+              <button
+                type="button"
+                class="primary-btn"
+                [disabled]="saving() || !selectedCourseId()"
+                (click)="enrollInSelectedCourse()"
+              >
+                {{ saving() ? 'جارٍ التسجيل...' : 'تسجيل في الكورس' }}
+              </button>
+            </div>
+          } @else {
+            <p class="text-sm text-gray-500">
+              {{ adminService.courses().length === 0 ? 'لا توجد كورسات متاحة على المنصة حالياً.' : 'الطالب مسجل بالفعل في جميع الكورسات المتاحة.' }}
+            </p>
+          }
+        </div>
+
+        <div class="space-y-2.5">
+          <h3 class="text-sm font-bold text-[#263650]">الكورسات المسجل بها ({{ selectedEnrollments().length }})</h3>
+          @if (selectedEnrollments().length > 0) {
+            <div class="max-h-64 overflow-y-auto rounded-xl border border-gray-200 divide-y divide-gray-100">
+              @for (enrollment of selectedEnrollments(); track enrollment.courseId) {
+                <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-3">
+                  <div>
+                    <p class="text-sm font-semibold text-[#263650]">{{ enrollment.courseName }}</p>
+                    <p class="text-xs text-gray-500">تاريخ الاشتراك: {{ enrollment.enrolledAt | date:'dd MMM yyyy' }}</p>
+                  </div>
+                  @if (pendingRemoveCourseId() === enrollment.courseId) {
+                    <div class="flex items-center gap-2">
+                      <button
+                        type="button"
+                        class="delete-btn !px-3 !py-1.5 !text-xs"
+                        [disabled]="saving()"
+                        (click)="confirmRemoveEnrollment(enrollment)"
+                      >
+                        {{ saving() ? 'جارٍ الإزالة...' : 'تأكيد الإزالة' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="secondary-btn !px-3 !py-1.5 !text-xs"
+                        [disabled]="saving()"
+                        (click)="cancelRemoveEnrollment()"
+                      >
+                        إلغاء
+                      </button>
+                    </div>
+                  } @else {
+                    <button
+                      type="button"
+                      class="cursor-pointer rounded-full bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-100 disabled:opacity-40"
+                      [disabled]="saving()"
+                      (click)="requestRemoveEnrollment(enrollment.courseId)"
+                    >
+                      إزالة من الكورس
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          } @else {
+            <p class="rounded-xl border border-dashed border-gray-200 p-4 text-center text-sm text-gray-500">
+              الطالب غير مسجل في أي كورس حالياً.
+            </p>
+          }
+        </div>
+
+        <div class="flex justify-end pt-2">
+          <button type="button" class="secondary-btn" (click)="showEnrollmentsDialog = false">إغلاق</button>
+        </div>
+      </div>
+    }
+  </p-dialog>
+
+  <p-dialog
+    header="حذف الطالب نهائياً"
+    [(visible)]="showDeleteDialog"
+    [modal]="true"
+    [draggable]="false"
+    styleClass="admin-dialog"
+    maskStyleClass="admin-mask"
+    [style]="{ width: '430px', maxWidth: '95vw' }"
+  >
+    @if (selectedStudent(); as student) {
+      <p>
+        هل أنت متأكد من حذف الطالب <strong>{{ student.firstName }} {{ student.lastName }}</strong> نهائياً؟
+      </p>
+      <p class="mt-2 text-sm text-gray-500">
+        سيتم حذف حساب الطالب وجميع اشتراكاته في الكورسات وتقدمه في الدروس ونتائج الاختبارات والواجبات المسلمة بشكل نهائي.
+      </p>
+      @if (dialogError()) {
+        <p class="mt-3 text-sm text-red-600" role="alert">{{ dialogError() }}</p>
+      }
+      <div class="flex justify-end gap-3 mt-6">
+        <button type="button" class="secondary-btn" [disabled]="saving()" (click)="showDeleteDialog = false">إلغاء</button>
+        <button type="button" class="delete-btn" [disabled]="saving()" (click)="deleteStudent()">
+          {{ saving() ? 'جارٍ الحذف...' : 'حذف نهائياً' }}
+        </button>
+      </div>
+    }
   </p-dialog>
 </section>

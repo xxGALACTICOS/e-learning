@@ -15,6 +15,7 @@ public record CreateUploadRequest(
         @Schema(description = "Lesson type (QUIZ not supported for upload)", example = "TUTORIAL") @NotNull LessonType type,
         @Schema(example = "Introduction to Algebra") @NotBlank String lessonName,
         @Schema(example = "Covers variables and basic equations.") @NotBlank String lessonDescription,
-        @Schema(example = "Week 1") @NotBlank String sectionName,
-        @Schema(example = "1") @NotNull @Positive Integer position) {
+        @Schema(description = "Section ID") @NotBlank String sectionId,
+        @Schema(example = "1") @NotNull @Positive Integer position,
+        @Schema(description = "Existing lesson ID when replacing its material.") String lessonId) {
 }

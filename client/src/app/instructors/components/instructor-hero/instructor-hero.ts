@@ -1,10 +1,8 @@
 import { Component, Input } from '@angular/core';
-import { INSTRUCTOR_DETAILS } from '../../../shared/constants/catalog.constants';
-import {
-  EMPTY_INSTRUCTOR,
-  type Instructor,
-  type InstructorDetailGroup,
-  type InstructorSubject,
+import type {
+  InstructorDetailGroup,
+  InstructorProfileView,
+  InstructorSubject,
 } from '../../models/instructor.model';
 import { INSTRUCTOR_SUBJECT_THEMES, type InstructorSubjectTheme } from './instructor-hero.theme';
 
@@ -14,8 +12,14 @@ import { INSTRUCTOR_SUBJECT_THEMES, type InstructorSubjectTheme } from './instru
   styleUrl: './instructor-hero.css',
 })
 export class InstructorHero {
-  @Input() instructor: Instructor = EMPTY_INSTRUCTOR;
-  @Input() instructorDetails: InstructorDetailGroup[] = INSTRUCTOR_DETAILS;
+  @Input() instructor: InstructorProfileView = {
+    username: '',
+    name: '',
+    image: '',
+    bio: '',
+    subject: 'math',
+  };
+  @Input() instructorDetails: InstructorDetailGroup[] = [];
 
   /** The theme follows the instructor, so the hero can never drift out of sync. */
   get subject(): InstructorSubject {
@@ -52,6 +56,15 @@ export class InstructorHero {
   }
 
   get portrait(): string {
-    return this.instructor.image;
+    return this.instructor.image?.trim() ?? '';
+  }
+
+  get initials(): string {
+    return this.instructor.name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join('') || 'T';
   }
 }

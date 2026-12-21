@@ -12,10 +12,12 @@ export class Hero {
   private readonly auth = inject(AuthService);
 
   readonly user = this.auth.user;
-  readonly isVerified = this.auth.isVerified;
   readonly firstName = computed(() => this.user()?.firstName ?? '');
 
-  constructor() {
-    void this.auth.verifySession();
-  }
+  readonly workspaceRoute = computed(() => {
+    const role = this.user()?.role;
+    if (role === 'ADMIN') return '/admin';
+    if (role === 'TEACHER') return '/instructor-portal';
+    return '/profile';
+  });
 }

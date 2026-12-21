@@ -1,6 +1,6 @@
 <div
-  class="flex shrink-0 items-center gap-2 rounded-full border border-[#e3eaf4] bg-[#f8faff] py-1 pl-1.5 pr-2.5"
-  aria-label="Quiz duration"
+  class="flex shrink-0 items-center gap-2 rounded-full border border-[#e3eaf4] bg-[#f8faff] py-1 ps-1.5 pe-2.5"
+  aria-label="مدة الاختبار"
 >
   <span class="relative flex size-7 shrink-0 items-center justify-center text-[#4378ea]">
     <svg class="absolute inset-0 size-full -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
@@ -21,20 +21,21 @@
   </span>
 
   <div class="leading-none">
-    <p class="text-[9px] font-semibold text-[#9aa7ba]">Duration</p>
-    <p class="mt-1 text-sm font-extrabold tabular-nums text-[#4378ea]">{{ timeLabel() }}</p>
+    <p class="text-[9px] font-semibold text-[#9aa7ba]">المدة</p>
+    <p dir="ltr" class="mt-1 text-sm font-extrabold tabular-nums text-[#4378ea]">{{ timeLabel() }}</p>
   </div>
 
-  <label class="flex items-center gap-1 border-l border-[#e3eaf4] pl-2">
+  <label class="flex items-center gap-1 border-s border-[#e3eaf4] ps-2">
     <input
       type="number"
+      dir="ltr"
       [min]="min()"
       [max]="max()"
       [value]="minutes()"
-      aria-label="Quiz duration in minutes"
+      aria-label="مدة الاختبار بالدقائق"
       class="w-9 bg-transparent text-center text-xs font-bold text-[#263650] outline-none"
       (change)="update($any($event.target).value)"
     />
-    <span class="text-[9px] font-bold text-[#9aa7ba]">min</span>
+    <span class="text-[9px] font-bold text-[#9aa7ba]">دقيقة</span>
   </label>
 </div>

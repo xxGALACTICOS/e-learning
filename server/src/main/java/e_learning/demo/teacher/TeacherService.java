@@ -1,66 +1,84 @@
 package e_learning.demo.teacher;
 
+import e_learning.demo.Course.Course;
+import e_learning.demo.Course.CourseRepository;
+import e_learning.demo.Course.CourseStatus;
+import e_learning.demo.common.BadRequestException;
+import e_learning.demo.teacher.dto.TeacherDirectoryResponse;
 import e_learning.demo.teacher.dto.TeacherProfileResponse;
-import e_learning.demo.teacher.dto.TeacherRegisterRequest;
-import e_learning.demo.teacher.dto.TeacherRegistrationResponse;
+import e_learning.demo.teacher.dto.TeacherPublicCourseSummary;
+import e_learning.demo.teacher.dto.TeacherPublicProfileResponse;
+import e_learning.demo.teacher.dto.TeachingDetailGroupDto;
 import e_learning.demo.teacher.dto.UpdateTeacherProfileRequest;
-import e_learning.demo.user.Role;
 import e_learning.demo.user.UserAccount;
-import e_learning.demo.user.UserAccountRepository;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 @RequiredArgsConstructor
 public class TeacherService {
 
     private final TeacherRepository teacherRepository;
-    private final UserAccountRepository userRepository;
-    private final PasswordEncoder passwordEncoder;
+    private final CourseRepository courseRepository;
+    private final TeacherAvatarStorageService avatarStorageService;
+    private final ObjectMapper objectMapper;
 
-    @Transactional
-    public TeacherRegistrationResponse register(TeacherRegisterRequest request) {
-        String phone = request.getPhone().trim();
-        String email = request.getEmail() == null || request.getEmail().isBlank()
-                ? null : request.getEmail().trim().toLowerCase();
-
-        if (userRepository.existsByPhone(phone)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "This phone number is already registered.");
+    @Transactional(readOnly = true)
+    public List<TeacherDirectoryResponse> getPublicDirectory() {
+        Map<Long, Long> courseCounts = new HashMap<>();
+        for (Object[] row : courseRepository.countCoursesByTeacherAndStatus(CourseStatus.PUBLISHED)) {
+            courseCounts.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
         }
-        if (email != null && userRepository.existsByEmailIgnoreCase(email)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "This email is already registered.");
-        }
+        return teacherRepository
+                .findAllByStatusAndUserAccount_DeletedAtIsNullOrderByIdAsc(TeacherStatus.APPROVED)
+                .stream()
+                .map(teacher -> new TeacherDirectoryResponse(
+                        teacher.getId(),
+                        teacher.getUserAccount().getFirstName(),
+                        teacher.getUserAccount().getLastName(),
+                        teacher.getSpecialization(),
+                        teacher.getBio(),
+                        teacher.getSubject(),
+                        teacher.getProfileImageUrl(),
+                        courseCounts.getOrDefault(teacher.getId(), 0L)))
+                .toList();
+    }
 
-        UserAccount user = new UserAccount();
-        user.setFirstName(request.getFirstName().trim());
-        user.setLastName(request.getLastName().trim());
-        user.setPhone(phone);
-        user.setEmail(email);
-        user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setRole(Role.TEACHER);
+    @Transactional(readOnly = true)
+    public TeacherPublicProfileResponse getPublicProfile(Long teacherId) {
+        Teacher teacher = teacherRepository
+                .findByIdAndStatusAndUserAccount_DeletedAtIsNull(teacherId, TeacherStatus.APPROVED)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Teacher not found."));
 
-        Teacher teacher = new Teacher();
-        teacher.setUserAccount(user);
-        teacher.setSpecialization(request.getSpecialization());
-        teacher.setBio(request.getBio());
-        teacher.setStatus(TeacherStatus.PENDING);
+        List<TeacherPublicCourseSummary> courses = courseRepository
+                .findAllByTeacher_IdAndStatus(teacher.getId(), CourseStatus.PUBLISHED)
+                .stream()
+                .map(this::toPublicCourseSummary)
+                .toList();
 
-        Teacher saved = teacherRepository.save(teacher);
-        return new TeacherRegistrationResponse(
-                saved.getId(),
+        UserAccount user = teacher.getUserAccount();
+        return new TeacherPublicProfileResponse(
+                teacher.getId(),
                 user.getFirstName(),
                 user.getLastName(),
-                user.getPhone(),
-                user.getEmail(),
-                saved.getStatus(),
-                "Your registration has been submitted and is waiting for admin approval."
-        );
+                teacher.getSpecialization(),
+                teacher.getBio(),
+                teacher.getSubject(),
+                teacher.getProfileImageUrl(),
+                readTeachingDetails(teacher.getTeachingDetailsJson()),
+                courses);
     }
 
     @Transactional(readOnly = true)
@@ -68,77 +86,82 @@ public class TeacherService {
         Teacher teacher = teacherRepository.findByUserAccount_Id(userId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Teacher profile not found."));
-
-        UserAccount user = teacher.getUserAccount();
-        return new TeacherProfileResponse(
-                teacher.getId(),
-                user.getFirstName(),
-                user.getLastName(),
-                user.getPhone(),
-                user.getEmail(),
-                teacher.getSpecialization(),
-                teacher.getBio(),
-                teacher.getStatus(),
-                teacher.getSubject(),
-                teacher.getProfileImage()
-        );
+        return toProfileResponse(teacher);
     }
 
     @Transactional
-    public TeacherProfileResponse updateProfile(Long userId, UpdateTeacherProfileRequest request) {
-        Teacher teacher = teacherRepository.findByUserAccount_Id(userId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Teacher profile not found."));
-        UserAccount user = teacher.getUserAccount();
+    public TeacherProfileResponse updateMyProfile(Long userId, UpdateTeacherProfileRequest request) {
+        Teacher teacher = getApprovedTeacherByUserId(userId);
 
-        if (request.getPhone() != null && !request.getPhone().isBlank()) {
-            String phone = request.getPhone().trim();
-            if (!phone.equals(user.getPhone()) && userRepository.existsByPhone(phone)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "This phone number is already registered.");
+        if (request.specialization() != null) {
+            String trimmed = request.specialization().trim();
+            teacher.setSpecialization(trimmed.isEmpty() ? null : trimmed);
+        }
+        if (request.bio() != null) {
+            String trimmed = request.bio().trim();
+            teacher.setBio(trimmed.isEmpty() ? null : trimmed);
+        }
+        if (request.profileImageUrl() != null) {
+            String trimmed = request.profileImageUrl().trim();
+            if (trimmed.isEmpty()) {
+                teacher.setProfileImageUrl(null);
+            } else {
+                validateImageUrl(trimmed);
+                teacher.setProfileImageUrl(trimmed);
             }
-            user.setPhone(phone);
         }
-        if (request.getFirstName() != null && !request.getFirstName().isBlank()) {
-            user.setFirstName(request.getFirstName().trim());
-        }
-        if (request.getLastName() != null && !request.getLastName().isBlank()) {
-            user.setLastName(request.getLastName().trim());
-        }
-        if (request.getEmail() != null) {
-            String email = request.getEmail().isBlank() ? null : request.getEmail().trim().toLowerCase();
-            if (email != null && !email.equalsIgnoreCase(user.getEmail()) && userRepository.existsByEmailIgnoreCase(email)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "This email is already registered.");
-            }
-            user.setEmail(email);
-        }
-        if (request.getPassword() != null && !request.getPassword().isBlank()) {
-            user.setPassword(passwordEncoder.encode(request.getPassword()));
-        }
-        if (request.getSubject() != null) {
-            teacher.setSubject(request.getSubject());
-            teacher.setSpecialization(request.getSubject().name());
-        }
-        if (request.getBio() != null) {
-            teacher.setBio(request.getBio().trim());
-        }
-        if (request.getImage() != null) {
-            teacher.setProfileImage(request.getImage().trim().isEmpty() ? null : request.getImage().trim());
+        if (request.teachingDetails() != null) {
+            List<TeachingDetailGroupDto> sanitized = request.teachingDetails().stream()
+                    .filter(g -> g != null && StringUtils.hasText(g.title()))
+                    .map(g -> new TeachingDetailGroupDto(
+                            g.title().trim(),
+                            g.badges() == null
+                                    ? List.of()
+                                    : g.badges().stream()
+                                            .filter(StringUtils::hasText)
+                                            .map(String::trim)
+                                            .distinct()
+                                            .toList()))
+                    .filter(g -> !g.badges().isEmpty())
+                    .toList();
+            teacher.setTeachingDetailsJson(writeTeachingDetails(sanitized));
         }
 
-        userRepository.save(user);
-        Teacher saved = teacherRepository.save(teacher);
-        return new TeacherProfileResponse(
-                saved.getId(),
-                user.getFirstName(),
-                user.getLastName(),
-                user.getPhone(),
-                user.getEmail(),
-                saved.getSpecialization(),
-                saved.getBio(),
-                saved.getStatus(),
-                saved.getSubject(),
-                saved.getProfileImage()
-        );
+        Teacher saved = teacherRepository.saveAndFlush(teacher);
+        return toProfileResponse(saved);
+    }
+
+    @Transactional
+    public TeacherProfileResponse uploadMyAvatar(Long userId, MultipartFile file) {
+        Teacher teacher = getApprovedTeacherByUserId(userId);
+        String oldKey = teacher.getAvatarStorageKey();
+
+        TeacherAvatarStorageService.StoredAvatar stored = avatarStorageService.store(teacher.getId(), file);
+        teacher.setAvatarStorageKey(stored.storageKey());
+        teacher.setAvatarContentType(stored.contentType());
+        teacher.setProfileImageUrl("/api/v1/teachers/" + teacher.getId() + "/avatar?v=" + System.currentTimeMillis());
+
+        Teacher saved = teacherRepository.saveAndFlush(teacher);
+        if (oldKey != null && !oldKey.equals(stored.storageKey())) {
+            avatarStorageService.deleteQuietly(oldKey);
+        }
+        return toProfileResponse(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public AvatarDownload loadPublicAvatar(Long teacherId) {
+        Teacher teacher = teacherRepository
+                .findByIdAndStatusAndUserAccount_DeletedAtIsNull(teacherId, TeacherStatus.APPROVED)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Teacher not found."));
+
+        if (!StringUtils.hasText(teacher.getAvatarStorageKey())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Teacher avatar not found.");
+        }
+        Resource resource = avatarStorageService.loadAsResource(teacher.getAvatarStorageKey());
+        String contentType = StringUtils.hasText(teacher.getAvatarContentType())
+                ? teacher.getAvatarContentType()
+                : "image/png";
+        return new AvatarDownload(resource, contentType);
     }
 
     @Transactional(readOnly = true)
@@ -147,4 +170,61 @@ public class TeacherService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.FORBIDDEN, "Teacher account is not approved."));
     }
+
+    private TeacherProfileResponse toProfileResponse(Teacher teacher) {
+        UserAccount user = teacher.getUserAccount();
+        return new TeacherProfileResponse(
+                teacher.getId(),
+                user.getFirstName(),
+                user.getLastName(),
+                user.getPhone(),
+                teacher.getSpecialization(),
+                teacher.getBio(),
+                teacher.getSubject(),
+                teacher.getProfileImageUrl(),
+                readTeachingDetails(teacher.getTeachingDetailsJson()),
+                teacher.getStatus());
+    }
+
+    private TeacherPublicCourseSummary toPublicCourseSummary(Course course) {
+        return new TeacherPublicCourseSummary(
+                course.getId(),
+                course.getName(),
+                course.getDescription(),
+                course.getGrade(),
+                course.getPrice(),
+                course.getCoverImage(),
+                course.getSubject());
+    }
+
+    private void validateImageUrl(String url) {
+        boolean safe = url.startsWith("https://")
+                || url.startsWith("http://")
+                || url.startsWith("/api/v1/teachers/")
+                || url.startsWith("/images/");
+        if (!safe) {
+            throw new BadRequestException("Profile image URL must start with http://, https://, or a valid uploaded image path.");
+        }
+    }
+
+    private List<TeachingDetailGroupDto> readTeachingDetails(String json) {
+        if (!StringUtils.hasText(json)) {
+            return List.of();
+        }
+        try {
+            return objectMapper.readValue(json, new TypeReference<List<TeachingDetailGroupDto>>() {});
+        } catch (Exception ignored) {
+            return List.of();
+        }
+    }
+
+    private String writeTeachingDetails(List<TeachingDetailGroupDto> groups) {
+        try {
+            return objectMapper.writeValueAsString(groups);
+        } catch (Exception ex) {
+            throw new IllegalStateException("Could not serialize teaching details.", ex);
+        }
+    }
+
+    public record AvatarDownload(Resource resource, String contentType) {}
 }

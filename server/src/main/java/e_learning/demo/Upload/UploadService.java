@@ -13,12 +13,15 @@ import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
+import e_learning.demo.Course.CourseAuthorizationService;
 import e_learning.demo.Course.CourseRepository;
+import e_learning.demo.Course.SectionRepository;
 import e_learning.demo.Lesson.LessonType;
-import e_learning.demo.Upload.dtos.CreateHomeworkUploadRequest;
+import e_learning.demo.Lesson.LessonRepository;
 import e_learning.demo.Upload.dtos.CreateUploadRequest;
 import e_learning.demo.Upload.dtos.UploadIntent;
 import e_learning.demo.Upload.dtos.UploadResponse;
+import e_learning.demo.auth.AuthenticatedUser;
 import e_learning.demo.common.BadRequestException;
 import e_learning.demo.common.ConflictException;
 import e_learning.demo.config.AwsProperties;
@@ -38,6 +41,9 @@ public class UploadService {
     private final ObjectMapper objectMapper;
     private final CourseRepository courseRepository;
     private final PendingUploadRepository pendingUploadRepository;
+    private final SectionRepository sectionRepository;
+    private final LessonRepository lessonRepository;
+    private final CourseAuthorizationService courseAuthorizationService;
 
     public UploadService(
             S3Presigner s3Presigner,
@@ -45,13 +51,25 @@ public class UploadService {
             StringRedisTemplate redisTemplate,
             ObjectMapper objectMapper,
             CourseRepository courseRepository,
-            PendingUploadRepository pendingUploadRepository) {
+            PendingUploadRepository pendingUploadRepository,
+            SectionRepository sectionRepository,
+            LessonRepository lessonRepository,
+            CourseAuthorizationService courseAuthorizationService) {
         this.s3Presigner = s3Presigner;
         this.awsProperties = awsProperties;
         this.redisTemplate = redisTemplate;
         this.objectMapper = objectMapper;
         this.courseRepository = courseRepository;
         this.pendingUploadRepository = pendingUploadRepository;
+        this.sectionRepository = sectionRepository;
+        this.lessonRepository = lessonRepository;
+        this.courseAuthorizationService = courseAuthorizationService;
+    }
+
+    @Transactional
+    public UploadResponse createUpload(String idempotencyKey, CreateUploadRequest request, AuthenticatedUser actor) {
+        this.courseAuthorizationService.requireCanManageCourse(actor, request.courseId());
+        return createUpload(idempotencyKey, request);
     }
 
     @Transactional
@@ -62,8 +80,14 @@ public class UploadService {
         if (request.type() == LessonType.QUIZ) {
             throw new BadRequestException("Quiz uploads are not supported yet");
         }
-        if (!this.courseRepository.existsByIdAndDeletedAtIsNull(request.courseId())) {
+        if (!this.courseRepository.existsById(request.courseId())) {
             throw new EntityNotFoundException("Course not found: " + request.courseId());
+        }
+        if (this.sectionRepository.findByIdAndCourse_Id(request.sectionId(), request.courseId()).isEmpty()) {
+            throw new EntityNotFoundException("Section not found in this course: " + request.sectionId());
+        }
+        if (request.lessonId() != null && !this.lessonRepository.findByIdAndCourseId(request.lessonId(), request.courseId()).isPresent()) {
+            throw new EntityNotFoundException("Lesson not found in this course: " + request.lessonId());
         }
         ensureBucketConfigured();
 
@@ -77,8 +101,9 @@ public class UploadService {
                 request.type(),
                 request.lessonName(),
                 request.lessonDescription(),
-                request.sectionName(),
-                request.position());
+                request.sectionId(),
+                request.position(),
+                request.lessonId());
 
         Boolean stored = this.redisTemplate.opsForValue()
                 .setIfAbsent(cacheKey, serialize(proposed), IDEMPOTENCY_TTL);
@@ -103,34 +128,20 @@ public class UploadService {
         // Persist the upload intent so the S3 webhook can confirm it later and
         // create the material + lesson as a single chain.
         final UploadIntent toPersist = effective;
-        this.pendingUploadRepository.findByObjectKey(toPersist.objectKey())
+        PendingUpload pending = this.pendingUploadRepository.findByObjectKey(toPersist.objectKey())
                 .orElseGet(() -> this.pendingUploadRepository.save(toPendingUpload(toPersist)));
 
         String presignedUrl = presignPut(effective.objectKey(), effective.contentType());
         int expiryMinutes = this.awsProperties.s3().presignedUrlExpiryMinutes();
 
         return new UploadResponse(
+                pending.getId(),
                 presignedUrl,
                 effective.objectKey(),
                 "PUT",
                 expiryMinutes * 60L,
                 Map.of("Content-Type", effective.contentType()),
                 replayed);
-    }
-
-    public UploadResponse createHomeworkSubmissionUpload(String phone, CreateHomeworkUploadRequest request) {
-        ensureBucketConfigured();
-        String folder = "homework-submissions/" + UUID.randomUUID();
-        String objectKey = folder + "/" + sanitizeFileName(request.fileName());
-        String presignedUrl = presignPut(objectKey, request.contentType());
-        int expiryMinutes = this.awsProperties.s3().presignedUrlExpiryMinutes();
-        return new UploadResponse(
-                presignedUrl,
-                objectKey,
-                "PUT",
-                expiryMinutes * 60L,
-                Map.of("Content-Type", request.contentType()),
-                false);
     }
 
     private PendingUpload toPendingUpload(UploadIntent intent) {
@@ -143,8 +154,9 @@ public class UploadService {
                 intent.type(),
                 intent.lessonName(),
                 intent.lessonDescription(),
-                intent.sectionName(),
-                intent.position());
+                intent.sectionId(),
+                intent.position(),
+                intent.lessonId());
     }
 
     private String buildObjectKey(CreateUploadRequest request) {

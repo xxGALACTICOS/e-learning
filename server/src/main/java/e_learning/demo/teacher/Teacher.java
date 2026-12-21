@@ -39,8 +39,17 @@ public class Teacher {
     @Column(length = 1000)
     private String bio;
 
-    @Column(name = "profile_image", length = 2048)
-    private String profileImage;
+    @Column(name = "profile_image_url", length = 500)
+    private String profileImageUrl;
+
+    @Column(name = "avatar_storage_key", length = 500)
+    private String avatarStorageKey;
+
+    @Column(name = "avatar_content_type", length = 100)
+    private String avatarContentType;
+
+    @Column(name = "teaching_details_json", length = 4000)
+    private String teachingDetailsJson;
 
     private LocalDateTime reviewedAt;
 

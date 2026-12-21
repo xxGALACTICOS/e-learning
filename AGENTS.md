@@ -69,14 +69,14 @@ OTP delivery needs `AUTHEVO_API_KEY`; S3 upload features need the `AWS_*` values
 | `auth/` | Login, signup, OTP, reset password; `services/auth.service.ts`, `auth.interceptor.ts`, `guards/role.guard.ts` |
 | `admin/` | `admin.routes.ts`, `AdminLayout`, dashboard/teachers/students/courses/access-codes pages; backed by `/api/v1/admin/*`, `/api/v1/courses`, `/api/v1/access-codes` |
 | `instructor-portal/` | Instructor studio: layout/sidebar, overview, courses, course editor, lesson-item editor, assessments, progress, settings; backed by `/api/v1/courses`, `/api/v1/teachers/me`, `/api/v1/instructor/*`, homework APIs |
-| `courses/` | Public course pages + `CourseService` (in-memory signal store populated from API responses); public catalog via `/api/v1/public/*` |
-| `lectures/` | Lecture models/helpers; access-code unlock lives in `courses/components/access-code-dialog` |
-| `lessons/` | Lesson playback page, homework service, lesson models |
+| `courses/` | Public course pages + `CourseService` + `courses/api/` DTOs/services; public catalog via `/api/v1/catalog/*` |
+| `lectures/` | Legacy compatibility helpers/models |
+| `lessons/` | Lesson playback page (`material-page`), homework service, lesson models |
 | `instructors/` | Public instructor profile pages |
 | `profile/` | Student profile backed by `/api/v1/students/me`, `/students/me/dashboard`, `/enrollments/me`, `/courses/*/progress` |
 | `quiz/` | Instructor and student quiz workspaces (`/quiz/instructor`, `/quiz/student`); backed by quiz APIs |
-| `shared/` | `navbar/`, `footer/`, `page-title/` (route `title` resolvers), `constants/catalog.constants.ts` (static UI catalogs only) |
-| `tests/` | Manual upload/watch test pages using `/api/v1/e2e/*` |
+| `shared/` | `navbar/`, `footer/`, `page-title/` (route `title` resolvers), `config/app-ui.config.ts` (static UI config) |
+| `tests/` | Dev-only upload-flow test page (`devOnlyGuard`) using `/api/v1/e2e/*` |
 
 ### Server (`server/src/main/java/e_learning/demo/`)
 
@@ -95,42 +95,14 @@ DTOs live in each feature's `dto/` package.
 Backend enum `e_learning.demo.user.Role`: `ADMIN`, `TEACHER`, `STUDENT`.
 The UI calls `TEACHER` **instructor** — same role, different label.
 
-- Signup (`/signup`) creates **students only**. Password reset and signup require a phone OTP.
-- Teachers are created/approved by admins; there is no public teacher signup route in the UI.
+- Signup (`/signup`) creates students (with phone OTP), or completes a teacher invite when opened with `?token=` / `?invite=`.
+- Teachers are invited/managed by admins via `/api/v1/admin/teachers/invites`.
 - Admins are seeded by `AdminBootstrap` from `APP_BOOTSTRAP_ADMIN_*` env vars.
-- `GET /api/auth/login` returns `{ token, id, firstName, lastName, phone, year, role }`.
-- `GET /api/auth/me` confirms the live session server-side and returns the same shape without a token.
-
-### Client auth state
-
-`client/src/app/auth/services/auth.service.ts`:
-
-- `AuthUser` = `{ id, firstName, lastName, phone, year, role }`.
-- Persists user in `localStorage['e-learning.session']` and JWT in `localStorage['e-learning.token']`.
-  Sessions without a valid `role` are discarded on read.
-- `authInterceptor` adds `Authorization: Bearer <token>` to every `/api/*` request.
-- Signals: `user`, `isLoggedIn`, `role`, `isAdmin`, `isInstructor`, `isStudent`.
-- `verifySession()` calls `GET /api/auth/me`, refreshes the stored user/role, caches success for
-  5 minutes, and calls `logout()` on failure.
-- `homeFor(role)` → `/admin`, `/instructor-portal`, or `/`.
-- Login redirects to `?returnUrl=` when present, otherwise to the role home.
+- Authentication uses HttpOnly cookies (`withCredentials: true` via `authInterceptor`) and `GET /api/auth/me` to confirm the live session server-side.
 
 ### Guards (`client/src/app/auth/guards/role.guard.ts`)
 
-| Guard | Protects |
-| --- | --- |
-| `authGuard` | Any server-confirmed session (currently unused directly, available for new routes) |
-| `adminGuard` | `/admin/**` (applied in `admin/admin.routes.ts`) |
-| `instructorGuard` | `/instructor-portal/**`, `/quiz/instructor` |
-| `verifiedStudentGuard` | `/profile` |
-| `enrolledStudentGuard` | `/quiz/student`, `/course/:courseID/lesson/:lesson_id` — STUDENT + enrollment in target course |
-
-All guards are async, validate against the server, redirect guests to
-`/login?returnUrl=<url>`, and redirect role mismatches to the role's home.
-`enrolledStudentGuard` also checks `GET /api/v1/enrollments/me`; unenrolled students are
-sent to `/course/:id?unlock=1` (which opens the access-code dialog for paid courses).
-When adding a protected route, add the matching guard in `app.routes.ts` (or the child
-routes file) and keep `navbar.ts` visibility in sync.
+Protected routes use `roleGuard` with `data: { roles: [...] }` in `app.routes.ts` (validating against `/api/auth/me` via `AuthService`), and `/tests/upload-flow` is gated by `devOnlyGuard`.
 
 ### Backend security
 
@@ -147,24 +119,15 @@ user **id**. Prefer `@CurrentUser AuthenticatedUser` (id + phone + role) over
 
 ## 5. Data-layer reality check
 
-**All entity data comes from the backend REST API.** The seeded mock-data modules
-(`data/mock-data.ts`, `data/admin-mock-data.ts`, `quiz/data/mock-quiz.ts`) and the legacy
-in-memory `AdminService` were removed. `CourseService` is an empty signal store populated from
-API responses; profile, admin, instructor portal, public catalog, quizzes, homework, progress,
-uploads, and access codes all call their REST endpoints.
+**All entity data comes from the backend REST API.** Profile, admin (`AdminService`), instructor
+portal, public catalog (`/api/v1/catalog/*`, `/api/v1/teachers`), quizzes, homework submissions
+(`homeworksubmission/`), instructor progress (`teacher/analytics/`), uploads, and access codes all
+call their REST endpoints.
 
-Static UI catalogs that are not entity data (academic years, term labels, subject options,
-profile tabs, studio grade metadata, instructor detail options, home display stats) live in
-`client/src/app/shared/constants/catalog.constants.ts`. The manual upload/watch test pages in
-`tests/` still call the no-auth `/api/v1/e2e/*` endpoints.
+Static UI configuration lives in `client/src/app/shared/config/app-ui.config.ts`.
 
-Enrollment enforcement for student course material is server-side as well as guarded in the
-client: `/api/v1/courses/{id}`, `/courses/{id}/materials`, `/courses/{id}/lessons[/{lessonId}]`,
-lesson watch, quiz take/submit/results, homework submit/read/delete, and progress require an
-enrollment for STUDENT callers. ADMIN/TEACHER authoring access remains allowed without
-enrollment.
-
-See `FRONTEND_API_INTEGRATION_REPORT.md` for the endpoint-by-endpoint inventory.
+See `FRONTEND-BACKEND-INTEGRATION-REPORT.md` and `API-INTEGRATION-AUDIT.md` for the full
+endpoint-by-endpoint inventory.
 
 ---
 

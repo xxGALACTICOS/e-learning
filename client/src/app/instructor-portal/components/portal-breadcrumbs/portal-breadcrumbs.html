@@ -1,9 +1,9 @@
-<nav class="flex flex-wrap items-center gap-1 text-xs" aria-label="Breadcrumb">
+<nav class="flex flex-wrap items-center gap-1 text-xs" aria-label="مسار التنقل">
   @for (item of items(); track $index; let last = $last) {
     @if (!$first) {
       <ng-icon
         name="heroChevronRightMicro"
-        class="size-3 shrink-0 text-[#c3cddd]"
+        class="size-3 shrink-0 text-[#c3cddd] rtl:rotate-180"
         aria-hidden="true"
       />
     }

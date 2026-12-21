@@ -1,28 +1,94 @@
-<nav class="flex justify-between items-center h-20 bg-white sticky top-0 z-5 shadow-md select-none">
-  <img src="/images/Logo.svg" alt="Edumate Logo" class="w-42 cursor-pointer" routerLink="/" />
-  <div class="flex items-center gap-6 sm:gap-10">
-    @if (role() === 'TEACHER') {
-      <a routerLink="/instructor-portal" class="hover:text-[#4378ea] transform-all duration-200 text-xs">
-        Instructor Portal
+<nav
+  aria-label="التنقل الرئيسي"
+  class="sticky top-0 z-50 flex h-20 items-center justify-between bg-white shadow-md select-none"
+>
+  <a
+    routerLink="/"
+    aria-label="الصفحة الرئيسية corex64"
+    class="flex shrink-0 items-center"
+  >
+    <img src="/images/Logo.svg" alt="corex64 Logo" class="h-10 w-auto cursor-pointer sm:h-11" />
+  </a>
+
+  <div class="flex items-center gap-5 sm:gap-8">
+    <a
+      href="/#teachers"
+      (click)="goToSection('teachers', $event)"
+      class="nav-link hidden text-[#263650] transition-colors duration-200 hover:text-[#4378ea] md:inline"
+    >
+      المعلمون
+    </a>
+    <a
+      href="/#grades"
+      (click)="goToSection('grades', $event)"
+      class="nav-link hidden text-[#263650] transition-colors duration-200 hover:text-[#4378ea] md:inline"
+    >
+      الكورسات
+    </a>
+
+    @if (isStudent()) {
+      <a
+        routerLink="/profile"
+        [queryParams]="{ tab: 'progress' }"
+        routerLinkActive="text-[#4378ea]"
+        [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'exact', matrixParams: 'ignored', fragment: 'ignored' }"
+        class="nav-link text-[#263650] transition-colors duration-200 hover:text-[#4378ea]"
+      >
+        كورساتي
+      </a>
+      <a
+        routerLink="/profile"
+        [queryParams]="{ tab: 'grades' }"
+        routerLinkActive="text-[#4378ea]"
+        [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'exact', matrixParams: 'ignored', fragment: 'ignored' }"
+        class="nav-link hidden text-[#263650] transition-colors duration-200 hover:text-[#4378ea] sm:inline"
+      >
+        درجاتي
       </a>
     }
-    @if (role() === 'ADMIN') {
-      <a routerLink="/admin" class="hover:text-[#4378ea] transform-all duration-200 text-xs">
-        Admin
+
+    @if (showInstructorLink()) {
+      <a
+        routerLink="/instructor-portal"
+        routerLinkActive="text-[#4378ea]"
+        class="nav-link text-[#263650] transition-colors duration-200 hover:text-[#4378ea]"
+      >
+        بوابة المعلم
       </a>
     }
+
+    @if (isAdmin()) {
+      <a
+        routerLink="/admin"
+        routerLinkActive="text-[#4378ea]"
+        class="nav-link text-[#263650] transition-colors duration-200 hover:text-[#4378ea]"
+      >
+        لوحة الإدارة
+      </a>
+    }
+
     @if (user()) {
       <a
-        [routerLink]="role() === 'STUDENT' ? '/profile' : homeLink()"
+        [routerLink]="accountRoute()"
         class="flex size-10 items-center justify-center rounded-full bg-[#f5f7ff] text-sm font-extrabold text-[#4378ea] ring-2 ring-[#dce3ed] transition-shadow duration-200 hover:ring-[#4378ea]"
-        [attr.aria-label]="'Open home for ' + user()!.firstName + ' ' + user()!.lastName"
+        [attr.aria-label]="accountLabel()"
         [attr.title]="user()!.firstName + ' ' + user()!.lastName"
       >
         {{ initials() }}
       </a>
     } @else {
-      <a routerLink="/login" class="hover:text-[#4378ea] transform-all duration-200 text-xs">Login</a>
-      <a routerLink="/signup" class="hover:text-[#4378ea] transform-all duration-200 text-xs">Sign Up</a>
+      <a
+        routerLink="/login"
+        class="nav-link text-[#263650] transition-colors duration-200 hover:text-[#4378ea]"
+      >
+        تسجيل الدخول
+      </a>
+      <a
+        routerLink="/signup"
+        class="nav-link text-[#263650] transition-colors duration-200 hover:text-[#4378ea]"
+      >
+        إنشاء حساب
+      </a>
     }
   </div>
 </nav>

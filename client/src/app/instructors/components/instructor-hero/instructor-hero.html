@@ -209,9 +209,8 @@
   </svg>
 
   <div class="intro">
-
-    <h1><span>Mr.</span><br />{{ instructor.name }}</h1>
-    <p>{{ instructor.bio }}</p>
+    <h1><span>{{ instructor.specialization || 'معلم' }}</span><br />{{ instructor.name }}</h1>
+    <p>{{ instructor.bio || 'معلم متخصص يقدم كورسات منظمة وشروحات مبسطة وتدريبات موجهة لكل طالب.' }}</p>
     <div class="instructor-details">
       @for (group of instructorDetails; track group.title) {
         <section class="detail-group">
@@ -226,7 +225,7 @@
     </div>
   </div>
 
-  <div class="portrait-stage" aria-label="Instructor portrait surrounded by floating geometric shapes">
+  <div class="portrait-stage" aria-label="صورة المعلم مع أشكال هندسية تعليمية">
     <svg class="geometry-base" viewBox="0 0 780 700" fill="none" aria-hidden="true">
       <defs>
         <linearGradient id="baseStroke" x1="0" y1="0" x2="1" y2="1">
@@ -368,7 +367,16 @@
       }
     </div>
 
-    <img class="instructor-photo" [src]="portrait" [alt]="instructor.name" />
+    @if (portrait) {
+      <img class="instructor-photo" [src]="portrait" [alt]="instructor.name" />
+    } @else {
+      <div
+        class="instructor-photo grid aspect-square w-64 max-w-[70%] place-items-center self-center rounded-full border-4 border-white bg-[#e8efff] text-6xl font-extrabold text-[#4378ea] shadow-md"
+        aria-hidden="true"
+      >
+        {{ initials }}
+      </div>
+    }
 
     @if (label; as subjectLabel) {
       <span class="subject-label" [attr.dir]="dir">{{ subjectLabel }}</span>

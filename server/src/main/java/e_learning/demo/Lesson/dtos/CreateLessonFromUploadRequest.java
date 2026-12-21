@@ -17,8 +17,8 @@ public record CreateLessonFromUploadRequest(
         @Schema(description = "Lesson/material type. QUIZ is not supported by this endpoint.", example = "TUTORIAL", requiredMode = Schema.RequiredMode.REQUIRED, allowableValues = {"TUTORIAL", "ATTACHMENT", "HOMEWORK"})
         @NotNull LessonType type,
 
-        @Schema(description = "Section/module name used to group lessons in the course UI.", example = "Week 1", requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotBlank String sectionName,
+        @Schema(description = "ID of the section this lesson belongs to.", example = "section-uuid", requiredMode = Schema.RequiredMode.REQUIRED)
+        @NotBlank String sectionId,
 
         @Schema(description = "Lesson position/order within the course (1-based recommended). Must be unique per course+name+position.", example = "1", minimum = "1", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull @Positive Integer position,
@@ -36,14 +36,5 @@ public record CreateLessonFromUploadRequest(
         String youtubeUrl,
 
         @Schema(description = "Existing material ID to reuse (TUTORIAL only, avoids re-upload).", example = "9f8e7d6c-5b4a-3210-fedc-ba0987654321")
-        String materialId,
-
-        @Schema(description = "External URL for link-based lessons (video/article).", example = "https://www.youtube.com/watch?v=dQw4w9WgXcQ")
-        String externalUrl,
-
-        @Schema(description = "Article/lesson text content or homework metadata JSON.", example = "Lesson notes...")
-        String content,
-
-        @Schema(description = "Whether the lesson is visible to students.", example = "true")
-        Boolean published) {
+        String materialId) {
 }

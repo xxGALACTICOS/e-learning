@@ -1,31 +1,28 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { NgIcon, provideIcons } from '@ng-icons/core';
-import { heroPencilSquareMicro, heroTrashMicro, heroXMarkMicro } from '@ng-icons/heroicons/micro';
+import { Router, RouterLink } from '@angular/router';
 import { Course } from '../../../courses/models/course.model';
-import { CourseService } from '../../../courses/services/course.service';
-import { ACADEMIC_YEARS } from '../../../shared/constants/catalog.constants';
+import { InstructorCourseStore } from '../../../courses/api/instructor-course.store';
+import { ACADEMIC_YEARS } from '../../../shared/config/app-ui.config';
 import { InstructorPortalService } from '../../services/instructor-portal.service';
 
 @Component({
   selector: 'app-courses-panel',
-  imports: [RouterLink, NgIcon],
-  viewProviders: [
-    provideIcons({
-      heroPencilSquareMicro,
-      heroTrashMicro,
-      heroXMarkMicro,
-    }),
-  ],
+  imports: [RouterLink],
   templateUrl: './courses-panel.html',
 })
 export class CoursesPanel {
-  private readonly courseService = inject(CourseService);
+  readonly courseStore = inject(InstructorCourseStore);
+  private readonly router = inject(Router);
   private readonly portalService = inject(InstructorPortalService);
 
   readonly gradeId = input<string | null>(null);
 
-  readonly courses = this.courseService.courses;
+  readonly courses = this.portalService.courses;
+  readonly gradeCards = computed(() => this.portalService.grades().filter((grade) => grade.courseCount > 0));
+  readonly showGradeCreator = signal(false);
+  readonly selectedNewGrade = signal('الثالث الثانوي');
+  readonly totalLessons = computed(() => this.gradeCards().reduce((sum, grade) => sum + grade.lessonCount, 0));
+  readonly totalCourses = computed(() => this.gradeCards().reduce((sum, grade) => sum + grade.courseCount, 0));
   readonly visibleCourses = computed(() => {
     const id = this.gradeId();
     if (!id) return this.courses();
@@ -37,34 +34,80 @@ export class CoursesPanel {
     return id ? (this.portalService.getGradeById(id)?.label ?? '') : '';
   });
   readonly selectedYear = signal('');
+  readonly selectedStatus = signal<'All' | 'Published' | 'Draft' | 'Archived'>('All');
   readonly filteredCourses = computed(() => {
     const year = this.gradeId() ? '' : this.selectedYear();
+    const status = this.selectedStatus();
 
-    return this.visibleCourses().filter((course) => !year || course.year === year);
+    return this.visibleCourses().filter(
+      (course) =>
+        (!year || course.year === year) &&
+        (status === 'All' || (course.status ?? 'Published') === status),
+    );
   });
   readonly years = computed(() => [
     ...new Set([...ACADEMIC_YEARS, ...this.portalService.grades().map((grade) => grade.label)]),
   ]);
   readonly statusMessage = signal<string | null>(null);
 
+  constructor() {
+    this.courseStore.loadCourses();
+  }
+
   updateYearFilter(event: Event): void {
     const year = (event.target as HTMLSelectElement).value;
     if (year === '' || this.years().includes(year)) this.selectedYear.set(year);
   }
 
-  clearFilters(): void {
-    this.selectedYear.set('');
+  updateStatusFilter(event: Event): void {
+    const status = (event.target as HTMLSelectElement).value;
+    if (status === 'All' || status === 'Published' || status === 'Draft' || status === 'Archived') {
+      this.selectedStatus.set(status);
+    }
   }
 
-  async deleteCourse(course: Course): Promise<void> {
-    if (!window.confirm(`Delete "${course.title}" and all of its content?`)) return;
+  openGradeCreator(): void {
+    const first = this.years()[0] ?? 'الثالث الثانوي';
+    this.selectedNewGrade.set(first);
+    this.showGradeCreator.set(true);
+  }
 
-    try {
-      await this.portalService.deleteCourse(course.id);
-      this.notify(`Removed "${course.title}".`);
-    } catch {
-      this.notify(`Could not delete "${course.title}". Please try again.`);
+  createGradeWorkspace(): void {
+    const year = this.selectedNewGrade();
+    this.showGradeCreator.set(false);
+    void this.router.navigate(['/instructor-portal', 'courses', 'new'], { queryParams: { year } });
+  }
+
+  clearFilters(): void {
+    this.selectedYear.set('');
+    this.selectedStatus.set('All');
+  }
+
+  deleteCourse(course: Course): void {
+    if (!window.confirm(`هل أنت متأكد من حذف الكورس «${course.title}» وجميع محتوياته؟`)) return;
+
+    this.courseStore.deleteCourse(course.id).subscribe({
+      next: () => this.notify(`تم حذف الكورس «${course.title}».`),
+      error: () => this.notify(this.courseStore.error() ?? 'تعذر حذف هذا الكورس.'),
+    });
+  }
+
+  statusLabel(status?: string | null): string {
+    switch (status) {
+      case 'Draft':
+        return 'مسودة';
+      case 'Archived':
+        return 'مؤرشف';
+      case 'Published':
+      default:
+        return 'منشور';
     }
+  }
+
+  stageLabel(stage: string): string {
+    if (stage === 'Preparatory') return 'المرحلة الإعدادية';
+    if (stage === 'Secondary') return 'المرحلة الثانوية';
+    return stage;
   }
 
   countCourseLectures(course: Course): number {

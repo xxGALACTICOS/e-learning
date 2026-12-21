@@ -1,7 +1,6 @@
 package e_learning.demo.admin.dto;
 
 import e_learning.demo.constants.SubjectEnum;
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
@@ -16,9 +15,6 @@ public class UpdateTeacherRequest {
     private String lastName;
     @Pattern(regexp = "^01[0125]\\d{8}$", message = "Phone number must be a valid Egyptian mobile number (11 digits).")
     private String phone;
-    @Email
-    @Size(max = 255)
-    private String email;
     @Size(min = 8, max = 100, message = "Password must be between 8 and 100 characters.")
     private String password;
     private SubjectEnum subject;

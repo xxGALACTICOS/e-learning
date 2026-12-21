@@ -1,17 +1,16 @@
 package e_learning.demo.admin;
 
 import e_learning.demo.admin.dto.AdminDashboardStatsResponse;
-import e_learning.demo.admin.dto.AdminEnrollmentResponse;
+import e_learning.demo.admin.dto.AdminEnrollStudentRequest;
 import e_learning.demo.admin.dto.AdminStudentResponse;
-import e_learning.demo.admin.dto.CreateEnrollmentRequest;
 import e_learning.demo.admin.dto.CreateTeacherRequest;
 import e_learning.demo.admin.dto.CreateTeacherResponse;
 import e_learning.demo.admin.dto.PendingTeacherResponse;
 import e_learning.demo.admin.dto.TeacherReviewResponse;
-import e_learning.demo.admin.dto.UpdateStudentRequest;
+import e_learning.demo.admin.dto.TeacherStudentResponse;
 import e_learning.demo.admin.dto.UpdateTeacherRequest;
-import e_learning.demo.auth.AuthenticatedUser;
-import e_learning.demo.auth.CurrentUser;
+import e_learning.demo.enrollment.dto.EnrollmentResponse;
+import e_learning.demo.teacher.TeacherStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -45,7 +44,7 @@ public class AdminController {
             @ApiResponse(responseCode = "400", description = "Invalid request", content = @Content),
             @ApiResponse(responseCode = "401", description = "Not authenticated", content = @Content),
             @ApiResponse(responseCode = "403", description = "Not ADMIN", content = @Content),
-            @ApiResponse(responseCode = "409", description = "Conflict (e.g. phone/email already used)", content = @Content)
+            @ApiResponse(responseCode = "409", description = "Conflict (e.g. phone already used)", content = @Content)
     })
     public ResponseEntity<CreateTeacherResponse> createTeacher(
             @Valid @RequestBody CreateTeacherRequest request,
@@ -75,28 +74,28 @@ public class AdminController {
         return ResponseEntity.ok(adminService.updateTeacher(teacherId, request));
     }
 
+    @PostMapping("/teachers/{teacherId}/approve")
+    @Operation(summary = "Approve a teacher account", description = "Protected: ADMIN (cookieAuth).", security = @SecurityRequirement(name = "cookieAuth"))
+    public ResponseEntity<TeacherReviewResponse> approveTeacher(
+            @PathVariable Long teacherId,
+            @AuthenticationPrincipal String principal) {
+        return ResponseEntity.ok(adminService.reviewTeacher(teacherId, TeacherStatus.APPROVED, Long.valueOf(principal)));
+    }
+
+    @PostMapping("/teachers/{teacherId}/reject")
+    @Operation(summary = "Reject a teacher account", description = "Protected: ADMIN (cookieAuth).", security = @SecurityRequirement(name = "cookieAuth"))
+    public ResponseEntity<TeacherReviewResponse> rejectTeacher(
+            @PathVariable Long teacherId,
+            @AuthenticationPrincipal String principal) {
+        return ResponseEntity.ok(adminService.reviewTeacher(teacherId, TeacherStatus.REJECTED, Long.valueOf(principal)));
+    }
+
     @DeleteMapping("/teachers/{teacherId}")
     @Operation(summary = "Delete teacher", description = "Protected: ADMIN (cookieAuth). Deletes a teacher and its user account.", security = @SecurityRequirement(name = "cookieAuth"))
     @ApiResponses({@ApiResponse(responseCode = "204", description = "Deleted"), @ApiResponse(responseCode = "401", description = "Not authenticated", content = @Content), @ApiResponse(responseCode = "403", description = "Not ADMIN", content = @Content), @ApiResponse(responseCode = "404", description = "Teacher not found", content = @Content)})
     public ResponseEntity<Void> deleteTeacher(@PathVariable Long teacherId) {
         adminService.deleteTeacher(teacherId);
         return ResponseEntity.noContent().build();
-    }
-
-    @PostMapping("/teachers/{teacherId}/approve")
-    @Operation(summary = "Approve teacher", description = "Protected: ADMIN (cookieAuth). Approves a pending teacher registration.", security = @SecurityRequirement(name = "cookieAuth"))
-    @ApiResponses({@ApiResponse(responseCode = "200", description = "Teacher approved", content = @Content(schema = @Schema(implementation = TeacherReviewResponse.class))), @ApiResponse(responseCode = "401", description = "Not authenticated", content = @Content), @ApiResponse(responseCode = "403", description = "Not ADMIN", content = @Content), @ApiResponse(responseCode = "404", description = "Teacher not found", content = @Content)})
-    public ResponseEntity<TeacherReviewResponse> approveTeacher(@PathVariable Long teacherId,
-            @AuthenticationPrincipal String principal) {
-        return ResponseEntity.ok(adminService.reviewTeacher(teacherId, true, Long.valueOf(principal)));
-    }
-
-    @PostMapping("/teachers/{teacherId}/reject")
-    @Operation(summary = "Reject teacher", description = "Protected: ADMIN (cookieAuth). Rejects a pending teacher registration.", security = @SecurityRequirement(name = "cookieAuth"))
-    @ApiResponses({@ApiResponse(responseCode = "200", description = "Teacher rejected", content = @Content(schema = @Schema(implementation = TeacherReviewResponse.class))), @ApiResponse(responseCode = "401", description = "Not authenticated", content = @Content), @ApiResponse(responseCode = "403", description = "Not ADMIN", content = @Content), @ApiResponse(responseCode = "404", description = "Teacher not found", content = @Content)})
-    public ResponseEntity<TeacherReviewResponse> rejectTeacher(@PathVariable Long teacherId,
-            @AuthenticationPrincipal String principal) {
-        return ResponseEntity.ok(adminService.reviewTeacher(teacherId, false, Long.valueOf(principal)));
     }
 
     @GetMapping("/students")
@@ -106,42 +105,56 @@ public class AdminController {
         return ResponseEntity.ok(adminService.getAllStudents());
     }
 
-    @PatchMapping("/students/{studentId}")
-    @Operation(summary = "Update student", description = "Protected: ADMIN (cookieAuth). Updates a student account and profile.", security = @SecurityRequirement(name = "cookieAuth"))
-    @ApiResponses({@ApiResponse(responseCode = "200", description = "Student updated", content = @Content(schema = @Schema(implementation = AdminStudentResponse.class))), @ApiResponse(responseCode = "400", description = "Invalid request", content = @Content), @ApiResponse(responseCode = "401", description = "Not authenticated", content = @Content), @ApiResponse(responseCode = "403", description = "Not ADMIN", content = @Content), @ApiResponse(responseCode = "404", description = "Student not found", content = @Content), @ApiResponse(responseCode = "409", description = "Conflict", content = @Content)})
-    public ResponseEntity<AdminStudentResponse> updateStudent(@PathVariable Long studentId,
-            @Valid @RequestBody UpdateStudentRequest request) {
-        return ResponseEntity.ok(adminService.updateStudent(studentId, request));
-    }
-
     @DeleteMapping("/students/{studentId}")
-    @Operation(summary = "Delete student", description = "Protected: ADMIN (cookieAuth). Deletes a student, its enrollments, progress, quiz results, homework and user account.", security = @SecurityRequirement(name = "cookieAuth"))
-    @ApiResponses({@ApiResponse(responseCode = "204", description = "Deleted"), @ApiResponse(responseCode = "401", description = "Not authenticated", content = @Content), @ApiResponse(responseCode = "403", description = "Not ADMIN", content = @Content), @ApiResponse(responseCode = "404", description = "Student not found", content = @Content)})
+    @Operation(summary = "Delete student", description = "Protected: ADMIN (cookieAuth). Permanently deletes a student, their user account, enrollments, progress, quiz results, and homework submissions.", security = @SecurityRequirement(name = "cookieAuth"))
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Student deleted"),
+            @ApiResponse(responseCode = "401", description = "Not authenticated", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Not ADMIN", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Student not found", content = @Content)
+    })
     public ResponseEntity<Void> deleteStudent(@PathVariable Long studentId) {
         adminService.deleteStudent(studentId);
         return ResponseEntity.noContent().build();
     }
 
-    @GetMapping("/enrollments")
-    @Operation(summary = "List enrollments", description = "Protected: ADMIN (cookieAuth). Lists all student enrollments.", security = @SecurityRequirement(name = "cookieAuth"))
-    @ApiResponses({@ApiResponse(responseCode = "200", description = "Enrollments list"), @ApiResponse(responseCode = "401", description = "Not authenticated", content = @Content), @ApiResponse(responseCode = "403", description = "Not ADMIN", content = @Content)})
-    public ResponseEntity<List<AdminEnrollmentResponse>> getEnrollments() {
-        return ResponseEntity.ok(adminService.getAllEnrollments());
+    @PostMapping("/students/{studentId}/enrollments")
+    @Operation(summary = "Enroll student in a course", description = "Protected: ADMIN (cookieAuth). Enrolls a student in any course.", security = @SecurityRequirement(name = "cookieAuth"))
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Student enrolled", content = @Content(schema = @Schema(implementation = EnrollmentResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Invalid request", content = @Content),
+            @ApiResponse(responseCode = "401", description = "Not authenticated", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Not ADMIN", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Student or course not found", content = @Content),
+            @ApiResponse(responseCode = "409", description = "Student already enrolled in course", content = @Content)
+    })
+    public ResponseEntity<EnrollmentResponse> enrollStudent(
+            @PathVariable Long studentId,
+            @Valid @RequestBody AdminEnrollStudentRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(adminService.enrollStudentInCourse(studentId, request.getCourseId()));
     }
 
-    @PostMapping("/enrollments")
-    @Operation(summary = "Enroll student", description = "Protected: ADMIN (cookieAuth). Enrolls a student in a course.", security = @SecurityRequirement(name = "cookieAuth"))
-    @ApiResponses({@ApiResponse(responseCode = "201", description = "Enrollment created", content = @Content(schema = @Schema(implementation = AdminEnrollmentResponse.class))), @ApiResponse(responseCode = "400", description = "Invalid request", content = @Content), @ApiResponse(responseCode = "401", description = "Not authenticated", content = @Content), @ApiResponse(responseCode = "403", description = "Not ADMIN", content = @Content), @ApiResponse(responseCode = "404", description = "Student/course not found", content = @Content), @ApiResponse(responseCode = "409", description = "Already enrolled", content = @Content)})
-    public ResponseEntity<AdminEnrollmentResponse> enrollStudent(@Valid @RequestBody CreateEnrollmentRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(adminService.enrollStudent(request));
-    }
-
-    @DeleteMapping("/enrollments/{enrollmentId}")
-    @Operation(summary = "Remove enrollment", description = "Protected: ADMIN (cookieAuth). Removes a student from a course.", security = @SecurityRequirement(name = "cookieAuth"))
-    @ApiResponses({@ApiResponse(responseCode = "204", description = "Enrollment removed"), @ApiResponse(responseCode = "401", description = "Not authenticated", content = @Content), @ApiResponse(responseCode = "403", description = "Not ADMIN", content = @Content), @ApiResponse(responseCode = "404", description = "Enrollment not found", content = @Content)})
-    public ResponseEntity<Void> deleteEnrollment(@PathVariable Long enrollmentId) {
-        adminService.deleteEnrollment(enrollmentId);
+    @DeleteMapping("/students/{studentId}/enrollments/{courseId}")
+    @Operation(summary = "Remove student from a course", description = "Protected: ADMIN (cookieAuth). Removes a student's enrollment from a course.", security = @SecurityRequirement(name = "cookieAuth"))
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Student removed from course"),
+            @ApiResponse(responseCode = "401", description = "Not authenticated", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Not ADMIN", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Student or enrollment not found", content = @Content)
+    })
+    public ResponseEntity<Void> unenrollStudent(
+            @PathVariable Long studentId,
+            @PathVariable String courseId) {
+        adminService.unenrollStudentFromCourse(studentId, courseId);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/teachers/{teacherId}/students")
+    @Operation(summary = "List students of a teacher", description = "Protected: ADMIN (cookieAuth). Lists students enrolled in courses owned by the given teacher.", security = @SecurityRequirement(name = "cookieAuth"))
+    @ApiResponses({@ApiResponse(responseCode = "200", description = "Students list"), @ApiResponse(responseCode = "401", description = "Not authenticated", content = @Content), @ApiResponse(responseCode = "403", description = "Not ADMIN", content = @Content), @ApiResponse(responseCode = "404", description = "Teacher not found", content = @Content)})
+    public ResponseEntity<List<TeacherStudentResponse>> getTeacherStudents(@PathVariable Long teacherId) {
+        return ResponseEntity.ok(adminService.getStudentsForTeacher(teacherId));
     }
 
     @GetMapping("/stats")

@@ -1,131 +1,76 @@
-<div class="flex flex-col gap-5">
-  @if (statusMessage(); as message) {
-    <div
-      class="flex items-center justify-between gap-3 rounded-xl border border-[#dce3ed] bg-[#f5f7ff] px-4 py-3 text-xs font-semibold text-[#4378ea]"
-      role="status"
-    >
-      <span>{{ message }}</span>
-      <button
-        type="button"
-        class="cursor-pointer rounded-full p-1 hover:bg-white/60"
-        aria-label="Dismiss message"
-        (click)="statusMessage.set(null)"
-      >
-        <ng-icon name="heroXMarkMicro" class="size-4" />
-      </button>
+@if (!gradeId()) {
+  <section class="relative isolate overflow-hidden rounded-[2rem] bg-[#101b35] px-6 py-8 text-white shadow-[0_24px_65px_rgba(16,27,53,.16)] sm:px-9 sm:py-10">
+    <div aria-hidden="true" class="absolute -end-20 -top-40 -z-10 size-[28rem] rounded-full bg-blue-500/25 blur-3xl"></div>
+    <div aria-hidden="true" class="absolute -bottom-40 start-1/3 -z-10 size-[24rem] rounded-full bg-indigo-500/20 blur-3xl"></div>
+    <div class="flex flex-col gap-7 sm:flex-row sm:items-end sm:justify-between">
+      <div class="max-w-2xl">
+        <p class="text-[10px] font-extrabold uppercase tracking-[.24em] text-blue-300">استوديو المعلم</p>
+        <h1 class="mt-3 text-3xl font-black tracking-tight sm:text-5xl">اصنع محتوىً تعليمياً<br class="hidden sm:block"/> يستحق التعلّم.</h1>
+        <p class="mt-4 max-w-lg text-sm leading-6 text-white/60">كورساتك منظّمة حسب الصف الدراسي. اختر صفاً دراسياً لفتح مساحة عمله ومواصلة البناء.</p>
+      </div>
+      <button type="button" (click)="openGradeCreator()" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-white px-5 py-3.5 text-sm font-extrabold text-[#14213d] shadow-lg transition hover:-translate-y-0.5 hover:bg-blue-50"><span class="text-lg">＋</span> إنشاء صف دراسي</button>
     </div>
-  }
-
-  <section class="rounded-xl border border-gray-200 bg-white p-4">
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <h3 class="text-sm font-extrabold text-[#263650]">Filter courses</h3>
-        <p class="mt-1 text-xs text-gray-500">Narrow the list by year.</p>
-      </div>
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
-        <div>
-          <label
-            for="course-year-filter"
-            class="mb-1.5 block text-[11px] font-semibold text-[#64748b]"
-          >
-            Year
-          </label>
-          <select
-            id="course-year-filter"
-            [value]="gradeId() ? routeYear() : selectedYear()"
-            [disabled]="!!gradeId()"
-            (change)="updateYearFilter($event)"
-            class="h-9 min-w-40 rounded-lg border border-gray-300 bg-white px-3 text-xs text-[#263650] outline-none focus:border-[#4378ea] disabled:bg-gray-50 disabled:text-gray-500"
-          >
-            @if (!gradeId()) {
-              <option value="">All years</option>
-              @for (year of years(); track year) {
-                <option [value]="year">{{ year }}</option>
-              }
-            } @else {
-              <option [value]="routeYear()">{{ routeYear() }}</option>
-            }
-          </select>
-        </div>
-
-        @if (selectedYear()) {
-          <button
-            type="button"
-            class="h-9 cursor-pointer rounded-lg px-3 text-xs font-semibold text-[#4378ea] hover:bg-[#f5f7ff]"
-            (click)="clearFilters()"
-          >
-            Clear filters
-          </button>
-        }
-      </div>
+    <div class="mt-9 grid grid-cols-2 gap-3 border-t border-white/10 pt-6 sm:max-w-xl sm:grid-cols-3">
+      <div><p class="text-2xl font-black tabular-nums">{{ totalCourses() }}</p><p class="mt-1 text-[10px] font-bold uppercase tracking-[.15em] text-white/45">الكورسات</p></div>
+      <div><p class="text-2xl font-black tabular-nums">{{ totalLessons() }}</p><p class="mt-1 text-[10px] font-bold uppercase tracking-[.15em] text-white/45">الدروس</p></div>
+      <div class="col-span-2 sm:col-span-1"><p class="text-2xl font-black tabular-nums">{{ gradeCards().length }}</p><p class="mt-1 text-[10px] font-bold uppercase tracking-[.15em] text-white/45">الصفوف النشطة</p></div>
     </div>
   </section>
 
-  <div id="course-list" class="overflow-hidden rounded-xl border border-gray-200 bg-white">
-    <div
-      class="hidden grid-cols-[minmax(0,1.7fr)_minmax(110px,0.65fr)_minmax(210px,1fr)] items-center gap-4 border-b border-gray-100 bg-[#f9fafc] px-4 py-3 text-[10px] font-bold uppercase tracking-wide text-gray-500 lg:grid"
-    >
-      <span>Course</span>
-      <span>Year</span>
-      <span class="text-right">Actions</span>
-    </div>
-    @for (course of filteredCourses(); track course.id) {
-      <article
-        class="flex flex-col gap-3 border-b border-gray-100 bg-white p-4 last:border-b-0 transition-colors hover:bg-[#fafbfe] lg:grid lg:grid-cols-[minmax(0,1.7fr)_minmax(110px,0.65fr)_minmax(210px,1fr)] lg:items-center lg:gap-4"
-      >
-        <div class="flex min-w-0 items-center gap-3">
-          <img
-            [src]="course.image"
-            [alt]="course.title"
-            class="size-12 shrink-0 rounded-lg object-cover"
-          />
-          <div class="min-w-0">
-            <h3 class="truncate text-sm font-bold text-[#263650]">{{ course.title }}</h3>
-            <p class="mt-0.5 truncate text-xs text-gray-500">
-              {{ course.subject }} · {{ course.instructor }}
-            </p>
-            <p class="mt-1 text-[11px] font-medium text-gray-400">
-              {{ countCourseLectures(course) }} lectures
-            </p>
-          </div>
-        </div>
-
-        <div class="flex items-center justify-between gap-2 text-xs lg:block">
-          <span class="font-medium text-gray-500 lg:hidden">Year</span>
-          <span
-            class="inline-flex rounded-full bg-[#f5f7ff] px-2.5 py-1 text-[10px] font-bold text-[#4378ea]"
-          >
-            {{ course.year }}
-          </span>
-        </div>
-
-        <div
-          class="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 lg:justify-end lg:border-0 lg:pt-0"
-        >
-          <div class="flex items-center gap-1">
-            <a
-              [routerLink]="['/instructor-portal', 'courses', course.id]"
-              class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#4378ea] transition-colors hover:bg-[#edf3ff]"
-              [attr.aria-label]="'Manage ' + course.title"
-            >
-              <ng-icon name="heroPencilSquareMicro" class="size-4" />
-              Manage
-            </a>
-            <button
-              type="button"
-              class="inline-flex cursor-pointer items-center rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-500"
-              [attr.aria-label]="'Delete ' + course.title"
-              (click)="deleteCourse(course)"
-            >
-              <ng-icon name="heroTrashMicro" class="size-4" />
-            </button>
-          </div>
-        </div>
-      </article>
-    } @empty {
-      <p class="p-6 text-center text-sm text-gray-500">
-        No courses match these filters. Change or clear the filters to see more courses.
-      </p>
-    }
+  <div class="mt-9 flex items-end justify-between gap-4">
+    <div><p class="text-[10px] font-extrabold uppercase tracking-[.2em] text-blue-600">خريطة المناهج</p><h2 class="mt-2 text-2xl font-black tracking-tight text-[#14213d] sm:text-3xl">اختر الصف الدراسي</h2><p class="mt-2 text-sm text-slate-500">تظهر هنا الصفوف التي تحتوي على كورسات فقط.</p></div>
+    <span class="hidden rounded-full bg-white px-4 py-2 text-xs font-bold text-slate-500 shadow-sm sm:inline-flex">{{ gradeCards().length }} مسارات تعليمية</span>
   </div>
-</div>
+
+  @if (courseStore.loading() && !courses().length) {
+    <div class="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">@for (i of [1,2,3]; track i) {<div class="h-64 animate-pulse rounded-[2rem] bg-white"></div>}</div>
+  } @else if (gradeCards().length) {
+    <div class="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+      @for (grade of gradeCards(); track grade.id; let i = $index) {
+        <a [routerLink]="['/instructor-portal','courses','grade',grade.id]" class="group relative flex min-h-64 flex-col justify-between overflow-hidden rounded-[1.8rem] border border-slate-200/70 bg-white p-6 shadow-[0_12px_35px_rgba(15,23,42,.05)] transition duration-300 hover:-translate-y-1.5 hover:border-blue-200 hover:shadow-[0_24px_55px_rgba(37,99,235,.13)]" [style.animation-delay.ms]="i * 55">
+          <span aria-hidden="true" class="absolute -end-4 -top-12 text-[11rem] font-black leading-none text-blue-50 transition group-hover:-translate-y-2 group-hover:text-blue-100">{{ grade.code.slice(-2) }}</span>
+          <div class="relative flex items-center justify-between gap-3"><span class="rounded-full bg-blue-50 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[.15em] text-blue-700">{{ stageLabel(grade.stage) }}</span><span class="grid size-9 place-items-center rounded-full bg-slate-100 text-slate-500 transition group-hover:bg-blue-600 group-hover:text-white">↖</span></div>
+          <div class="relative mt-10"><h3 class="text-2xl font-black tracking-tight text-[#14213d]">{{ grade.label }}</h3><p class="mt-2 line-clamp-2 text-xs leading-5 text-slate-500">{{ grade.description }}</p></div>
+          <div class="relative mt-6 flex items-end justify-between border-t border-dashed border-slate-200 pt-4"><div class="flex gap-5"><div><p class="text-xl font-black text-[#14213d]">{{ grade.courseCount }}</p><p class="text-[9px] font-extrabold uppercase tracking-wider text-slate-400">الكورسات</p></div><div><p class="text-xl font-black text-[#14213d]">{{ grade.lessonCount }}</p><p class="text-[9px] font-extrabold uppercase tracking-wider text-slate-400">الدروس</p></div></div><span class="text-xs font-extrabold text-blue-600 transition group-hover:-translate-x-1">فتح الاستوديو ←</span></div>
+        </a>
+      }
+    </div>
+  } @else {
+    <div class="mt-6 rounded-[2rem] border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
+      <span class="mx-auto grid size-16 place-items-center rounded-2xl bg-blue-50 text-3xl text-blue-600">▤</span>
+      <h3 class="mt-5 text-xl font-black text-[#14213d]">الاستوديو جاهز لأول صف دراسي.</h3>
+      <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">أنشئ مساحة عمل لصف دراسي عبر بدء أول كورس فيه. وبمجرد حفظ الكورس سيظهر هذا الصف هنا تلقائياً.</p>
+      <button type="button" (click)="openGradeCreator()" class="mt-6 rounded-full bg-blue-600 px-6 py-3 text-sm font-extrabold text-white shadow-lg shadow-blue-600/20 hover:bg-blue-700">أنشئ أول صف دراسي</button>
+    </div>
+  }
+
+  @if (showGradeCreator()) {
+    <div class="fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-4 backdrop-blur-sm" (click)="showGradeCreator.set(false)">
+      <section role="dialog" aria-modal="true" aria-labelledby="create-grade-title" class="w-full max-w-md rounded-[2rem] bg-white p-7 shadow-2xl" (click)="$event.stopPropagation()">
+        <p class="text-[10px] font-extrabold uppercase tracking-[.2em] text-blue-600">مسار تعليمي جديد</p><h2 id="create-grade-title" class="mt-2 text-2xl font-black text-[#14213d]">إنشاء مساحة عمل لصف دراسي</h2>
+        <p class="mt-3 text-sm leading-6 text-slate-500">اختر الصف الدراسي. سنبدأ بإنشاء أول كورس فيه، وسيظهر الصف في الاستوديو فور حفظه.</p>
+        <label for="new-grade-choice" class="mt-6 block text-xs font-extrabold text-slate-700">الصف الدراسي</label>
+        <select id="new-grade-choice" class="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800 outline-none focus:border-blue-500" [value]="selectedNewGrade()" (change)="selectedNewGrade.set($any($event.target).value)">
+          @for (year of years(); track year) {<option [value]="year">{{ year }}</option>}
+        </select>
+        <div class="mt-7 flex gap-3"><button type="button" (click)="showGradeCreator.set(false)" class="flex-1 rounded-full border border-slate-200 px-4 py-3 text-sm font-bold text-slate-600">إلغاء</button><button type="button" (click)="createGradeWorkspace()" class="flex-1 rounded-full bg-blue-600 px-4 py-3 text-sm font-extrabold text-white">متابعة ←</button></div>
+        <p class="mt-4 text-[10px] leading-5 text-slate-400">الصفوف الدراسية محددة مسبقاً في النظام، وسيتم إنشاء الكورس تحت الصف الذي تختاره.</p>
+      </section>
+    </div>
+  }
+} @else {
+  <div class="mb-7 flex flex-col gap-4 rounded-[1.8rem] bg-[#101b35] p-6 text-white sm:flex-row sm:items-end sm:justify-between sm:p-8">
+    <div><a routerLink="/instructor-portal/courses" class="text-xs font-bold text-white/50 hover:text-white">→ كل الصفوف الدراسية</a><p class="mt-5 text-[10px] font-extrabold uppercase tracking-[.2em] text-blue-300">{{ routeYear() }} · مكتبة الكورسات</p><h1 class="mt-2 text-3xl font-black tracking-tight">كورساتك.</h1><p class="mt-2 text-sm text-white/55">أدر المحتوى وصمّم تجربة التعلّم لطلابك.</p></div>
+    <a routerLink="/instructor-portal/courses/new" [queryParams]="{ year: routeYear() }" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-extrabold text-[#14213d]">＋ كورس جديد</a>
+  </div>
+  @if (courseStore.error(); as error) {<div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900" role="alert">{{ error }}</div>}
+  <div class="mb-5 flex flex-wrap items-center justify-between gap-3"><div><p class="text-[10px] font-extrabold uppercase tracking-[.2em] text-blue-600">دليل الصف الدراسي</p><h2 class="mt-1 text-xl font-black text-[#14213d]">{{ filteredCourses().length }} كورس</h2></div><select aria-label="تصفية حسب حالة الكورس" [value]="selectedStatus()" (change)="updateStatusFilter($event)" class="rounded-full border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600"><option value="All">كل الحالات</option><option value="Published">منشور</option><option value="Draft">مسودة</option><option value="Archived">مؤرشف</option></select></div>
+  <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+    @for (course of filteredCourses(); track course.id) {
+      <article class="group overflow-hidden rounded-[1.7rem] border border-slate-200/80 bg-white shadow-[0_10px_35px_rgba(15,23,42,.05)] transition hover:-translate-y-1 hover:shadow-xl">
+        <div class="relative aspect-[16/9] overflow-hidden bg-gradient-to-br from-[#1b315b] to-[#5478c4]">@if (course.image) {<img [src]="course.image" [alt]="course.title" class="h-full w-full object-cover transition duration-500 group-hover:scale-105"/>} @else {<span class="absolute bottom-0 start-5 text-[8rem] font-black leading-none text-white/20">{{ course.title.charAt(0) }}</span>}<span class="absolute start-4 top-4 rounded-full border border-white/20 bg-black/25 px-3 py-1.5 text-[10px] font-extrabold text-white backdrop-blur">{{ statusLabel(course.status) }}</span></div>
+        <div class="p-5"><p class="text-[10px] font-extrabold uppercase tracking-[.16em] text-blue-600">{{ course.subject }} · {{ course.year }}</p><h3 class="mt-2 line-clamp-2 text-lg font-black leading-tight text-[#14213d]">{{ course.title }}</h3><p class="mt-2 line-clamp-2 text-xs leading-5 text-slate-500">{{ course.description }}</p><div class="mt-5 flex items-center justify-between border-t border-dashed border-slate-200 pt-4"><div><p class="text-xl font-black text-[#14213d]">{{ course.price ?? 0 }} <span class="text-[9px] font-extrabold text-slate-400">ج.م</span></p><p class="text-[9px] font-bold uppercase tracking-wider text-slate-400">{{ countCourseLectures(course) }} أقسام</p></div><div class="flex items-center gap-2"><a [routerLink]="['/instructor-portal','courses',course.id]" class="rounded-full bg-[#14213d] px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-blue-600">فتح الاستوديو ←</a><button type="button" (click)="deleteCourse(course)" [attr.aria-label]="'حذف ' + course.title" class="grid size-9 place-items-center rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600">×</button></div></div></div>
+      </article>
+    } @empty {<div class="col-span-full rounded-3xl border border-dashed border-slate-300 bg-white p-12 text-center"><h3 class="font-extrabold text-[#14213d]">لا توجد كورسات في هذا الصف بعد.</h3><p class="mt-2 text-sm text-slate-500">أنشئ أول كورس للبدء في بناء محتوى هذا الصف.</p><a routerLink="/instructor-portal/courses/new" [queryParams]="{ year: routeYear() }" class="mt-5 inline-flex rounded-full bg-blue-600 px-6 py-3 text-sm font-bold text-white">إنشاء كورس</a></div>}
+  </div>
+}

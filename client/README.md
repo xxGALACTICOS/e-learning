@@ -4,13 +4,13 @@ This project was generated using [Angular CLI](https://github.com/angular/angula
 
 ## Development server
 
-To start a local development server, run:
+From the `client` directory, run:
 
 ```bash
-ng serve
+npm start
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+This starts Angular on `http://localhost:4200/` with `proxy.conf.json` enabled. API calls to `/api/**` are forwarded by the development server to the backend at `http://localhost:8080`; keep the backend running separately. Seeing `http://localhost:4200/api/...` in the browser Network panel is expected when the proxy is working—the browser talks to Angular, and Angular forwards the request to the backend. The application automatically reloads whenever you modify source files.
 
 ## Code scaffolding
 

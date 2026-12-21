@@ -1,15 +1,8 @@
 import { Routes } from '@angular/router';
+import { devOnlyGuard } from './auth/guards/dev-only.guard';
+import { roleGuard } from './auth/guards/role.guard';
 import {
-  adminGuard,
-  enrolledStudentGuard,
-  instructorGuard,
-  verifiedStudentGuard,
-} from './auth/guards/role.guard';
-import {
-  coursePageTitle,
   instructorPageTitle,
-  lessonEditorTitle,
-  lessonPageTitle,
   portalCourseTitle,
   portalGradeTitle,
   quizPageTitle,
@@ -18,47 +11,44 @@ import {
 export const routes: Routes = [
   {
     path: 'admin',
-    canActivate: [adminGuard],
+    canActivate: [roleGuard],
+    data: { roles: ['ADMIN'] },
     loadChildren: () => import('./admin/admin.routes').then((m) => m.adminRoutes),
   },
-  { path: '', loadComponent: () => import('./home/pages/home').then((m) => m.Home), title: 'Home' },
+  { path: '', loadComponent: () => import('./home/pages/home').then((m) => m.Home), title: 'الرئيسية' },
   {
     path: 'login',
     loadComponent: () => import('./auth/pages/login/login').then((m) => m.Login),
-    title: 'Log in',
+    title: 'تسجيل الدخول',
   },
   {
     path: 'signup',
     loadComponent: () => import('./auth/pages/signup/signup').then((m) => m.Signup),
-    title: 'Create account',
-  },
-  {
-    path: 'signup_ins/:token',
-    loadComponent: () =>
-      import('./auth/pages/instructor-signup/instructor-signup').then(
-        (m) => m.InstructorSignup,
-      ),
-    title: 'Instructor registration',
+    title: 'إنشاء حساب',
   },
   {
     path: 'otp',
     loadComponent: () => import('./auth/pages/otp/otp').then((m) => m.Otp),
+    title: 'التحقق من الرمز',
   },
   {
     path: 'reset-password',
     loadComponent: () =>
       import('./auth/pages/reset-password/reset-password').then((m) => m.ResetPassword),
+    title: 'إعادة تعيين كلمة المرور',
   },
   {
     path: 'profile',
-    canActivate: [verifiedStudentGuard],
+    canActivate: [roleGuard],
+    data: { roles: ['STUDENT'] },
     loadComponent: () =>
       import('./profile/pages/profile-page/profile-page').then((m) => m.ProfilePage),
-    title: 'My profile',
+    title: 'ملفي الشخصي',
   },
   {
     path: 'instructor-portal',
-    canActivate: [instructorGuard],
+    canActivate: [roleGuard],
+    data: { roles: ['TEACHER', 'ADMIN'] },
     loadComponent: () =>
       import('./instructor-portal/pages/instructor-portal-page/instructor-portal-page').then(
         (m) => m.InstructorPortalPage,
@@ -67,11 +57,7 @@ export const routes: Routes = [
       {
         path: '',
         pathMatch: 'full',
-        loadComponent: () =>
-          import('./instructor-portal/pages/instructor-overview-page/instructor-overview-page').then(
-            (m) => m.InstructorOverviewPage,
-          ),
-        title: 'Overview',
+        redirectTo: 'courses',
       },
       {
         path: 'courses/new',
@@ -79,7 +65,7 @@ export const routes: Routes = [
           import('./instructor-portal/pages/instructor-course-editor-page/instructor-course-editor-page').then(
             (m) => m.InstructorCourseEditorPage,
           ),
-        title: 'New course',
+        title: 'كورس جديد',
       },
       {
         path: 'courses/grade/:gradeId',
@@ -90,20 +76,20 @@ export const routes: Routes = [
         title: portalGradeTitle,
       },
       {
-        path: 'courses/:courseId/lectures/:lectureId/lessons/new/:type',
+        path: 'courses/:courseId/sections/:sectionId/lessons/new/:type',
         loadComponent: () =>
           import('./instructor-portal/pages/lesson-item-editor-page/lesson-item-editor-page').then(
             (m) => m.LessonItemEditorPage,
           ),
-        title: lessonEditorTitle,
+        title: 'محرر الدرس',
       },
       {
-        path: 'courses/:courseId/lectures/:lectureId/lessons/:lessonId/edit',
+        path: 'courses/:courseId/sections/:sectionId/lessons/:lessonId/edit',
         loadComponent: () =>
           import('./instructor-portal/pages/lesson-item-editor-page/lesson-item-editor-page').then(
             (m) => m.LessonItemEditorPage,
           ),
-        title: lessonEditorTitle,
+        title: 'محرر الدرس',
       },
       { path: 'courses/:gradeId/:courseId', redirectTo: 'courses/:courseId' },
       {
@@ -120,7 +106,7 @@ export const routes: Routes = [
           import('./instructor-portal/pages/instructor-courses-page/instructor-courses-page').then(
             (m) => m.InstructorCoursesPage,
           ),
-        title: 'Courses',
+        title: 'الكورسات',
       },
       {
         path: 'assessments',
@@ -128,7 +114,7 @@ export const routes: Routes = [
           import('./instructor-portal/components/assessments-panel/assessments-panel').then(
             (m) => m.AssessmentsPanel,
           ),
-        title: 'Assessments',
+        title: 'الواجبات والتقييمات',
       },
       {
         path: 'progress',
@@ -136,7 +122,7 @@ export const routes: Routes = [
           import('./instructor-portal/components/progress-panel/progress-panel').then(
             (m) => m.PortalProgressPanel,
           ),
-        title: 'Progress',
+        title: 'تقدم الطلاب',
       },
       {
         path: 'settings',
@@ -144,7 +130,7 @@ export const routes: Routes = [
           import('./instructor-portal/pages/instructor-settings-page/instructor-settings-page').then(
             (m) => m.InstructorSettingsPage,
           ),
-        title: 'Settings',
+        title: 'الإعدادات',
       },
       {
         path: 'grade/:gradeId/course/:courseId',
@@ -163,43 +149,50 @@ export const routes: Routes = [
   { path: 'quiz', redirectTo: 'quiz/instructor', pathMatch: 'full' },
   {
     path: 'quiz/instructor',
-    canActivate: [instructorGuard],
+    canActivate: [roleGuard],
+    data: { mode: 'instructor', roles: ['TEACHER', 'ADMIN'] },
     loadComponent: () =>
       import('./quiz/pages/quiz-portal-page/quiz-portal-page').then((m) => m.QuizPortalPage),
-    data: { mode: 'instructor' },
     title: quizPageTitle,
   },
   {
     path: 'quiz/student',
-    canActivate: [enrolledStudentGuard],
+    canActivate: [roleGuard],
+    data: { mode: 'student', roles: ['STUDENT'] },
     loadComponent: () =>
       import('./quiz/pages/quiz-portal-page/quiz-portal-page').then((m) => m.QuizPortalPage),
-    data: { mode: 'student' },
     title: quizPageTitle,
+  },
+  {
+    path: 'grade/:grade',
+    loadComponent: () =>
+      import('./courses/pages/grade-page/grade-page').then((m) => m.GradePage),
+  },
+  {
+    path: 'course/:courseID/lesson/:lessonId',
+    canActivate: [roleGuard],
+    data: { roles: ['STUDENT', 'TEACHER', 'ADMIN'] },
+    loadComponent: () =>
+      import('./lessons/pages/material-page/material-page').then((m) => m.MaterialPage),
   },
   {
     path: 'course/:courseID/lecture/:lec_id/lesson/:lesson_id',
     redirectTo: ({ params }) => `/course/${params['courseID']}/lesson/${params['lesson_id']}`,
+    pathMatch: 'full',
   },
   {
     path: 'course/:courseID/lecture/:lec_id',
     redirectTo: ({ params }) => `/course/${params['courseID']}`,
-  },
-  {
-    path: 'course/:courseID/lesson/:lesson_id',
-    loadComponent: () =>
-      import('./lessons/pages/lesson-page/lesson-page').then((m) => m.LessonPage),
-    canActivate: [enrolledStudentGuard],
-    title: lessonPageTitle,
+    pathMatch: 'full',
   },
   {
     path: 'course/:courseID',
     loadComponent: () =>
       import('./courses/pages/course-page/course-page').then((m) => m.CoursePage),
-    title: coursePageTitle,
   },
   {
     path: 'tests/upload-flow',
+    canActivate: [devOnlyGuard],
     loadComponent: () =>
       import('./tests/pages/upload-flow-test-page/upload-flow-test-page').then(
         (m) => m.UploadFlowTestPage,

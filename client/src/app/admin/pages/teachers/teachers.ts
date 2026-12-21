@@ -1,260 +1,195 @@
-﻿import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DialogModule } from 'primeng/dialog';
-
-import { NgIcon, provideIcons } from '@ng-icons/core';
-import { heroPlus, heroPencilSquare, heroTrash, heroMagnifyingGlass } from '@ng-icons/heroicons/outline';
-import { AdminTeacher } from '../../models/admin-teacher.model';
-import { ApiSubject } from '../../../courses/models/course-api.model';
-import { ApiAdminTeacher, AdminApiService } from '../../services/admin-api.service';
-import { TeacherApiService } from '../../../instructor-portal/services/teacher-api.service';
-
-const SUBJECT_OPTIONS: { value: ApiSubject; label: string }[] = [
-  { value: 'MATHEMATICS', label: 'Mathematics' },
-  { value: 'ARABIC', label: 'Arabic' },
-  { value: 'ENGLISH', label: 'English' },
-  { value: 'SCIENCE', label: 'Science' },
-  { value: 'SOCIAL_STUDIES', label: 'Social Studies' },
-];
-
-function subjectFromSpecialization(value?: string | null): ApiSubject {
-  if (!value) return 'MATHEMATICS';
-  const normalized = value.trim().toUpperCase().replace(/[\s-]+/g, '_');
-  const byEnum = SUBJECT_OPTIONS.find((option) => option.value === normalized);
-  if (byEnum) return byEnum.value;
-  const byLabel = SUBJECT_OPTIONS.find(
-    (option) => option.label.toLowerCase() === value.trim().toLowerCase(),
-  );
-  return byLabel?.value ?? 'MATHEMATICS';
-}
-
-function mapApiTeacher(teacher: ApiAdminTeacher): AdminTeacher {
-  return {
-    id: teacher.teacherId,
-    firstName: teacher.firstName ?? '',
-    lastName: teacher.lastName ?? '',
-    email: teacher.email ?? '',
-    phone: teacher.phone ?? undefined,
-    subject: teacher.specialization ?? undefined,
-    createdAt: teacher.registeredAt ?? '',
-    status: teacher.status,
-  };
-}
-
-function apiErrorMessage(error: unknown, fallback: string): string {
-  if (typeof error === 'object' && error !== null) {
-    const payload = (error as { error?: unknown }).error;
-    if (typeof payload === 'string' && payload.trim()) return payload.trim();
-    if (payload && typeof payload === 'object') {
-      const record = payload as Record<string, unknown>;
-      for (const key of ['message', 'detail', 'error']) {
-        const value = record[key];
-        if (typeof value === 'string' && value.trim()) return value.trim();
-      }
-    }
-    const status = (error as { status?: number }).status;
-    if (status === 403) return 'Only admins can manage instructors.';
-    if (status === 409) return 'This phone number or email is already registered.';
-    if (status === 0) return 'Could not reach the server. Check your connection and try again.';
-  }
-  return fallback;
-}
+import { AdminService, AdminTeacher } from '../../services/admin.service';
 
 @Component({
   selector: 'app-admin-teachers',
-  imports: [ReactiveFormsModule, DialogModule, NgIcon, DatePipe],
-  viewProviders: [provideIcons({ heroPlus, heroPencilSquare, heroTrash, heroMagnifyingGlass })],
+  imports: [ReactiveFormsModule, DialogModule, DatePipe],
   templateUrl: './teachers.html',
 })
-export class Teachers implements OnInit {
-  private readonly adminApi = inject(AdminApiService);
-  private readonly teacherApi = inject(TeacherApiService);
+export class Teachers {
+  readonly adminService = inject(AdminService);
   private readonly fb = inject(FormBuilder);
-  readonly subjectOptions = SUBJECT_OPTIONS;
-  readonly teachers = signal<AdminTeacher[]>([]);
-  readonly totalTeachers = computed(() => this.teachers().length);
+  readonly teachers = this.adminService.teachers;
+  readonly totalTeachers = this.adminService.totalTeachers;
   readonly search = signal('');
   readonly page = signal(0);
-  readonly loading = signal(false);
-  readonly creating = signal(false);
-  readonly pageError = signal<string | null>(null);
-  readonly inviteLink = signal('');
-  readonly inviteExpiresAt = signal<string | null>(null);
-  readonly copied = signal(false);
+  readonly subjects = ['MATHEMATICS', 'ARABIC', 'ENGLISH', 'SCIENCE', 'SOCIAL_STUDIES'];
   showFormDialog = false;
-  showInviteDialog = false;
   showDeleteDialog = false;
   selectedTeacher: AdminTeacher | null = null;
+  readonly saving = signal(false);
+  readonly actionMessage = signal('');
+  readonly actionError = signal('');
   error = '';
-  private copyFeedbackTimeout: ReturnType<typeof setTimeout> | null = null;
+  inviteUrl = '';
+  inviteExpiresAt = '';
+  inviteCopied = false;
 
   readonly teacherForm = this.fb.nonNullable.group({
     firstName: ['', Validators.required],
     lastName: ['', Validators.required],
-    email: ['', [Validators.required, Validators.email]],
-    phone: ['', Validators.pattern(/^01[0125]\d{8}$/)],
-    subject: ['MATHEMATICS' as ApiSubject, Validators.required],
+    phone: ['', Validators.required],
+    subject: ['MATHEMATICS', Validators.required],
+    password: [''],
+    confirmPassword: [''],
+    bio: [''],
   });
 
   readonly filteredTeachers = computed(() => {
-    const search = this.search().trim().toLowerCase();
+    const query = this.search().trim().toLowerCase();
     return this.teachers().filter(teacher =>
-      (teacher.firstName + ' ' + teacher.lastName).toLowerCase().includes(search) ||
-      teacher.email.toLowerCase().includes(search)
+      (teacher.firstName + ' ' + teacher.lastName).toLowerCase().includes(query) ||
+      (teacher.phone ?? '').includes(query)
     );
   });
+  readonly pagedTeachers = computed(() => this.filteredTeachers().slice(this.page() * 10, this.page() * 10 + 10));
 
-  readonly pagedTeachers = computed(() => this.filteredTeachers().slice(this.page() * 5, this.page() * 5 + 5));
-
-  ngOnInit(): void {
-    void this.loadTeachers();
-  }
-
-  async loadTeachers(): Promise<void> {
-    this.loading.set(true);
-    this.pageError.set(null);
-    try {
-      const teachers = await this.adminApi.listTeachers();
-      this.teachers.set(teachers.map(mapApiTeacher));
-    } catch (error) {
-      this.pageError.set(
-        apiErrorMessage(error, 'Could not load teachers. Please check your connection and retry.'),
-      );
-    } finally {
-      this.loading.set(false);
+  subjectLabel(subject: string | null | undefined): string {
+    switch (subject) {
+      case 'MATHEMATICS': return 'الرياضيات';
+      case 'ARABIC': return 'اللغة العربية';
+      case 'ENGLISH': return 'اللغة الإنجليزية';
+      case 'SCIENCE': return 'العلوم';
+      case 'SOCIAL_STUDIES': return 'الدراسات الاجتماعية';
+      default: return subject || '—';
     }
   }
 
-  async createInstructor(): Promise<void> {
-    if (this.creating()) return;
-    this.pageError.set(null);
-    this.creating.set(true);
-    try {
-      // POST /api/v1/admin/teachers/invites returns a one-time token + signup URL.
-      const invite = await this.teacherApi.createInvite({});
-      const origin = typeof window !== 'undefined' ? window.location.origin : '';
-      this.inviteLink.set(`${origin}/signup_ins/${invite.token}`);
-      this.inviteExpiresAt.set(invite.expiresAt);
-      this.copied.set(false);
-      this.showInviteDialog = true;
-    } catch (error) {
-      this.pageError.set(
-        apiErrorMessage(error, 'Could not create an instructor invitation link.'),
-      );
-    } finally {
-      this.creating.set(false);
+  statusLabel(status: AdminTeacher['status']): string {
+    switch (status) {
+      case 'PENDING': return 'قيد المراجعة';
+      case 'APPROVED': return 'معتمد';
+      case 'REJECTED': return 'مرفوض';
     }
   }
 
-  async copyInviteLink(): Promise<void> {
-    const link = this.inviteLink();
-    if (!link) return;
-    try {
-      await navigator.clipboard.writeText(link);
-    } catch {
-      const input = document.getElementById('instructor-invite-link') as HTMLInputElement | null;
-      input?.select();
-      document.execCommand?.('copy');
-    }
-    this.copied.set(true);
-    if (this.copyFeedbackTimeout) clearTimeout(this.copyFeedbackTimeout);
-    this.copyFeedbackTimeout = setTimeout(() => this.copied.set(false), 2000);
+  openAddDialog() {
+    this.selectedTeacher = null;
+    this.error = '';
+    this.inviteUrl = '';
+    this.inviteExpiresAt = '';
+    this.inviteCopied = false;
+    this.teacherForm.controls.firstName.clearValidators();
+    this.teacherForm.controls.lastName.clearValidators();
+    this.teacherForm.controls.phone.clearValidators();
+    this.teacherForm.updateValueAndValidity();
+    this.teacherForm.reset({ firstName: '', lastName: '', phone: '', subject: 'MATHEMATICS', password: '', confirmPassword: '', bio: '' });
+    this.showFormDialog = true;
   }
 
   openEditDialog(teacher: AdminTeacher) {
     this.selectedTeacher = teacher;
+    this.teacherForm.controls.firstName.setValidators(Validators.required);
+    this.teacherForm.controls.lastName.setValidators(Validators.required);
     this.error = '';
+    this.teacherForm.controls.firstName.updateValueAndValidity();
+    this.teacherForm.controls.lastName.updateValueAndValidity();
     this.teacherForm.reset({
       firstName: teacher.firstName,
       lastName: teacher.lastName,
-      email: teacher.email,
       phone: teacher.phone ?? '',
-      subject: subjectFromSpecialization(teacher.subject),
+      subject: this.subjects.includes(teacher.specialization ?? '') ? teacher.specialization! : 'MATHEMATICS',
+      password: '',
+      confirmPassword: '',
+      bio: teacher.bio ?? '',
     });
     this.showFormDialog = true;
   }
 
-  async saveTeacher(): Promise<void> {
+  async saveTeacher() {
     this.error = '';
-    if (!this.selectedTeacher) return;
     if (this.teacherForm.invalid) {
       this.teacherForm.markAllAsTouched();
-      this.error = 'Please enter all required fields correctly.';
+      this.error = 'يرجى إدخال جميع الحقول المطلوبة بشكل صحيح.';
       return;
     }
     const form = this.teacherForm.getRawValue();
-    const firstName = form.firstName.trim();
-    const lastName = form.lastName.trim();
-    if (!firstName || !lastName) {
-      this.error = 'First name and last name are required.';
-      return;
-    }
-    const phone = form.phone.trim();
-    if (!/^01[0125]\d{8}$/.test(phone)) {
-      this.error = 'Enter a valid 11-digit Egyptian mobile number (e.g. 01012345678).';
-      return;
-    }
+    this.saving.set(true);
     try {
-      // PATCH /api/v1/admin/teachers/{teacherId}
-      await this.adminApi.updateTeacher(this.selectedTeacher.id, {
-        firstName,
-        lastName,
-        email: form.email.trim(),
-        phone,
-        subject: form.subject,
-      });
-      await this.loadTeachers();
-      this.teacherForm.reset();
-      this.showFormDialog = false;
+      if (this.selectedTeacher) {
+        await this.adminService.updateTeacher(this.selectedTeacher.id, {
+          firstName: form.firstName.trim(), lastName: form.lastName.trim(),
+          phone: form.phone.trim() || undefined,
+          subject: form.subject, bio: form.bio.trim(),
+          ...(form.password ? { password: form.password } : {}),
+        });
+      } else {
+        const invite = await this.adminService.createTeacherInvite({
+          firstName: form.firstName.trim() || undefined,
+          lastName: form.lastName.trim() || undefined,
+          phone: form.phone.trim() || undefined,
+          subject: form.subject,
+          note: form.bio.trim() || undefined,
+        });
+        if (!invite.signupUrl || !invite.token) {
+          throw new Error('لم يتمكن الخادم من إنشاء رابط دعوة صالح. يرجى مراجعة إعدادات النظام.');
+        }
+        this.inviteUrl = invite.signupUrl;
+        this.inviteExpiresAt = invite.expiresAt;
+        this.inviteCopied = false;
+      }
+      if (this.selectedTeacher) {
+        this.showFormDialog = false;
+        this.selectedTeacher = null;
+      }
     } catch (error) {
-      this.error = apiErrorMessage(error, 'Could not update the teacher. Please try again.');
+      this.error = this.errorMessage(error, 'تعذر حفظ بيانات المعلم.');
+    } finally { this.saving.set(false); }
+  }
+
+  async copyInviteLink(): Promise<void> {
+    if (!this.inviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(this.inviteUrl);
+      this.inviteCopied = true;
+    } catch {
+      this.error = 'تعذر النسخ تلقائياً. يرجى تحديد الرابط ونسخه يدوياً.';
+    }
+  }
+
+  async reviewTeacher(teacher: AdminTeacher, decision: 'approve' | 'reject') {
+    this.actionMessage.set('');
+    this.actionError.set('');
+    this.saving.set(true);
+    try {
+      if (decision === 'approve') {
+        await this.adminService.approveTeacher(teacher.id);
+        this.actionMessage.set(`تم اعتماد المعلم ${teacher.firstName} ${teacher.lastName}.`);
+      } else {
+        await this.adminService.rejectTeacher(teacher.id);
+        this.actionMessage.set(`تم رفض طلب المعلم ${teacher.firstName} ${teacher.lastName}.`);
+      }
+    } catch (error) {
+      this.actionError.set(this.errorMessage(error, 'تعذر تحديث حالة اعتماد المعلم.'));
+    } finally {
+      this.saving.set(false);
     }
   }
 
   openDeleteDialog(teacher: AdminTeacher) {
     this.selectedTeacher = teacher;
+    this.error = '';
     this.showDeleteDialog = true;
   }
 
-  async approveTeacher(teacher: AdminTeacher): Promise<void> {
-    this.pageError.set(null);
+  async deleteTeacher() {
+    if (!this.selectedTeacher) return;
+    this.saving.set(true);
     try {
-      await this.adminApi.approveTeacher(teacher.id);
-      await this.loadTeachers();
-    } catch (error) {
-      this.pageError.set(
-        apiErrorMessage(error, 'Could not approve the teacher. Please try again.'),
-      );
-    }
-  }
-
-  async rejectTeacher(teacher: AdminTeacher): Promise<void> {
-    this.pageError.set(null);
-    try {
-      await this.adminApi.rejectTeacher(teacher.id);
-      await this.loadTeachers();
-    } catch (error) {
-      this.pageError.set(
-        apiErrorMessage(error, 'Could not reject the teacher. Please try again.'),
-      );
-    }
-  }
-
-  async deleteTeacher(): Promise<void> {
-    const teacher = this.selectedTeacher;
-    if (!teacher) return;
-    this.pageError.set(null);
-    try {
-      // DELETE /api/v1/admin/teachers/{teacherId}
-      await this.adminApi.deleteTeacher(teacher.id);
-      await this.loadTeachers();
-      this.page.set(0);
-    } catch (error) {
-      this.pageError.set(apiErrorMessage(error, 'Could not delete the teacher. Please try again.'));
-    } finally {
+      await this.adminService.deleteTeacher(this.selectedTeacher.id);
       this.showDeleteDialog = false;
       this.selectedTeacher = null;
-    }
+      this.page.set(0);
+    } catch (error) {
+      this.error = this.errorMessage(error, 'تعذر حذف المعلم.');
+    } finally { this.saving.set(false); }
+  }
+
+  private errorMessage(error: unknown, fallback: string): string {
+    const value = error as { error?: { detail?: string; message?: string }; message?: string };
+    return value?.error?.detail ?? value?.error?.message ?? value?.message ?? fallback;
   }
 }

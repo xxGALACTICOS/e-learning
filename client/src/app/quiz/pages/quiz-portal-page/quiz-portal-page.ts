@@ -1,20 +1,18 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { heroCheckMicro, heroClockMicro, heroPencilSquareMicro } from '@ng-icons/heroicons/micro';
 import { map } from 'rxjs';
-import { CourseApiService } from '../../../courses/services/course-api.service';
-import { findCourseLesson } from '../../../courses/services/course-lessons';
-import { CourseService } from '../../../courses/services/course.service';
-import { adaptApiCourse } from '../../../courses/services/course-api.adapter';
-import { Course } from '../../../courses/models/course.model';
+import { CourseApiService } from '../../../courses/api/course-api.service';
 import { QuizWorkspace } from '../../components/quiz-workspace/quiz-workspace';
 import { QuizMode } from '../../models/quiz.model';
 import { QuizService } from '../../services/quiz.service';
 import { QuizSessionService } from '../../services/quiz-session.service';
 
 const TIMER_CIRCUMFERENCE = 276.5;
+const CHOICE_LABELS = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
 
 @Component({
   selector: 'app-quiz-portal-page',
@@ -32,7 +30,6 @@ export class QuizPortalPage {
   private readonly route = inject(ActivatedRoute);
   private readonly quizService = inject(QuizService);
   private readonly session = inject(QuizSessionService);
-  private readonly courseService = inject(CourseService);
   private readonly courseApi = inject(CourseApiService);
 
   readonly mode = toSignal(
@@ -47,22 +44,24 @@ export class QuizPortalPage {
   readonly totalPoints = this.quizService.totalPoints;
   readonly started = this.session.started;
   readonly submitted = this.session.submitted;
-  readonly saved = signal(false);
-  readonly saving = signal(false);
-  readonly saveError = signal<string | null>(null);
   readonly loading = signal(false);
-  readonly loadError = signal<string | null>(null);
+  readonly saving = signal(false);
+  readonly saved = signal(false);
+  readonly errorMessage = signal<string | null>(null);
 
   readonly timerCircumference = TIMER_CIRCUMFERENCE;
-  private remoteLoadedKey = '';
   private readonly queryParams = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
   });
+  readonly courseId = computed(() => this.queryParams().get('courseId'));
+  readonly lessonId = computed(() => this.queryParams().get('lessonId'));
+  readonly hasQuizContext = computed(() => Boolean(this.courseId() && this.lessonId()));
   readonly backLink = computed(() => {
-    const courseId = this.queryParams().get('courseId');
+    const courseId = this.courseId();
     if (!courseId) return null;
-    const lessonId = this.queryParams().get('lessonId');
-    return lessonId ? `/course/${courseId}/lesson/${lessonId}` : `/course/${courseId}`;
+    return this.mode() === 'instructor'
+      ? `/instructor-portal/courses/${courseId}`
+      : `/course/${courseId}`;
   });
   readonly durationSeconds = computed(() => this.quiz().durationSeconds);
   readonly durationMinutes = computed(() => Math.max(1, Math.round(this.durationSeconds() / 60)));
@@ -86,99 +85,54 @@ export class QuizPortalPage {
     return 'text-[#4378ea]';
   });
   readonly timerStatusLabel = computed(() => {
-    if (this.mode() === 'instructor') return 'Duration';
-    if (this.submitted()) return 'Submitted';
-    if (this.started()) return 'Time left';
-    return 'Not started';
+    if (this.mode() === 'instructor') return 'المدة';
+    if (this.submitted()) return 'تم التسليم';
+    if (this.started()) return 'الوقت المتبقي';
+    return 'لم يبدأ بعد';
   });
 
   constructor() {
     effect(() => {
-      const params = this.queryParams();
-      const courseId = params.get('courseId');
-      const lessonId = params.get('lessonId');
-      if (!courseId || !lessonId) {
-        this.loading.set(false);
-        this.loadError.set(null);
-        return;
-      }
+      const courseId = this.courseId();
+      const lessonId = this.lessonId();
+      const mode = this.mode();
+      if (!courseId || !lessonId || mode !== 'instructor') return;
 
-      const course = this.courseService.getCourseById(courseId);
-      const lesson = findCourseLesson(course, lessonId)?.lesson;
-      const storedQuiz = lesson?.quiz;
-
-      this.session.configure(courseId, lessonId);
-
-      if (storedQuiz) {
-        if (this.quizService.quiz().id === storedQuiz.id) return;
-        this.quizService.loadQuiz({
-          ...structuredClone(storedQuiz),
-          courseTitle: course?.title ?? storedQuiz.courseTitle,
-        });
-        return;
-      }
-
-      const key = `${courseId}:${lessonId}`;
-      if (this.remoteLoadedKey === key) return;
-      this.remoteLoadedKey = key;
-      void this.loadRemoteLesson(courseId, lessonId, course);
+      this.loading.set(true);
+      this.errorMessage.set(null);
+      this.courseApi.getQuizPreview(courseId, lessonId).subscribe({
+        next: (preview) => {
+          this.quizService.loadQuiz({
+            id: preview.id,
+            title: preview.name,
+            courseTitle: '',
+            durationSeconds: 30 * 60,
+            questions: preview.questions.map((q, qIdx) => {
+              const qId = `q-${qIdx + 1}`;
+              const choices = q.choices.map((text, cIdx) => ({
+                id: `${qId}-c-${cIdx + 1}`,
+                label: CHOICE_LABELS[cIdx] ?? String(cIdx + 1),
+                text,
+              }));
+              const correctChoice = choices.find((c) => c.text === q.correctAnswer);
+              return {
+                id: qId,
+                prompt: q.question,
+                imageUrl: null,
+                points: 1,
+                choices,
+                correctChoiceId: correctChoice?.id ?? null,
+              };
+            }),
+          });
+          this.loading.set(false);
+        },
+        error: () => {
+          this.errorMessage.set('تعذّر تحميل هذا الاختبار من الخادم.');
+          this.loading.set(false);
+        },
+      });
     });
-  }
-
-  private async loadRemoteLesson(
-    courseId: string,
-    lessonId: string,
-    existingCourse: Course | undefined,
-  ): Promise<void> {
-    this.loading.set(true);
-    this.loadError.set(null);
-    try {
-      let course = existingCourse;
-      if (!course || !findCourseLesson(course, lessonId)) {
-        const detail = await this.courseApi.getCourse(courseId);
-        course = adaptApiCourse(detail, detail.lessons ?? []);
-        this.courseService.upsertApiCourse(course);
-      }
-
-      const lesson = findCourseLesson(course, lessonId)?.lesson;
-      if (!lesson) {
-        this.loadError.set('This quiz lesson could not be found in the course.');
-        return;
-      }
-
-      const meta = {
-        title: lesson.title,
-        courseTitle: course.title,
-        durationSeconds: Math.max(1, lesson.duration) * 60,
-      };
-
-      if (this.mode() === 'instructor') {
-        await this.quizService.loadRemoteQuizForEdit(courseId, lessonId, meta);
-      } else {
-        await this.quizService.loadRemoteQuiz(lessonId, meta);
-        const result = await this.session.restoreResult(lessonId);
-        if (result) this.courseService.setLessonCompleted(courseId, lessonId, true);
-      }
-    } catch (error) {
-      const status =
-        typeof error === 'object' && error !== null
-          ? (error as { status?: number }).status
-          : undefined;
-      this.loadError.set(
-        status === 403
-          ? 'You need to be enrolled in this course to open this quiz.'
-          : 'Could not load this quiz. Please check your connection and try again.',
-      );
-    } finally {
-      this.loading.set(false);
-    }
-  }
-
-  modeTabClass(target: QuizMode): string {
-    const base = 'rounded-full px-3.5 py-1.5 text-[11px] font-bold transition-colors';
-    return this.mode() === target
-      ? `${base} bg-white text-[#263650] shadow-[0_2px_8px_-2px_rgba(38,54,80,0.18)]`
-      : `${base} text-[#8a98ad] hover:text-[#263650]`;
   }
 
   setDurationMinutes(minutes: string | number): void {
@@ -187,44 +141,49 @@ export class QuizPortalPage {
     this.quizService.setDurationMinutes(parsed);
   }
 
-  async saveQuiz(): Promise<void> {
-    if (this.saving()) return;
-    const params = this.queryParams();
-    const courseId = params.get('courseId');
-    const lessonId = params.get('lessonId');
-    this.saveError.set(null);
+  saveQuiz(): void {
+    const courseId = this.courseId();
+    const lessonId = this.lessonId();
     if (!courseId || !lessonId) {
-      this.saveError.set('Open this quiz from a course lesson to save it.');
+      this.errorMessage.set('افتح اختبارًا من داخل أحد الكورسات في لوحة المعلّم لحفظ التغييرات.');
       return;
     }
-    const quiz = this.quizService.quiz();
-    const questions = quiz.questions.map((question) => ({
-      question: question.prompt.trim(),
-      choices: question.choices.map((choice) => choice.text.trim()).filter(Boolean),
-      correctAnswer:
-        question.choices.find((choice) => choice.id === question.correctChoiceId)?.text.trim() ?? '',
-    }));
+
+    const questions = this.questions();
+    const payload = questions.map((q) => {
+      const choices = q.choices.map((c) => c.text.trim()).filter(Boolean);
+      const correctChoice = q.choices.find((c) => c.id === q.correctChoiceId)?.text.trim() ?? '';
+      return {
+        question: q.prompt.trim(),
+        choices,
+        correctAnswer: correctChoice,
+      };
+    });
+
     if (
-      !questions.length ||
-      questions.some((question) => !question.question || question.choices.length < 2 || !question.correctAnswer)
+      payload.length === 0 ||
+      payload.some((q) => !q.question || q.choices.length < 2 || !q.choices.includes(q.correctAnswer))
     ) {
-      this.saveError.set('Complete every question, its choices, and the correct answer before saving.');
+      this.errorMessage.set('يجب أن يحتوي كل سؤال على نص، وخيارين على الأقل، وإجابة صحيحة محددة.');
       return;
     }
+
     this.saving.set(true);
-    try {
-      await this.courseApi.updateQuiz(courseId, lessonId, {
-        name: quiz.title.trim() || undefined,
-        questions,
-      });
-      this.saveError.set(null);
-      this.saved.set(true);
-      window.setTimeout(() => this.saved.set(false), 2400);
-    } catch {
-      this.saveError.set('Could not save the quiz. Please check your answers and try again.');
-    } finally {
-      this.saving.set(false);
-    }
+    this.errorMessage.set(null);
+    this.courseApi.updateQuiz(courseId, lessonId, { questions: payload }).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.saved.set(true);
+        window.setTimeout(() => this.saved.set(false), 2400);
+      },
+      error: (err: unknown) => {
+        this.saving.set(false);
+        const httpErr = err as HttpErrorResponse & { error?: { detail?: string; message?: string } };
+        this.errorMessage.set(
+          httpErr?.error?.detail ?? httpErr?.error?.message ?? 'تعذّر حفظ تعديلات الاختبار.',
+        );
+      },
+    });
   }
 
   private formatTime(totalSeconds: number): string {

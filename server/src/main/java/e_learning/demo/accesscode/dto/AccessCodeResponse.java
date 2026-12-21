@@ -26,7 +26,7 @@ public record AccessCodeResponse(
                 displayCode(accessCode.getCode()),
                 accessCode.getCourse() != null ? accessCode.getCourse().getId() : null,
                 accessCode.getBatchId(),
-                accessCode.getUsedBy() != null,
+                accessCode.getUsedBy() != null || accessCode.getUsedAt() != null,
                 usedBy,
                 accessCode.getUsedAt(),
                 accessCode.getCreatedAt());

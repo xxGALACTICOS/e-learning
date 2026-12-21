@@ -1,6 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { Hero } from './hero';
 
@@ -11,7 +9,7 @@ describe('Hero', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [Hero],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([])],
     }).compileComponents();
 
     fixture = TestBed.createComponent(Hero);
@@ -19,7 +17,12 @@ describe('Hero', () => {
     await fixture.whenStable();
   });
 
-  it('should create', () => {
+  it('should create and display full-bleed hero artwork with auth actions', () => {
     expect(component).toBeTruthy();
+    const host = fixture.nativeElement as HTMLElement;
+    const img = host.querySelector('img[src="images/hero.png"]');
+    expect(img).toBeTruthy();
+    expect(host.textContent).toContain('تسجيل الدخول');
+    expect(host.textContent).toContain('إنشاء حساب');
   });
 });

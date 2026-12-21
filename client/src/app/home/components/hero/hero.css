@@ -1,69 +1,77 @@
-*{
-    user-select: none;
+* {
+  user-select: none;
 }
 
-img {
-    width: 100%;
+.hero-image {
+  display: block;
+  width: 100%;
 }
 
 button {
-    background-color: white;
-    padding: 0.2em clamp(0.6em, 1.2vw, 1em);
-    font-size: clamp(0.9rem, 1.4vw, 1.4rem);
-    font-weight: bold;
-    border-radius: clamp(8px, 1vw, 15px);
-    cursor: pointer;
-    transition: all 0.3s ease;
+  background-color: white;
+  padding: 0.25em clamp(0.75em, 1.3vw, 1.15em);
+  font-size: clamp(0.9rem, 1.35vw, 1.35rem);
+  font-weight: 700;
+  border-radius: clamp(8px, 1vw, 15px);
+  cursor: pointer;
+  transition: all 0.3s ease;
 }
 
 .hero-actions {
-    gap: clamp(0.5rem, 3vw, 3.75rem);
+  gap: clamp(0.5rem, 2.5vw, 2.5rem);
 }
 
 .hero-actions-desktop {
-    bottom: clamp(1rem, 5.5vw, 5rem);
-    left: clamp(1rem, 5.5vw, 5rem);
+  bottom: clamp(1rem, 5.5vw, 5rem);
+  left: clamp(1rem, 5.5vw, 5rem);
 }
 
 .hero-actions-mobile {
-    gap: clamp(0.75rem, 4vw, 1.5rem);
+  gap: clamp(0.75rem, 4vw, 1.5rem);
 }
 
 button:hover {
-    transform: translateY(-3px);
+  transform: translateY(-3px);
 }
 
 .login {
-    background-color: #4378ea;
-    color: white;
-    border: 2px solid #4378ea;
+  background-color: #4378ea;
+  color: white;
+  border: 2px solid #4378ea;
 }
 
 .login:hover {
-    background-color: #2f60ca;
-    border-color: #2f60ca;
-    box-shadow: 0 5px 15px rgba(67, 120, 234, 0.3);
+  background-color: #2f60ca;
+  border-color: #2f60ca;
+  box-shadow: 0 5px 15px rgba(67, 120, 234, 0.3);
 }
 
 .signup {
-    color: #4378ea;
-    border: 2px solid #4378ea;
+  color: #4378ea;
+  border: 2px solid #4378ea;
 }
 
 .signup:hover {
-    background-color: #F0F0F0;
-    box-shadow: 0 5px 15px rgba(67, 120, 234, 0.3);
+  background-color: #f0f0f0;
+  box-shadow: 0 5px 15px rgba(67, 120, 234, 0.3);
 }
 
 .welcome {
-    color: white;
-    font-size: clamp(1rem, 1.8vw, 1.6rem);
-    font-weight: 800;
-    text-shadow: 0 2px 10px rgba(38, 54, 80, 0.55);
+  color: white;
+  font-size: clamp(1rem, 1.8vw, 1.6rem);
+  font-weight: 800;
+  text-shadow: 0 2px 10px rgba(38, 54, 80, 0.55);
+  text-decoration: none;
+  transition: opacity 0.2s ease;
 }
+
+.welcome:hover {
+  opacity: 0.9;
+}
+
 @media (max-width: 767px) {
-    .hero-actions-mobile .welcome {
-        color: #4378ea;
-        text-shadow: none;
-    }
+  .hero-actions-mobile .welcome {
+    color: #4378ea;
+    text-shadow: none;
+  }
 }

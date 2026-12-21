@@ -12,6 +12,7 @@ import e_learning.demo.teacher.invite.dto.TeacherInviteResponse;
 import e_learning.demo.user.Role;
 import e_learning.demo.user.UserAccount;
 import e_learning.demo.user.UserAccountRepository;
+import e_learning.demo.auth.otp.OtpService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -39,6 +40,7 @@ public class TeacherInviteService {
     private final TeacherRepository teacherRepository;
     private final UserAccountRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final OtpService otpService;
 
     @Value("${app.frontend-base-url:http://localhost:4200}")
     private String frontendBaseUrl;
@@ -57,14 +59,13 @@ public class TeacherInviteService {
         invite.setFirstName(trimToNull(request.getFirstName()));
         invite.setLastName(trimToNull(request.getLastName()));
         invite.setPhone(trimToNull(request.getPhone()));
-        invite.setEmail(normalizeEmail(request.getEmail()));
         invite.setSubject(request.getSubject());
         invite.setNote(trimToNull(request.getNote()));
         invite.setCreatedBy(admin);
         invite.setExpiresAt(now.plusHours(hours));
 
         TeacherInvite saved = inviteRepository.save(invite);
-        String signupUrl = buildSignupUrl(rawToken);
+        String signupUrl = buildSignupUrl(rawToken, request.getFrontendBaseUrl());
 
         return new TeacherInviteResponse(
                 saved.getId(),
@@ -74,7 +75,6 @@ public class TeacherInviteService {
                 saved.getFirstName(),
                 saved.getLastName(),
                 saved.getPhone(),
-                saved.getEmail(),
                 saved.getSubject());
     }
 
@@ -87,7 +87,6 @@ public class TeacherInviteService {
                 invite.getFirstName(),
                 invite.getLastName(),
                 invite.getPhone(),
-                invite.getEmail(),
                 invite.getSubject());
     }
 
@@ -96,28 +95,23 @@ public class TeacherInviteService {
         TeacherInvite invite = findValidInviteForUpdate(rawToken);
 
         String phone = request.getPhone().trim();
-        String email = normalizeEmail(request.getEmail());
 
-        // If admin prefilled phone/email, enforce match to prevent token misuse.
+        // If admin prefilled a phone number, enforce it to prevent token misuse.
         if (invite.getPhone() != null && !invite.getPhone().equals(phone)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Phone number does not match this invite.");
         }
-        if (invite.getEmail() != null && (email == null || !invite.getEmail().equalsIgnoreCase(email))) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email does not match this invite.");
-        }
+
+        // The ticket is single-use and cryptographically bound in Redis to this phone + invite hash.
+        otpService.consumeSignupVerificationTicket(request.getVerificationToken(), phone, rawToken);
 
         if (userRepository.existsByPhone(phone)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This phone number is already registered.");
-        }
-        if (email != null && userRepository.existsByEmailIgnoreCase(email)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This email is already registered.");
         }
 
         UserAccount user = new UserAccount();
         user.setFirstName(request.getFirstName().trim());
         user.setLastName(request.getLastName().trim());
         user.setPhone(phone);
-        user.setEmail(email);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole(Role.TEACHER);
 
@@ -138,7 +132,7 @@ public class TeacherInviteService {
         invite.setUsedByPhone(phone);
         inviteRepository.save(invite);
 
-        return new TeacherInvitePublicResponse(false, invite.getExpiresAt(), user.getFirstName(), user.getLastName(), user.getPhone(), user.getEmail(), request.getSubject());
+        return new TeacherInvitePublicResponse(false, invite.getExpiresAt(), user.getFirstName(), user.getLastName(), user.getPhone(), request.getSubject());
     }
 
     private TeacherInvite findValidInvite(String rawToken) {
@@ -149,8 +143,8 @@ public class TeacherInviteService {
     }
 
     private TeacherInvite findValidInviteForUpdate(String rawToken) {
-        // Same lookup; pessimism not strictly required but token hash unique makes races unlikely.
-        TeacherInvite invite = inviteRepository.findByTokenHash(hashToken(rawToken))
+        // Lock the invite row so concurrent completion requests cannot consume the same token.
+        TeacherInvite invite = inviteRepository.findByTokenHashForUpdate(hashToken(rawToken))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invite not found or invalid."));
         validateInvite(invite);
         return invite;
@@ -166,10 +160,14 @@ public class TeacherInviteService {
         }
     }
 
-    private String buildSignupUrl(String rawToken) {
-        String base = frontendBaseUrl == null ? "http://localhost:4200" : frontendBaseUrl.trim();
+    private String buildSignupUrl(String rawToken, String requestedBaseUrl) {
+        String base = requestedBaseUrl == null || requestedBaseUrl.isBlank()
+                ? frontendBaseUrl
+                : requestedBaseUrl;
+        if (base == null || base.isBlank()) base = "http://localhost:4200";
+        base = base.trim();
         while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
-        return base + "/signup?invite=" + rawToken;
+        return base + "/signup?token=" + rawToken;
     }
 
     private static String generateToken() {
@@ -197,8 +195,4 @@ public class TeacherInviteService {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
-    private static String normalizeEmail(String email) {
-        String trimmed = trimToNull(email);
-        return trimmed == null ? null : trimmed.toLowerCase();
-    }
 }

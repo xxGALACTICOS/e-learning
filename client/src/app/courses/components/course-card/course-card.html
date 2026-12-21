@@ -1,18 +1,38 @@
-<div class="rounded-3xl flex flex-col gap-3 border border-gray-300 px-2 cursor-pointer hover:shadow-md transform-all duration-300" [routerLink]="['/course', id]">
-    <div class="object-cover rounded-t-3xl overflow-hidden -mx-2" id="HEADER">
-        <img [src]="image" [alt]="title" class="w-full aspect-[1732/1024] object-cover">
-    </div>
-    <div class="ml-2 flex flex-col gap-1" id="BODY">
-        <h1 class="truncate font-semibold">{{ title }}</h1>
-        <h4 class="text-sm">{{ instructor }}</h4>
-    </div>
-    <div class="mt-3 text-xs flex flex-col gap-2 -mx-2" id="FOOTER">
-        <div class="mx-2 flex justify-between">
-            <div class="flex gap-1">
-                <ng-icon class="rotate-90" name="heroBookmarkMicro" />
-                <h4>{{ year }}</h4>
-            </div>
+<a
+  [routerLink]="['/course', id]"
+  class="flex h-full flex-col gap-3 rounded-3xl border border-gray-300 bg-white px-2 transition-shadow duration-300 hover:shadow-md"
+>
+  <div class="-mx-2 overflow-hidden rounded-t-3xl bg-[#eef3ff]" id="HEADER">
+    @if (image) {
+      <img [src]="image" [alt]="title" loading="lazy" class="aspect-[1732/1024] w-full object-cover" />
+    } @else {
+      <div class="grid aspect-[1732/1024] w-full place-items-center text-3xl font-extrabold text-[#4378ea]">
+        {{ title.charAt(0) }}
+      </div>
+    }
+  </div>
+
+  <div class="mx-2 flex flex-col gap-1" id="BODY">
+    <h3 class="truncate text-base font-bold text-[#263650]">{{ title }}</h3>
+    @if (instructor) {
+      <p class="truncate text-sm text-[#6b7280]">{{ instructor }}</p>
+    }
+  </div>
+
+  <div class="-mx-2 mt-auto flex flex-col gap-2 pt-2 text-xs" id="FOOTER">
+    <div class="mx-4 flex items-center justify-between gap-2 text-[#263650]">
+      @if (year) {
+        <div class="flex items-center gap-1 font-semibold">
+          <ng-icon class="text-[#4378ea]" name="heroBookmarkMicro" />
+          <span>{{ year }}</span>
         </div>
-        <button class="py-2 text-center w-full bg-blue-400 rounded-b-3xl text-white font-semibold text-lg cursor-pointer">View</button>
-    </div> 
-</div>
+      }
+      @if (price !== null && price !== undefined) {
+        <span class="font-extrabold text-[#4378ea] tabular-nums">{{ price | number }} ج.م</span>
+      }
+    </div>
+    <span class="w-full rounded-b-3xl bg-[#4378ea] py-2.5 text-center text-base font-semibold text-white transition-colors hover:bg-[#2f60ca]">
+      عرض الكورس
+    </span>
+  </div>
+</a>

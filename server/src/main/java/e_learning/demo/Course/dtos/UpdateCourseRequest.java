@@ -2,7 +2,6 @@ package e_learning.demo.Course.dtos;
 
 import e_learning.demo.Course.CourseStatus;
 import e_learning.demo.constants.GradeEnum;
-import e_learning.demo.constants.SubjectEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 @Schema(description = "Partial update request for a course. Only non-null fields are applied.")
@@ -22,12 +21,12 @@ public record UpdateCourseRequest(
         @Schema(description = "New cover image URL/path. Set to a new value to replace; omit (null) to keep existing.", example = "https://cdn.example.com/covers/algebra-v2.png", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
         String coverImage,
 
-        @Schema(description = "New course subject.", example = "MATHEMATICS", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
-        SubjectEnum subject,
+        @Schema(description = "New course subject", example = "Mathematics")
+        String subject,
 
-        @Schema(description = "New course publish status.", example = "PUBLISHED", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
-        CourseStatus status,
+        @Schema(description = "Admin-only: assign or reassign owning teacher ID.", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        Long teacherId,
 
-        @Schema(description = "New catalog code.", example = "MTH-S1-01", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
-        String code) {
+        @Schema(description = "Publication status (DRAFT, PUBLISHED, ARCHIVED).", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        CourseStatus status) {
 }

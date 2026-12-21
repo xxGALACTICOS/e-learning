@@ -19,6 +19,7 @@ export class Otp {
   private readonly auth = inject(AuthService);
 
   readonly phone = this.route.snapshot.queryParamMap.get('phone') ?? '';
+  readonly inviteToken = this.route.snapshot.queryParamMap.get('inviteToken');
   readonly purpose =
     this.route.snapshot.queryParamMap.get('purpose') === 'signup' ? 'SIGNUP' : 'PASSWORD_RESET';
   readonly signupData = (
@@ -26,6 +27,10 @@ export class Otp {
     history.state?.['signupData']
   ) as SignupData | undefined;
   readonly isSignup = this.purpose === 'SIGNUP';
+  readonly teacherSignupData = (
+    this.router.getCurrentNavigation()?.extras.state?.['teacherSignupData'] ??
+    history.state?.['teacherSignupData']
+  ) as { firstName: string; lastName: string; phone: string; password: string; subject: string; specialization?: string; bio?: string } | undefined;
   readonly error = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
   readonly busy = signal(false);
@@ -59,12 +64,14 @@ export class Otp {
 
   constructor() {
     if (!this.phone) {
-      this.error.set('Phone number is missing. Please start again.');
+      this.error.set('رقم الهاتف مفقود. يرجى البدء من جديد.');
     } else if (!this.isSignup) {
       void this.sendInitialCode();
-    } else if (!this.signupData) {
+    } else if (this.inviteToken && !this.teacherSignupData) {
+      this.error.set('بيانات تسجيل المعلم لم تعد متوفرة. يرجى فتح رابط الدعوة مرة أخرى.');
+    } else if (!this.inviteToken && !this.signupData) {
       this.error.set(
-        'Your sign-up details are no longer available. Please return to sign up and try again.',
+        'بيانات إنشاء الحساب لم تعد متوفرة. يرجى العودة لصفحة التسجيل والمحاولة مرة أخرى.',
       );
     }
   }
@@ -74,9 +81,9 @@ export class Otp {
     this.error.set(null);
     try {
       const response = await this.auth.sendOtp(this.phone, 'PASSWORD_RESET');
-      this.successMessage.set(response.message || 'Verification code has been sent successfully.');
+      this.successMessage.set(response.message || 'تم إرسال رمز التحقق بنجاح.');
     } catch (error) {
-      this.error.set(this.errorMessage(error, 'Could not send the verification code.'));
+      this.error.set(this.errorMessage(error, 'تعذر إرسال رمز التحقق.'));
     } finally {
       this.busy.set(false);
     }
@@ -139,16 +146,16 @@ export class Otp {
 
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      this.error.set('Please enter all 6 digits of the verification code.');
+      this.error.set('يرجى إدخال جميع الأرقام الستة لرمز التحقق.');
       return;
     }
     if (!this.phone) {
-      this.error.set('Phone number is missing. Please start again.');
+      this.error.set('رقم الهاتف مفقود. يرجى البدء من جديد.');
       return;
     }
-    if (this.isSignup && !this.signupData) {
+    if (this.isSignup && !this.inviteToken && !this.signupData) {
       this.error.set(
-        'Your sign-up details are no longer available. Please return to sign up and try again.',
+        'بيانات إنشاء الحساب لم تعد متوفرة. يرجى العودة لصفحة التسجيل والمحاولة مرة أخرى.',
       );
       return;
     }
@@ -156,8 +163,11 @@ export class Otp {
     this.busy.set(true);
     try {
       const code = Object.values(this.form.getRawValue()).join('');
-      const result = await this.auth.verifyOtp(this.phone, code, this.purpose);
-      if (this.isSignup && this.signupData) {
+      const result = await this.auth.verifyOtp(this.phone, code, this.purpose, this.inviteToken ?? undefined);
+      if (this.isSignup && this.inviteToken && this.teacherSignupData) {
+        await this.auth.completeTeacherInvite(this.inviteToken, { ...this.teacherSignupData, verificationToken: result.verificationToken });
+        await this.router.navigate(['/login'], { queryParams: { registered: 'teacher' } });
+      } else if (this.isSignup && this.signupData) {
         await this.auth.signup(this.signupData, result.verificationToken);
         await this.router.navigateByUrl('/');
       } else {
@@ -167,7 +177,7 @@ export class Otp {
         });
       }
     } catch (error) {
-      this.error.set(this.errorMessage(error, 'Verification failed. Please try again.'));
+      this.error.set(this.errorMessage(error, 'فشل التحقق. يرجى المحاولة مرة أخرى.'));
     } finally {
       this.busy.set(false);
     }
@@ -178,19 +188,19 @@ export class Otp {
     this.successMessage.set(null);
     if (this.busy()) return;
     if (!this.phone) {
-      this.error.set('Phone number is missing.');
+      this.error.set('رقم الهاتف مفقود.');
       return;
     }
 
     this.busy.set(true);
     try {
-      const response = await this.auth.sendOtp(this.phone, this.purpose);
+      const response = await this.auth.sendOtp(this.phone, this.purpose, this.inviteToken ?? undefined);
       this.form.reset();
-      this.successMessage.set(response.message || 'Verification code has been sent successfully.');
+      this.successMessage.set(response.message || 'تم إرسال رمز التحقق بنجاح.');
       this.getInputs().forEach((input) => (input.value = ''));
       this.getInputs()[0]?.focus();
     } catch (error) {
-      this.error.set(this.errorMessage(error, 'Could not resend the code. Please try again.'));
+      this.error.set(this.errorMessage(error, 'تعذر إعادة إرسال الرمز. يرجى المحاولة مرة أخرى.'));
     } finally {
       this.busy.set(false);
     }

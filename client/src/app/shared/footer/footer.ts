@@ -6,7 +6,7 @@ import { Component } from '@angular/core';
   templateUrl: './footer.html',
 })
 export class Footer {
-  protected preventNavigation(event: Event): void {
+  preventNavigation(event: Event): void {
     event.preventDefault();
   }
 }

@@ -1,9 +1,8 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
+import { ApiCourse } from '../../api/course-api.models';
+import { CourseApiService } from '../../api/course-api.service';
+import { findGrade, listAllPublicCourses } from '../../catalog';
 import { CourseCard } from '../course-card/course-card';
-import { Course } from '../../models/course.model';
-import { adaptApiCourse } from '../../services/course-api.adapter';
-import { CourseApiService } from '../../services/course-api.service';
-import { CourseService } from '../../services/course.service';
 
 @Component({
   imports: [CourseCard],
@@ -11,27 +10,32 @@ import { CourseService } from '../../services/course.service';
   styleUrl: './courses-section.css',
   templateUrl: './courses-section.html',
 })
-export class CoursesSection implements OnInit {
-  private readonly courseService = inject(CourseService);
+export class CoursesSection {
   private readonly courseApi = inject(CourseApiService);
+  readonly courses = signal<ApiCourse[]>([]);
+  readonly loading = signal(true);
+  readonly loadError = signal(false);
 
-  private readonly remoteCourses = signal<Course[] | null>(null);
-  readonly courses = computed(
-    () => this.remoteCourses() ?? this.courseService.publishedCourses(),
-  );
-
-  ngOnInit(): void {
-    void this.loadCourses();
+  constructor() {
+    this.load();
   }
 
-  private async loadCourses(): Promise<void> {
-    try {
-      const courses = await this.courseApi.listPublicCourses();
-      this.remoteCourses.set(
-        courses.map((course) => adaptApiCourse(course, [])),
-      );
-    } catch {
-      // Keep the current course list when the public endpoint is unavailable.
-    }
+  load(): void {
+    this.loading.set(true);
+    this.loadError.set(false);
+    listAllPublicCourses(this.courseApi).subscribe({
+      next: (courses) => {
+        this.courses.set(courses);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.loadError.set(true);
+        this.loading.set(false);
+      },
+    });
+  }
+
+  gradeLabel(code: string): string {
+    return findGrade(code)?.label ?? code;
   }
 }

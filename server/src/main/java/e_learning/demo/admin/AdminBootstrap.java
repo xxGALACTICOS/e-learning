@@ -28,9 +28,6 @@ public class AdminBootstrap {
     @Value("${app.bootstrap-admin.phone:}")
     private String phone;
 
-    @Value("${app.bootstrap-admin.email:}")
-    private String email;
-
     @Value("${app.bootstrap-admin.password:}")
     private String password;
 
@@ -66,7 +63,6 @@ public class AdminBootstrap {
         user.setFirstName(firstName);
         user.setLastName(lastName);
         user.setPhone(phone);
-        user.setEmail(email == null || email.isBlank() ? null : email);
         user.setPassword(passwordEncoder.encode(password));
         user.setRole(Role.ADMIN);
 

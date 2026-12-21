@@ -1,19 +1,19 @@
 <div class="relative">
-    <img src="images/hero.png" alt="Hero Image" class="">
-    <div class="hidden md:flex absolute hero-actions hero-actions-desktop">
-        @if (isVerified()) {
-            <p class="welcome">Welcome, {{ firstName() }}</p>
-        } @else {
-            <button class="login" routerLink="/login">Login</button>
-            <button class="signup" routerLink="/signup">Sign Up</button>
-        }
-    </div>
-    <div class="md:hidden flex hero-actions hero-actions-mobile mt-3 items-center justify-center">
-        @if (isVerified()) {
-            <p class="welcome">Welcome, {{ firstName() }}</p>
-        } @else {
-            <button class="login" routerLink="/login">Login</button>
-            <button class="signup" routerLink="/signup">Sign Up</button>
-        }
-    </div>
+  <img src="images/hero.png" alt="منصة corex64 التعليمية" class="hero-image" />
+  <div class="hidden md:flex absolute hero-actions hero-actions-desktop">
+    @if (user()) {
+      <a [routerLink]="workspaceRoute()" class="welcome">مرحباً، {{ firstName() }}</a>
+    } @else {
+      <button type="button" class="login" routerLink="/login">تسجيل الدخول</button>
+      <button type="button" class="signup" routerLink="/signup">إنشاء حساب</button>
+    }
+  </div>
+  <div class="md:hidden flex hero-actions hero-actions-mobile mt-3 items-center justify-center">
+    @if (user()) {
+      <a [routerLink]="workspaceRoute()" class="welcome">مرحباً، {{ firstName() }}</a>
+    } @else {
+      <button type="button" class="login" routerLink="/login">تسجيل الدخول</button>
+      <button type="button" class="signup" routerLink="/signup">إنشاء حساب</button>
+    }
+  </div>
 </div>

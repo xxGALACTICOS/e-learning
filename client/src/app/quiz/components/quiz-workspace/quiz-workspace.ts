@@ -2,7 +2,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
-  heroArrowLeftMicro,
+  heroArrowRightMicro,
   heroCheckCircleMicro,
   heroCheckMicro,
   heroCloudArrowUpMicro,
@@ -29,7 +29,7 @@ const CHOICE_RADIO_BASE =
   imports: [NgIcon, RouterLink],
   viewProviders: [
     provideIcons({
-      heroArrowLeftMicro,
+      heroArrowRightMicro,
       heroCheckCircleMicro,
       heroCheckMicro,
       heroCloudArrowUpMicro,
@@ -57,20 +57,9 @@ export class QuizWorkspace {
 
   readonly selectedId = signal(this.questions()[0]?.id ?? '');
   readonly submitted = this.session.submitted;
-  readonly submitting = this.session.submitting;
-  readonly error = this.session.error;
   readonly started = this.session.started;
   readonly uploadError = signal<string | null>(null);
   readonly imageFailed = signal(false);
-  readonly answerKeyAvailable = computed(() =>
-    this.questions().some((question) => !!question.correctChoiceId),
-  );
-  readonly displayCorrect = computed(
-    () => this.session.result()?.score ?? this.correctCount(),
-  );
-  readonly displayTotal = computed(
-    () => this.session.result()?.totalQuestions ?? this.questions().length,
-  );
 
   readonly selectedQuestion = computed(() => {
     const questions = this.questions();
@@ -94,8 +83,8 @@ export class QuizWorkspace {
     return total === 0 ? 0 : Math.round((this.answeredCount() / total) * 100);
   });
   readonly scorePercent = computed(() => {
-    const total = this.displayTotal();
-    return total === 0 ? 0 : Math.round((this.displayCorrect() / total) * 100);
+    const total = this.questions().length;
+    return total === 0 ? 0 : Math.round((this.correctCount() / total) * 100);
   });
   readonly durationMinutes = computed(() => Math.round(this.quiz().durationSeconds / 60));
 
@@ -114,7 +103,7 @@ export class QuizWorkspace {
     const question = this.selectedQuestion();
     if (!question || this.questions().length <= 1) return;
     const index = Math.max(0, this.selectedIndex());
-    if (!window.confirm(`Delete question ${index + 1}? This cannot be undone.`)) return;
+    if (!window.confirm(`هل تريد حذف السؤال ${index + 1}؟ لا يمكن التراجع عن هذا الإجراء.`)) return;
 
     this.quizService.removeQuestion(question.id);
     const questions = this.questions();
@@ -173,7 +162,6 @@ export class QuizWorkspace {
   }
 
   isChoiceCorrect(choice: QuizChoice): boolean {
-    if (!this.answerKeyAvailable()) return false;
     return this.selectedQuestion()?.correctChoiceId === choice.id;
   }
 
@@ -206,7 +194,7 @@ export class QuizWorkspace {
     if (this.mode() !== 'student' || this.submitted() || !this.started() || !this.allAnswered()) {
       return;
     }
-    void this.session.submit();
+    this.session.submit();
   }
 
   dotClass(question: QuizQuestion): string {
@@ -214,11 +202,6 @@ export class QuizWorkspace {
     const isAnswered = !!this.answers()[question.id];
 
     if (this.mode() === 'student' && this.submitted()) {
-      if (!this.answerKeyAvailable()) {
-        if (isSelected) return `${DOT_BASE} bg-[#4378ea] text-white ring-2 ring-[#4378ea]/25 ring-offset-2`;
-        if (isAnswered) return `${DOT_BASE} bg-[#e8efff] text-[#3159b8]`;
-        return `${DOT_BASE} border border-dashed border-[#cfdbee] bg-white text-gray-400`;
-      }
       const isCorrect = this.answers()[question.id] === question.correctChoiceId;
       if (isCorrect) {
         return `${DOT_BASE} bg-emerald-500 text-white ${isSelected ? 'ring-2 ring-emerald-200 ring-offset-2' : ''}`;
@@ -241,7 +224,7 @@ export class QuizWorkspace {
   choiceRowClass(choice: QuizChoice): string {
     const question = this.selectedQuestion();
     if (!question) return CHOICE_ROW_BASE;
-    const isCorrect = this.answerKeyAvailable() && question.correctChoiceId === choice.id;
+    const isCorrect = question.correctChoiceId === choice.id;
     const isSelected = this.answers()[question.id] === choice.id;
     const pointing = this.mode() === 'instructor' || !this.submitted() ? 'cursor-pointer' : '';
 
@@ -252,11 +235,6 @@ export class QuizWorkspace {
     }
 
     if (this.submitted()) {
-      if (!this.answerKeyAvailable()) {
-        return isSelected
-          ? `${CHOICE_ROW_BASE} border-[#4378ea] bg-[#f5f7ff]`
-          : `${CHOICE_ROW_BASE} border-[#e9eef6]`;
-      }
       if (isCorrect) {
         return `${CHOICE_ROW_BASE} border-emerald-300 bg-emerald-50/70`;
       }
@@ -274,7 +252,7 @@ export class QuizWorkspace {
   radioClass(choice: QuizChoice): string {
     const question = this.selectedQuestion();
     if (!question) return `${CHOICE_RADIO_BASE} border-[#cbd7e9] bg-white text-transparent`;
-    const isCorrect = this.answerKeyAvailable() && question.correctChoiceId === choice.id;
+    const isCorrect = question.correctChoiceId === choice.id;
     const isSelected = this.answers()[question.id] === choice.id;
 
     if (this.mode() === 'instructor') {
@@ -284,11 +262,6 @@ export class QuizWorkspace {
     }
 
     if (this.submitted()) {
-      if (!this.answerKeyAvailable()) {
-        return isSelected
-          ? `${CHOICE_RADIO_BASE} border-[#4378ea] bg-[#4378ea] text-white`
-          : `${CHOICE_RADIO_BASE} border-[#dbe4f1] bg-white text-transparent`;
-      }
       if (isCorrect) return `${CHOICE_RADIO_BASE} border-emerald-500 bg-emerald-500 text-white`;
       if (isSelected) return `${CHOICE_RADIO_BASE} border-rose-400 bg-rose-400 text-white`;
       return `${CHOICE_RADIO_BASE} border-[#dbe4f1] bg-white text-transparent`;
@@ -302,7 +275,7 @@ export class QuizWorkspace {
   letterClass(choice: QuizChoice): string {
     const question = this.selectedQuestion();
     if (!question) return `${CHOICE_LETTER_BASE} bg-[#f2f6fd] text-[#5b6b84]`;
-    const isCorrect = this.answerKeyAvailable() && question.correctChoiceId === choice.id;
+    const isCorrect = question.correctChoiceId === choice.id;
     const isSelected = this.answers()[question.id] === choice.id;
 
     if (this.mode() === 'instructor') {
@@ -312,11 +285,6 @@ export class QuizWorkspace {
     }
 
     if (this.submitted()) {
-      if (!this.answerKeyAvailable()) {
-        return isSelected
-          ? `${CHOICE_LETTER_BASE} bg-[#4378ea] text-white`
-          : `${CHOICE_LETTER_BASE} bg-[#f2f6fd] text-[#5b6b84]`;
-      }
       if (isCorrect) return `${CHOICE_LETTER_BASE} bg-emerald-500 text-white`;
       if (isSelected) return `${CHOICE_LETTER_BASE} bg-rose-400 text-white`;
       return `${CHOICE_LETTER_BASE} bg-[#f2f6fd] text-[#5b6b84]`;
@@ -333,11 +301,11 @@ export class QuizWorkspace {
     this.uploadError.set(null);
 
     if (!file.type.startsWith('image/')) {
-      this.uploadError.set('Please choose an image file (PNG, JPG or WebP).');
+      this.uploadError.set('يرجى اختيار ملف صورة (PNG أو JPG أو WebP).');
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      this.uploadError.set('That image is too large. The maximum size is 5MB.');
+      this.uploadError.set('حجم الصورة كبير جدًا. الحد الأقصى هو 5 م.ب.');
       return;
     }
 
@@ -350,7 +318,7 @@ export class QuizWorkspace {
       this.imageFailed.set(false);
     };
     reader.onerror = () => {
-      this.uploadError.set('We could not read that image. Please try another file.');
+      this.uploadError.set('تعذّرت قراءة هذه الصورة. يرجى تجربة ملف آخر.');
     };
     reader.readAsDataURL(file);
   }

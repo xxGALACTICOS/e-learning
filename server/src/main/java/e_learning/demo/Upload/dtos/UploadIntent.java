@@ -13,8 +13,9 @@ public record UploadIntent(
         LessonType type,
         String lessonName,
         String lessonDescription,
-        String sectionName,
-        Integer position) {
+        String sectionId,
+        Integer position,
+        String lessonId) {
 
     public boolean matches(CreateUploadRequest request) {
         return Objects.equals(fileName, request.fileName())
@@ -24,7 +25,8 @@ public record UploadIntent(
                 && type == request.type()
                 && Objects.equals(lessonName, request.lessonName())
                 && Objects.equals(lessonDescription, request.lessonDescription())
-                && Objects.equals(sectionName, request.sectionName())
-                && Objects.equals(position, request.position());
+                && Objects.equals(sectionId, request.sectionId())
+                && Objects.equals(position, request.position())
+                && Objects.equals(lessonId, request.lessonId());
     }
 }

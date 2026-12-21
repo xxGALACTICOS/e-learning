@@ -4,6 +4,7 @@ import { PortalHeader } from '../../components/portal-header/portal-header';
 import { PortalSidebar } from '../../components/portal-sidebar/portal-sidebar';
 import { InstructorTabItem } from '../../models/instructor-portal.model';
 import { InstructorPortalService } from '../../services/instructor-portal.service';
+import { AuthService } from '../../../auth/services/auth.service';
 
 @Component({
   imports: [PortalHeader, PortalSidebar, RouterOutlet],
@@ -12,25 +13,16 @@ import { InstructorPortalService } from '../../services/instructor-portal.servic
 })
 export class InstructorPortalPage {
   private readonly portalService = inject(InstructorPortalService);
-
-  constructor() {
-    void this.portalService.loadInstructorCourses();
-    void this.portalService.loadTeacherProfile();
-    void this.portalService.loadGrades();
-    void this.portalService.loadAllMaterials();
-    void this.portalService.loadSubmissions();
-    void this.portalService.loadProgress();
-  }
+  private readonly auth = inject(AuthService);
 
   readonly tabs: InstructorTabItem[] = [
-    { id: 'overview', label: 'Overview', icon: 'heroHomeMicro' },
-    { id: 'courses', label: 'Courses', icon: 'heroBookOpenMicro' },
-    { id: 'assessments', label: 'Assessments', icon: 'heroClipboardDocumentCheckMicro' },
-    { id: 'progress', label: 'Students', icon: 'heroUsersMicro' },
-    { id: 'settings', label: 'Settings', icon: 'heroCog6ToothMicro' },
+    { id: 'courses', label: 'الكورسات', icon: 'heroBookOpenMicro' },
+    { id: 'assessments', label: 'الواجبات والتقييمات', icon: 'heroClipboardDocumentCheckMicro' },
+    { id: 'progress', label: 'تقدم الطلاب', icon: 'heroUsersMicro' },
+    { id: 'settings', label: 'الإعدادات', icon: 'heroCog6ToothMicro' },
   ];
 
-  readonly instructor = this.portalService.instructor;
+  readonly instructor = computed(() => ({ name: [this.auth.user()?.firstName, this.auth.user()?.lastName].filter(Boolean).join(' ') || 'معلم' }));
   readonly courseCount = computed(() => this.portalService.courses().length);
   readonly pendingSubmissions = this.portalService.pendingHomeworkCount;
 

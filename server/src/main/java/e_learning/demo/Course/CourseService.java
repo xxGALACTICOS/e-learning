@@ -19,14 +19,13 @@ import e_learning.demo.Lesson.Types.Attachment.AttachmentRepository;
 import e_learning.demo.Lesson.Types.Homework.HomeworkRepository;
 import e_learning.demo.Lesson.Types.Tutorial.TutorialRepository;
 import e_learning.demo.Lesson.dtos.LessonDetailResponse;
-import e_learning.demo.common.BadRequestException;
-import e_learning.demo.common.ConflictException;
+import e_learning.demo.auth.AuthenticatedUser;
 import e_learning.demo.constants.GradeEnum;
+import e_learning.demo.enrollment.EnrollmentService;
 import e_learning.demo.teacher.Teacher;
-import e_learning.demo.teacher.TeacherRepository;
+import e_learning.demo.user.Role;
 import jakarta.persistence.EntityNotFoundException;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -34,78 +33,86 @@ import java.util.List;
 public class CourseService {
 
     private final CourseRepository courseRepository;
+    private final SectionRepository sectionRepository;
     private final LessonRepository lessonRepository;
     private final LessonService lessonService;
     private final TutorialRepository tutorialRepository;
     private final AttachmentRepository attachmentRepository;
     private final HomeworkRepository homeworkRepository;
-    private final TeacherRepository teacherRepository;
+    private final CourseAuthorizationService courseAuthorizationService;
+    private final EnrollmentService enrollmentService;
 
     public CourseService(
             CourseRepository courseRepository,
+            SectionRepository sectionRepository,
             LessonRepository lessonRepository,
             LessonService lessonService,
             TutorialRepository tutorialRepository,
             AttachmentRepository attachmentRepository,
             HomeworkRepository homeworkRepository,
-            TeacherRepository teacherRepository) {
+            CourseAuthorizationService courseAuthorizationService,
+            EnrollmentService enrollmentService) {
         this.courseRepository = courseRepository;
+        this.sectionRepository = sectionRepository;
         this.lessonRepository = lessonRepository;
         this.lessonService = lessonService;
         this.tutorialRepository = tutorialRepository;
         this.attachmentRepository = attachmentRepository;
         this.homeworkRepository = homeworkRepository;
-        this.teacherRepository = teacherRepository;
+        this.courseAuthorizationService = courseAuthorizationService;
+        this.enrollmentService = enrollmentService;
     }
 
-    public Course createCourse(CreateCourseRequest request) {
-        return createCourse(request, null);
-    }
-
-    public Course createCourse(CreateCourseRequest request, Long teacherId) {
-        String name = request.name() != null ? request.name().trim() : null;
-        String description = request.description() != null ? request.description().trim() : null;
-        if (!StringUtils.hasText(name)) {
-            throw new BadRequestException("name must not be blank");
-        }
-        if (!StringUtils.hasText(description)) {
-            throw new BadRequestException("description must not be blank");
-        }
-        if (request.grade() == null) {
-            throw new BadRequestException("grade is required");
-        }
-        if (request.price() == null || request.price() < 0) {
-            throw new BadRequestException("price must be >= 0");
-        }
-        // Course titles are unique within an owner's catalog, not globally across the platform.
-        // This allows different instructors to teach the same subject/grade independently.
-        if (this.courseRepository.existsByNameIgnoreCaseAndGradeAndTeacherIdAndDeletedAtIsNull(
-                name, request.grade(), teacherId)) {
-            throw new ConflictException(
-                    "You already have a course named \"" + name + "\" for this grade.");
-        }
+    @Transactional
+    public Course createCourse(CreateCourseRequest request, AuthenticatedUser actor) {
+        Teacher owner = this.courseAuthorizationService.resolveOwnerForCreate(actor, request.teacherId());
         Course course = new Course(
-                name,
-                description,
+                request.name(),
+                request.description(),
                 request.grade(),
                 request.price(),
-                request.coverImage());
-        if (request.subject() != null) {
-            course.setSubject(request.subject());
-        }
-        if (request.status() != null) {
-            course.setStatus(request.status());
-        }
-        if (request.code() != null && !request.code().isBlank()) {
-            course.setCode(request.code().trim());
-        }
-        course.setTeacherId(teacherId);
-        return this.courseRepository.save(course);
+                request.coverImage(),
+                request.subject());
+        course.setTeacher(owner);
+        course.setStatus(CourseStatus.DRAFT);
+        return this.courseRepository.saveAndFlush(course);
     }
 
     public Course getCourseById(String id) {
-        return this.courseRepository.findByIdAndDeletedAtIsNull(id)
+        return this.courseRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Course not found: " + id));
+    }
+
+    /** Public catalog listing (read-only): strictly returns PUBLISHED courses only. */
+    @Transactional(readOnly = true)
+    public Page<Course> getPublicCourses(GradeEnum grade, int page, int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+
+        if (grade != null) {
+            return this.courseRepository.findByGradeAndStatus(grade, CourseStatus.PUBLISHED, pageable);
+        }
+        return this.courseRepository.findByStatus(CourseStatus.PUBLISHED, pageable);
+    }
+
+    /** Internal/admin listing across all publication statuses. */
+    @Transactional(readOnly = true)
+    public Page<Course> getAllCourses(GradeEnum grade, CourseStatus status, int page, int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+
+        if (grade != null && status != null) {
+            return this.courseRepository.findByGradeAndStatus(grade, status, pageable);
+        }
+        if (grade != null) {
+            return this.courseRepository.findByGrade(grade, pageable);
+        }
+        if (status != null) {
+            return this.courseRepository.findByStatus(status, pageable);
+        }
+        return this.courseRepository.findAll(pageable);
     }
 
     @Transactional(readOnly = true)
@@ -113,33 +120,43 @@ public class CourseService {
         return getAllCourses(grade, null, page, size);
     }
 
+    /** Authoring listing: ADMIN sees all courses; TEACHER sees only courses they own (all statuses). */
     @Transactional(readOnly = true)
-    public Page<Course> getAllCourses(GradeEnum grade, Long teacherId, int page, int size) {
+    public Page<Course> getCoursesForActor(
+            GradeEnum grade, CourseStatus status, int page, int size, AuthenticatedUser actor) {
+        actor.requireAnyRole(Role.ADMIN, Role.TEACHER);
+        if (actor.role() == Role.ADMIN) {
+            return getAllCourses(grade, status, page, size);
+        }
+        Teacher teacher = this.courseAuthorizationService.resolveApprovedTeacher(actor.id());
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 100);
         Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
-
-        if (teacherId != null) {
-            Page<Course> owned = grade != null
-                    ? this.courseRepository.findByTeacherIdAndGradeAndDeletedAtIsNull(teacherId, grade, pageable)
-                    : this.courseRepository.findByTeacherIdAndDeletedAtIsNull(teacherId, pageable);
-            if (owned.hasContent()) {
-                return owned;
-            }
-            // Legacy courses created before ownership tracking remain visible to instructors.
-            return grade != null
-                    ? this.courseRepository.findByGradeAndDeletedAtIsNull(grade, pageable)
-                    : this.courseRepository.findByDeletedAtIsNull(pageable);
+        if (grade != null && status != null) {
+            return this.courseRepository.findByTeacher_IdAndGradeAndStatus(teacher.getId(), grade, status, pageable);
         }
         if (grade != null) {
-            return this.courseRepository.findByGradeAndDeletedAtIsNull(grade, pageable);
+            return this.courseRepository.findByTeacher_IdAndGrade(teacher.getId(), grade, pageable);
         }
-        return this.courseRepository.findByDeletedAtIsNull(pageable);
+        if (status != null) {
+            return this.courseRepository.findByTeacher_IdAndStatus(teacher.getId(), status, pageable);
+        }
+        return this.courseRepository.findByTeacher_Id(teacher.getId(), pageable);
     }
 
     @Transactional
-    public Course updateCourse(String id, UpdateCourseRequest request) {
-        Course course = getCourseById(id);
+    public Course updateCourseStatus(String id, CourseStatus status, AuthenticatedUser actor) {
+        if (status == null) {
+            throw new IllegalArgumentException("status is required");
+        }
+        Course course = this.courseAuthorizationService.requireCanManageCourse(actor, id);
+        course.setStatus(status);
+        return this.courseRepository.saveAndFlush(course);
+    }
+
+    @Transactional
+    public Course updateCourse(String id, UpdateCourseRequest request, AuthenticatedUser actor) {
+        Course course = this.courseAuthorizationService.requireCanManageCourse(actor, id);
 
         if (request.name() != null) {
             if (!StringUtils.hasText(request.name())) {
@@ -166,85 +183,102 @@ public class CourseService {
             course.setCoverImage(request.coverImage());
         }
         if (request.subject() != null) {
-            course.setSubject(request.subject());
+            course.setSubject(request.subject().trim());
+        }
+        if (request.teacherId() != null && actor.role() == Role.ADMIN) {
+            course.setTeacher(this.courseAuthorizationService.resolveOwnerForAdminReassign(request.teacherId()));
         }
         if (request.status() != null) {
             course.setStatus(request.status());
         }
-        if (request.code() != null) {
-            course.setCode(request.code().isBlank() ? null : request.code().trim());
-        }
 
-        if (this.courseRepository.existsByNameIgnoreCaseAndGradeAndTeacherIdAndDeletedAtIsNullAndIdNot(
-                course.getName(), course.getGrade(), course.getTeacherId(), course.getId())) {
-            throw new ConflictException(
-                    "You already have a course named \"" + course.getName() + "\" for this grade.");
-        }
+        return this.courseRepository.saveAndFlush(course);
+    }
 
-        return this.courseRepository.save(course);
+    @Transactional
+    public void deleteCourse(String id, AuthenticatedUser actor) {
+        this.courseAuthorizationService.requireCanManageCourse(actor, id);
+        this.courseRepository.deleteById(id);
     }
 
     /**
-     * Soft-deletes a course so it disappears from every catalog/lookup while keeping its
-     * lessons, enrollments, progress, and submissions intact for history.
+     * Public catalog detail:
+     * - PUBLISHED courses are visible to everyone.
+     * - ARCHIVED courses remain visible only to students already enrolled in them (so existing
+     *   learners retain access to purchased material).
+     * - DRAFT courses are never returned from the public catalog.
      */
-    @Transactional
-    public void deleteCourse(String id) {
-        Course course = getCourseById(id);
-        course.setDeletedAt(LocalDateTime.now());
-        this.courseRepository.save(course);
+    @Transactional(readOnly = true)
+    public CourseLessonsResponse getPublicCourseWithLessons(String courseId, String studentPhoneOrNull) {
+        Course course = getCourseById(courseId);
+        if (course.getStatus() == CourseStatus.PUBLISHED) {
+            return buildPublicCourseLessonsResponse(course);
+        }
+        if (course.getStatus() == CourseStatus.ARCHIVED
+                && StringUtils.hasText(studentPhoneOrNull)
+                && enrollmentService.isEnrolled(studentPhoneOrNull, courseId)) {
+            return buildPublicCourseLessonsResponse(course);
+        }
+        throw new EntityNotFoundException("Course not found: " + courseId);
     }
 
+    /** Authoring detail: enforces teacher ownership or admin role. */
     @Transactional(readOnly = true)
-    public CourseLessonsResponse getCourseWithLessons(String courseId) {
-        Course course = getCourseById(courseId);
+    public CourseLessonsResponse getCourseWithLessonsForActor(String courseId, AuthenticatedUser actor) {
+        Course course = this.courseAuthorizationService.requireCanManageCourse(actor, courseId);
+        return buildCourseLessonsResponse(course);
+    }
+
+    private CourseLessonsResponse buildPublicCourseLessonsResponse(Course course) {
+        String courseId = course.getId();
+        List<Lesson> lessons = this.lessonRepository.findByCourseIdOrderByPositionAsc(courseId);
+        List<LessonDetailResponse> details = lessons.stream()
+                .map(l -> this.lessonService.getSafeLessonDetails(courseId, l.getId()))
+                .toList();
+        return CourseLessonsResponse.from(course, sectionRepository.findByCourse_IdOrderByPositionAsc(courseId), details);
+    }
+
+    private CourseLessonsResponse buildCourseLessonsResponse(Course course) {
+        String courseId = course.getId();
         List<Lesson> lessons = this.lessonRepository.findByCourseIdOrderByPositionAsc(courseId);
         List<LessonDetailResponse> details = lessons.stream()
                 .map(l -> this.lessonService.getLessonDetails(courseId, l.getId()))
                 .toList();
-        return CourseLessonsResponse.from(course, details, instructorName(course.getTeacherId()));
-    }
-
-    public String instructorName(Long teacherId) {
-        if (teacherId == null) {
-            return null;
-        }
-        return this.teacherRepository.findById(teacherId)
-                .map(Teacher::getUserAccount)
-                .map(user -> ((user.getFirstName() != null ? user.getFirstName() : "") + " "
-                        + (user.getLastName() != null ? user.getLastName() : "")).trim())
-                .filter(name -> !name.isBlank())
-                .orElse(null);
-    }
-
-    public CourseRepository getCourseRepository() {
-        return this.courseRepository;
+        return CourseLessonsResponse.from(course, sectionRepository.findByCourse_IdOrderByPositionAsc(courseId), details);
     }
 
     @Transactional(readOnly = true)
-    public List<MaterialResponse> getCourseMaterials(String courseId) {
-        getCourseById(courseId);
+    public List<MaterialResponse> getCourseMaterials(String courseId, AuthenticatedUser actor) {
+        this.courseAuthorizationService.requireCanManageCourse(actor, courseId);
         List<Lesson> lessons = this.lessonRepository.findByCourseIdOrderByPositionAsc(courseId);
         List<MaterialResponse> materials = new ArrayList<>();
         for (Lesson lesson : lessons) {
             String materialId = lesson.getMaterialId();
             if (materialId == null || materialId.isBlank()) continue;
-            MaterialResponse resolved = resolveMaterialResponse(materialId, lesson, courseId);
-            materials.add(resolved);
+            materials.add(resolveMaterialResponse(materialId, lesson, courseId));
         }
         return materials;
     }
 
     @Transactional(readOnly = true)
-    public List<MaterialResponse> getAllMaterials() {
-        List<Lesson> lessons = this.lessonRepository.findAll();
+    public List<MaterialResponse> getAllMaterials(AuthenticatedUser actor) {
+        actor.requireAnyRole(Role.ADMIN, Role.TEACHER);
+        List<Lesson> lessons;
+        if (actor.role() == Role.ADMIN) {
+            lessons = this.lessonRepository.findAll();
+        } else {
+            Teacher teacher = this.courseAuthorizationService.resolveApprovedTeacher(actor.id());
+            List<Course> ownedCourses = this.courseRepository.findAllByTeacher_Id(teacher.getId());
+            lessons = new ArrayList<>();
+            for (Course course : ownedCourses) {
+                lessons.addAll(this.lessonRepository.findByCourseIdOrderByPositionAsc(course.getId()));
+            }
+        }
         List<MaterialResponse> materials = new ArrayList<>();
         for (Lesson lesson : lessons) {
-            if (lesson.getCourse() == null || lesson.getCourse().isDeleted()) continue;
             String materialId = lesson.getMaterialId();
             if (materialId == null || materialId.isBlank()) continue;
-            String courseId = lesson.getCourseId() != null ? lesson.getCourseId()
-                    : (lesson.getCourse() != null ? lesson.getCourse().getId() : null);
+            String courseId = lesson.getCourseId();
             materials.add(resolveMaterialResponse(materialId, lesson, courseId));
         }
         return materials;

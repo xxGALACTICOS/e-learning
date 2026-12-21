@@ -7,21 +7,34 @@ import java.util.Set;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import e_learning.demo.Lesson.Lesson;
 import e_learning.demo.constants.GradeEnum;
-import e_learning.demo.constants.SubjectEnum;
+import e_learning.demo.teacher.Teacher;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 @Entity
-@Table(name = "courses")
+@Table(
+        name = "courses",
+        uniqueConstraints = @UniqueConstraint(name = "uk_course_name_grade", columnNames = { "name", "grade" }),
+        indexes = {
+                @Index(name = "idx_courses_teacher_id", columnList = "teacher_id"),
+                @Index(name = "idx_courses_status", columnList = "status")
+        }
+)
 public class Course {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -32,6 +45,9 @@ public class Course {
 
     @Column(nullable = false)
     private String description;
+
+    @Column(name = "subject")
+    private String subject;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -44,26 +60,20 @@ public class Course {
     private String coverImage;
 
     @Enumerated(EnumType.STRING)
-    @Column(length = 30)
-    private SubjectEnum subject;
+    @Column(name = "status", length = 20)
+    private CourseStatus status = CourseStatus.DRAFT;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20, columnDefinition = "varchar(20) default 'PUBLISHED'")
-    private CourseStatus status = CourseStatus.PUBLISHED;
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "teacher_id")
+    private Teacher teacher;
 
-    @Column(length = 100)
-    private String code;
-
-    @Column(name = "teacher_id")
+    @Column(name = "teacher_id", insertable = false, updatable = false)
     private Long teacherId;
 
-
+    @JsonIgnore
     @OneToMany(mappedBy = "course")
     private Set<Lesson> lessons = new HashSet<>();
-
-    /** Soft-delete marker; deleted courses are hidden from every catalog and lookup. */
-    @Column(name = "deleted_at")
-    private LocalDateTime deletedAt;
 
     @CreationTimestamp
     private LocalDateTime createdAt;
@@ -80,11 +90,16 @@ public class Course {
     }
 
     public Course(String name, String description, GradeEnum grade, Integer price, String coverImage) {
+        this(name, description, grade, price, coverImage, null);
+    }
+
+    public Course(String name, String description, GradeEnum grade, Integer price, String coverImage, String subject) {
         this.name = name;
         this.description = description;
         this.grade = grade;
         this.price = price;
         this.coverImage = coverImage;
+        this.subject = subject;
     }
 
     public String getId() {
@@ -106,6 +121,10 @@ public class Course {
     public String getDescription() {
         return description;
     }
+
+    public String getSubject() { return subject; }
+
+    public void setSubject(String subject) { this.subject = subject; }
 
     public void setDescription(String description) {
         this.description = description;
@@ -135,48 +154,25 @@ public class Course {
         this.coverImage = coverImage;
     }
 
-    public SubjectEnum getSubject() {
-        return subject;
-    }
-
-    public void setSubject(SubjectEnum subject) {
-        this.subject = subject;
-    }
-
     public CourseStatus getStatus() {
-        return status;
+        return status == null ? CourseStatus.DRAFT : status;
     }
 
     public void setStatus(CourseStatus status) {
-        this.status = status;
+        this.status = status == null ? CourseStatus.DRAFT : status;
     }
 
-    public String getCode() {
-        return code;
+    public Teacher getTeacher() {
+        return teacher;
     }
 
-    public void setCode(String code) {
-        this.code = code;
+    public void setTeacher(Teacher teacher) {
+        this.teacher = teacher;
+        this.teacherId = teacher == null ? null : teacher.getId();
     }
 
     public Long getTeacherId() {
-        return teacherId;
-    }
-
-    public void setTeacherId(Long teacherId) {
-        this.teacherId = teacherId;
-    }
-
-    public LocalDateTime getDeletedAt() {
-        return deletedAt;
-    }
-
-    public void setDeletedAt(LocalDateTime deletedAt) {
-        this.deletedAt = deletedAt;
-    }
-
-    public boolean isDeleted() {
-        return deletedAt != null;
+        return teacherId != null ? teacherId : (teacher == null ? null : teacher.getId());
     }
 
     public LocalDateTime getCreatedAt() {

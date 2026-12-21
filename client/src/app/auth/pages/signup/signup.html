@@ -1,20 +1,33 @@
 <app-auth-layout
-  heading="Join Our Family"
-  submitLabel="Sign Up"
-  footerText="Already have an account?"
-  footerLinkText="Log in"
+  [heading]="token ? 'تسجيل حساب معلم' : 'انضم إلى عائلتنا'"
+  [submitLabel]="success() ? 'تم التسجيل بنجاح' : (token ? 'إنشاء حساب معلم' : 'إنشاء حساب')"
+  [submitDisabled]="inviteLoading() || (token !== null && !inviteValid()) || success()"
+  [footerText]="success() ? 'حساب المعلم الخاص بك جاهز.' : 'لديك حساب بالفعل؟'"
+  [footerLinkText]="success() ? 'سجّل الدخول الآن' : 'تسجيل الدخول'"
   footerLink="/login"
   (submitted)="onSubmit()"
 >
+  @if (success()) {
+    <div class="rounded-xl bg-green-50 p-5 text-center text-green-800">
+      <h2 class="font-bold">تم إنشاء حساب المعلم الخاص بك بنجاح.</h2>
+      <p class="mt-2 text-sm">يمكنك الآن تسجيل الدخول باستخدام رقم هاتفك وكلمة المرور.</p>
+    </div>
+  } @else if (inviteLoading()) {
+    <p class="text-center text-sm text-gray-600">جاري التحقق من رابط الدعوة…</p>
+  } @else if (token && !inviteValid()) {
+    <div class="rounded-xl bg-red-50 p-5 text-sm text-red-700" role="alert">
+      {{ error() || 'رابط الدعوة غير صالح أو منتهي الصلاحية أو تم استخدامه بالفعل. يرجى طلب رابط جديد من الإدارة.' }}
+    </div>
+  } @else {
   <div [formGroup]="form" class="space-y-5">
     <div class="grid grid-cols-2 gap-4">
       <div>
-        <label for="first-name" class="mb-2 block text-sm font-semibold text-[#263650]">First name</label>
+        <label for="first-name" class="mb-2 block text-sm font-semibold text-[#263650]">الاسم الأول</label>
         <input
           id="first-name"
           type="text"
           autocomplete="given-name"
-          placeholder="First name"
+          placeholder="الاسم الأول"
           required
           formControlName="firstName"
           class="w-full rounded-lg border px-4 py-3 text-[#263650] outline-none transition focus:ring-2 focus:ring-[#4378ea]/20"
@@ -27,12 +40,12 @@
       </div>
 
       <div>
-        <label for="last-name" class="mb-2 block text-sm font-semibold text-[#263650]">Last name</label>
+        <label for="last-name" class="mb-2 block text-sm font-semibold text-[#263650]">الاسم الأخير</label>
         <input
           id="last-name"
           type="text"
           autocomplete="family-name"
-          placeholder="Last name"
+          placeholder="الاسم الأخير"
           required
           formControlName="lastName"
           class="w-full rounded-lg border px-4 py-3 text-[#263650] outline-none transition focus:ring-2 focus:ring-[#4378ea]/20"
@@ -46,15 +59,16 @@
     </div>
 
     <div>
-      <label for="phone" class="mb-2 block text-sm font-semibold text-[#263650]">Phone number</label>
+      <label for="phone" class="mb-2 block text-sm font-semibold text-[#263650]">رقم الهاتف</label>
       <input
         id="phone"
         type="tel"
+        dir="ltr"
         autocomplete="tel"
-        placeholder="Enter your phone number"
+        placeholder="أدخل رقم هاتفك"
         required
         formControlName="phone"
-        class="w-full rounded-lg border px-4 py-3 text-[#263650] outline-none transition focus:ring-2 focus:ring-[#4378ea]/20"
+        class="w-full rounded-lg border px-4 py-3 text-right text-[#263650] outline-none transition focus:ring-2 focus:ring-[#4378ea]/20"
         [class.border-gray-300]="!phoneError"
         [class.border-red-500]="!!phoneError"
       />
@@ -63,8 +77,27 @@
       }
     </div>
 
+    @if (token) {
+      <div>
+        <label for="teacher-subject" class="mb-2 block text-sm font-semibold text-[#263650]">المادة الدراسية</label>
+        <select id="teacher-subject" required formControlName="subject" class="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-[#263650]">
+          <option value="" disabled>اختر المادة الدراسية</option>
+          <option value="MATHEMATICS">الرياضيات</option><option value="ARABIC">اللغة العربية</option>
+          <option value="ENGLISH">اللغة الإنجليزية</option><option value="SCIENCE">العلوم</option>
+          <option value="SOCIAL_STUDIES">الدراسات الاجتماعية</option>
+        </select>
+      </div>
+      <div>
+        <label for="teacher-specialization" class="mb-2 block text-sm font-semibold text-[#263650]">التخصص</label>
+        <input id="teacher-specialization" formControlName="specialization" placeholder="مثال: الجبر والتفاضل والتكامل" class="w-full rounded-lg border border-gray-300 px-4 py-3 text-[#263650]" />
+      </div>
+      <div>
+        <label for="teacher-bio" class="mb-2 block text-sm font-semibold text-[#263650]">نبذة مختصرة (اختياري)</label>
+        <textarea id="teacher-bio" rows="3" formControlName="bio" placeholder="اكتب نبذة مختصرة عن خبرتك التدريسية" class="w-full rounded-lg border border-gray-300 px-4 py-3 text-[#263650]"></textarea>
+      </div>
+    } @else {
     <div>
-      <label for="year" class="mb-2 block text-sm font-semibold text-[#263650]">Year</label>
+      <label for="year" class="mb-2 block text-sm font-semibold text-[#263650]">الصف الدراسي</label>
       <select
         id="year"
         required
@@ -74,7 +107,7 @@
         [class.border-gray-300]="!yearError"
         [class.border-red-500]="!!yearError"
       >
-        <option value="" disabled>Select your year</option>
+        <option value="" disabled>اختر الصف الدراسي</option>
         @for (year of years; track year) {
           <option [value]="year">{{ year }}</option>
         }
@@ -83,14 +116,15 @@
         <p class="mt-1 text-xs text-red-500">{{ yearError }}</p>
       }
     </div>
+    }
 
     <div>
-      <label for="password" class="mb-2 block text-sm font-semibold text-[#263650]">Password</label>
+      <label for="password" class="mb-2 block text-sm font-semibold text-[#263650]">كلمة المرور</label>
       <input
         id="password"
         type="password"
         autocomplete="new-password"
-        placeholder="Enter your password"
+        placeholder="أدخل كلمة المرور"
         required
         formControlName="password"
         class="w-full rounded-lg border px-4 py-3 text-[#263650] outline-none transition focus:ring-2 focus:ring-[#4378ea]/20"
@@ -103,12 +137,12 @@
     </div>
 
     <div>
-      <label for="confirm-password" class="mb-2 block text-sm font-semibold text-[#263650]">Confirm password</label>
+      <label for="confirm-password" class="mb-2 block text-sm font-semibold text-[#263650]">تأكيد كلمة المرور</label>
       <input
         id="confirm-password"
         type="password"
         autocomplete="new-password"
-        placeholder="Confirm your password"
+        placeholder="أعد إدخال كلمة المرور"
         required
         formControlName="confirmPassword"
         class="w-full rounded-lg border px-4 py-3 text-[#263650] outline-none transition focus:ring-2 focus:ring-[#4378ea]/20"
@@ -121,7 +155,8 @@
     </div>
 
     @if (error()) {
-      <p class="text-sm text-red-500">{{ error() }}</p>
+      <p class="text-sm text-red-500" role="alert">{{ error() }}</p>
     }
   </div>
+  }
 </app-auth-layout>

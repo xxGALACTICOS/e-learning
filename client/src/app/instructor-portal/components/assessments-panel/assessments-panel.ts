@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -26,22 +27,13 @@ export class AssessmentsPanel {
 
   readonly courses = this.portalService.courses;
   readonly submissions = this.portalService.homeworkSubmissions;
+  readonly loading = this.portalService.submissionsLoading;
+  readonly loadError = this.portalService.submissionsError;
   readonly pendingCount = this.portalService.pendingHomeworkCount;
   readonly gradedCount = computed(
     () => this.submissions().filter((item) => item.status === 'Graded').length,
   );
-  readonly averageGrade = computed(() => {
-    const graded = this.submissions().filter(
-      (item) => item.status === 'Graded' && item.score !== null && item.maxScore > 0,
-    );
-    if (!graded.length) return 0;
-
-    const totalPercent = graded.reduce(
-      (sum, item) => sum + Math.round(((item.score ?? 0) / item.maxScore) * 100),
-      0,
-    );
-    return Math.round(totalPercent / graded.length);
-  });
+  readonly averageGrade = this.portalService.averageGradedScore;
 
   readonly courseOptions = computed(() => {
     const courses = new Map<string, string>();
@@ -56,6 +48,8 @@ export class AssessmentsPanel {
   readonly selectedCourseFilter = signal<string>('all');
   readonly submissionStatusFilter = signal<'all' | 'Pending' | 'Graded'>('all');
   readonly gradingSubmissionId = signal<string | null>(null);
+  readonly savingGrade = signal(false);
+  readonly gradeError = signal<string | null>(null);
   readonly statusMessage = signal<string | null>(null);
 
   readonly filteredSubmissions = computed(() => {
@@ -77,8 +71,17 @@ export class AssessmentsPanel {
     feedback: new FormControl('', { nonNullable: true }),
   });
 
+  constructor() {
+    this.portalService.loadHomeworkSubmissions();
+  }
+
+  refresh(): void {
+    this.portalService.loadHomeworkSubmissions();
+  }
+
   startGrading(submission: StudentSubmission): void {
     this.gradingSubmissionId.set(submission.id);
+    this.gradeError.set(null);
     this.gradeForm.reset({
       score: submission.score ?? Math.round(submission.maxScore * 0.8),
       feedback: submission.feedback,
@@ -86,13 +89,14 @@ export class AssessmentsPanel {
   }
 
   cancelGrading(): void {
+    if (this.savingGrade()) return;
     this.gradingSubmissionId.set(null);
+    this.gradeError.set(null);
   }
 
-  readonly savingGrade = signal(false);
-
-  async submitGrade(submission: StudentSubmission): Promise<void> {
-    if (this.gradeForm.invalid || this.savingGrade()) {
+  submitGrade(submission: StudentSubmission): void {
+    if (this.savingGrade()) return;
+    if (this.gradeForm.invalid) {
       this.gradeForm.markAllAsTouched();
       return;
     }
@@ -100,27 +104,40 @@ export class AssessmentsPanel {
     const { score, feedback } = this.gradeForm.getRawValue();
     const bounded = Math.min(submission.maxScore, Math.max(0, Math.round(score)));
     this.savingGrade.set(true);
-    this.statusMessage.set(null);
-    try {
-      if (await this.portalService.gradeSubmission(submission.id, bounded, feedback)) {
-        this.gradingSubmissionId.set(null);
-        this.statusMessage.set(
-          `Saved grade (${bounded}/${submission.maxScore}) for ${submission.studentName}.`,
-        );
-      } else {
-        this.statusMessage.set('Could not save the grade. Please try again.');
-      }
-    } finally {
-      this.savingGrade.set(false);
-    }
+    this.gradeError.set(null);
+
+    this.portalService
+      .gradeSubmission(submission.id, bounded, feedback, submission.maxScore)
+      .subscribe({
+        next: (saved) => {
+          this.savingGrade.set(false);
+          this.gradingSubmissionId.set(null);
+          this.statusMessage.set(
+            `تم حفظ الدرجة (${saved.score}/${saved.maxScore}) للطالب ${saved.studentName}.`,
+          );
+        },
+        error: (err: unknown) => {
+          this.savingGrade.set(false);
+          const httpErr = err as HttpErrorResponse & { error?: { detail?: string; message?: string } };
+          this.gradeError.set(
+            httpErr?.error?.detail ?? httpErr?.error?.message ?? 'تعذر حفظ هذه الدرجة.',
+          );
+        },
+      });
   }
 
   courseTitle(courseId: string): string {
     return (
       this.submissions().find((item) => item.courseId === courseId)?.courseTitle ??
       this.courses().find((item) => item.id === courseId)?.title ??
-      'Course'
+      'كورس'
     );
+  }
+
+  statusFilterLabel(status: string): string {
+    if (status === 'Pending') return 'تم التسليم';
+    if (status === 'Graded') return 'تم التقييم';
+    return 'الكل';
   }
 
   homeworkTitle(submission: StudentSubmission): string {

@@ -1,8 +1,8 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, Input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { heroArrowRightMicro } from '@ng-icons/heroicons/micro';
-import { CourseProgress } from '../../models/profile.model';
+import { CourseProgress, StudentAnalyticsSummary } from '../../models/profile.model';
 
 @Component({
   imports: [NgIcon, RouterLink],
@@ -14,6 +14,5 @@ import { CourseProgress } from '../../models/profile.model';
 export class ProgressPanel {
   @Input({ required: true }) courses!: CourseProgress[];
   @Input({ required: true }) overallProgress!: number;
-
-  @Output() readonly seeAll = new EventEmitter<void>();
+  @Input() analytics: StudentAnalyticsSummary | null = null;
 }

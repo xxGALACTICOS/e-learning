@@ -1,7 +1,24 @@
 ﻿<header class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-gray-200 bg-white px-6 py-4 shadow-sm">
-  <img src="/images/Logo.svg" alt="Edumate Logo" class="w-42" />
-  <div class="flex items-center gap-3">
-    <div class="flex size-11 items-center justify-center rounded-full bg-[#f5f7ff] text-[#4378ea]"><ng-icon name="heroUserCircle" size="28" /></div>
-    <div><p class="text-sm font-bold text-[#263650]">{{ adminName }}</p><p class="text-xs text-gray-500">Administrator</p></div>
+  <a routerLink="/" aria-label="الصفحة الرئيسية لمنصة corex64">
+    <img src="/images/Logo.svg" alt="شعار corex64" class="h-9 w-auto object-contain" />
+  </a>
+  <div class="flex items-center gap-4">
+    <div class="flex items-center gap-3">
+      <div class="flex size-11 items-center justify-center rounded-full bg-[#f5f7ff] text-[#4378ea]">
+        <ng-icon name="heroUserCircle" size="28" />
+      </div>
+      <div>
+        <p class="text-sm font-bold text-[#263650]">{{ adminName() }}</p>
+        <p class="text-xs text-gray-500">مدير النظام</p>
+      </div>
+    </div>
+    <button
+      type="button"
+      (click)="logout()"
+      class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-gray-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+    >
+      <ng-icon name="heroArrowRightOnRectangle" size="18" />
+      <span>تسجيل الخروج</span>
+    </button>
   </div>
 </header>

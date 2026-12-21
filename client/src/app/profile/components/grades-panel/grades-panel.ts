@@ -12,14 +12,14 @@ import { GradeRow } from '../../models/profile.model';
 })
 export class GradesPanel {
   @Input({ required: true }) rows!: GradeRow[];
-  @Input({ required: true }) averageGrade!: number;
+  @Input({ required: true }) averageGrade: number | null = null;
 
   gradeLetter(percent: number): string {
-    if (percent >= 90) return 'A';
-    if (percent >= 80) return 'B';
-    if (percent >= 70) return 'C';
-    if (percent >= 60) return 'D';
+    if (percent >= 90) return 'ممتاز';
+    if (percent >= 80) return 'جيد جدًا';
+    if (percent >= 70) return 'جيد';
+    if (percent >= 60) return 'مقبول';
 
-    return 'F';
+    return 'ضعيف';
   }
 }

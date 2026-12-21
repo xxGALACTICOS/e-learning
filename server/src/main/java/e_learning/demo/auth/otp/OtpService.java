@@ -4,6 +4,8 @@ import e_learning.demo.auth.otp.dto.OtpPurpose;
 import e_learning.demo.auth.otp.dto.OtpResponse;
 import e_learning.demo.auth.otp.provider.SmsMessageService;
 import e_learning.demo.user.UserAccountRepository;
+import e_learning.demo.teacher.invite.TeacherInvite;
+import e_learning.demo.teacher.invite.TeacherInviteRepository;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
@@ -45,6 +47,7 @@ public class OtpService {
     private final StringRedisTemplate redis;
     private final UserAccountRepository users;
     private final SmsMessageService smsMessageService;
+    private final TeacherInviteRepository teacherInvites;
     private final OtpCodeGenerator codeGenerator;
     private final String otpSecret;
 
@@ -64,19 +67,32 @@ public class OtpService {
         StringRedisTemplate redis,
         UserAccountRepository users,
         SmsMessageService smsMessageService,
+        TeacherInviteRepository teacherInvites,
         OtpCodeGenerator codeGenerator,
         @Value("${jwt.secret:}") String otpSecret
     ) {
         this.redis = redis;
         this.users = users;
         this.smsMessageService = smsMessageService;
+        this.teacherInvites = teacherInvites;
         this.codeGenerator = codeGenerator;
         this.otpSecret = otpSecret;
     }
 
     public OtpResponse send(String phone, OtpPurpose purpose) {
+        return send(phone, purpose, null);
+    }
+
+    public OtpResponse send(String phone, OtpPurpose purpose, String teacherInviteToken) {
         if (purpose == null) {
             throw badRequest("OTP purpose is required.");
+        }
+
+        String inviteHash = purpose == OtpPurpose.SIGNUP
+            ? resolveTeacherInviteHash(teacherInviteToken, phone)
+            : null;
+        if (purpose == OtpPurpose.PASSWORD_RESET && teacherInviteToken != null) {
+            throw badRequest("An invitation token is not valid for password reset.");
         }
 
         boolean accountExists = users.existsByPhone(phone);
@@ -135,6 +151,8 @@ public class OtpService {
             redis.delete(pendingKey);
             redis.opsForHash().put(pendingKey, "digest", digest);
             redis.opsForHash().put(pendingKey, "attempts", "0");
+            redis.opsForHash().put(pendingKey, "inviteHash", inviteHash == null ? "" : inviteHash);
+            redis.opsForHash().put(pendingKey, "registrationType", inviteHash == null ? "STUDENT" : "TEACHER");
             redis.expire(pendingKey, Duration.ofSeconds(otpTtlSeconds));
 
             return new OtpResponse(
@@ -153,6 +171,10 @@ public class OtpService {
     }
 
     public String verify(String phone, String rawPurpose, String code) {
+        return verify(phone, rawPurpose, code, null);
+    }
+
+    public String verify(String phone, String rawPurpose, String code, String teacherInviteToken) {
         if (code == null || !code.matches("^[0-9]{6}$")) {
             throw badRequest("The verification code must contain exactly 6 digits.");
         }
@@ -164,7 +186,22 @@ public class OtpService {
             throw badRequest("Invalid OTP purpose.");
         }
 
+        String inviteHash = purpose == OtpPurpose.SIGNUP
+            ? resolveTeacherInviteHash(teacherInviteToken, phone)
+            : null;
+        if (purpose == OtpPurpose.PASSWORD_RESET && teacherInviteToken != null) {
+            throw badRequest("An invitation token is not valid for password reset.");
+        }
+
         String pendingKey = pendingKey(phone, purpose);
+        Object storedInviteHash = redis.opsForHash().get(pendingKey, "inviteHash");
+        Object storedRegistrationType = redis.opsForHash().get(pendingKey, "registrationType");
+        String expectedInviteHash = inviteHash == null ? "" : inviteHash;
+        String expectedRegistrationType = inviteHash == null ? "STUDENT" : "TEACHER";
+        if (!(storedInviteHash instanceof String storedContext) || !storedContext.equals(expectedInviteHash)
+                || !expectedRegistrationType.equals(storedRegistrationType)) {
+            throw badRequest("The verification code was requested for a different registration. Request a new code.");
+        }
         Object storedDigest = redis.opsForHash().get(pendingKey, "digest");
         if (!(storedDigest instanceof String expectedDigest)) {
             throw badRequest("The code is incorrect or has expired.");
@@ -190,7 +227,7 @@ public class OtpService {
         String ticket = UUID.randomUUID().toString() + UUID.randomUUID().toString();
         redis.opsForValue().set(
             ticketKey(ticket),
-            phone + "|" + purpose.name(),
+            ticketValue(phone, purpose, inviteHash),
             Duration.ofMinutes(5)
         );
         return ticket;
@@ -211,6 +248,48 @@ public class OtpService {
             throw badRequest(
                 "The verification session is invalid or has expired. Verify your phone again."
             );
+        }
+    }
+
+    public void consumeSignupVerificationTicket(String ticket, String phone, String teacherInviteToken) {
+        String inviteHash = resolveTeacherInviteHash(teacherInviteToken, phone);
+        String expected = ticketValue(phone, OtpPurpose.SIGNUP, inviteHash);
+        if (ticket == null || ticket.isBlank()) {
+            throw badRequest("Phone verification is required.");
+        }
+        Long consumed = redis.execute(CONSUME_TICKET_SCRIPT, List.of(ticketKey(ticket)), expected);
+        if (consumed == null || consumed != 1L) {
+            throw badRequest("The verification session is invalid, expired, or belongs to a different registration type. Verify your phone again.");
+        }
+    }
+
+    private String ticketValue(String phone, OtpPurpose purpose, String inviteHash) {
+        if (purpose != OtpPurpose.SIGNUP) return phone + "|" + purpose.name();
+        return phone + "|SIGNUP|" + (inviteHash == null ? "STUDENT" : "TEACHER|" + inviteHash);
+    }
+
+    private String resolveTeacherInviteHash(String rawToken, String phone) {
+        if (rawToken == null || rawToken.isBlank()) return null;
+        String token = rawToken.trim();
+        String hashed = sha256(token);
+        TeacherInvite invite = teacherInvites.findByTokenHash(hashed)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Teacher invitation is invalid."));
+        if (invite.isUsed()) throw new ResponseStatusException(HttpStatus.CONFLICT, "This teacher invitation has already been used.");
+        if (invite.isExpired(java.time.LocalDateTime.now())) throw new ResponseStatusException(HttpStatus.GONE, "This teacher invitation has expired.");
+        if (invite.getPhone() != null && !invite.getPhone().equals(phone)) {
+            throw badRequest("Phone number does not match this teacher invitation.");
+        }
+        return hashed;
+    }
+
+    private String sha256(String value) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+            StringBuilder result = new StringBuilder(digest.length * 2);
+            for (byte b : digest) result.append(String.format("%02x", b));
+            return result.toString();
+        } catch (Exception exception) {
+            throw new IllegalStateException("SHA-256 is unavailable.", exception);
         }
     }
 

@@ -53,8 +53,11 @@ public class AccessCodeService {
         if (!accessCode.getCourse().getId().equals(normalizedCourseId)) {
             throw new BadRequestException("Access code does not belong to this course.");
         }
-        if (accessCode.getUsedBy() != null) {
+        if (accessCode.getUsedBy() != null || accessCode.getUsedAt() != null) {
             throw new ConflictException("Access code has already been redeemed.");
+        }
+        if (accessCode.getExpiresAt() != null && accessCode.getExpiresAt().isBefore(LocalDateTime.now())) {
+            throw new BadRequestException("Access code has expired.");
         }
 
         Student student = studentService.findByPhone(phone)
@@ -76,7 +79,7 @@ public class AccessCodeService {
                     "count must be between 1 and " + MAX_CODES_PER_BATCH + ".");
         }
         String normalizedCourseId = courseId.trim();
-        Course course = courseRepository.findByIdAndDeletedAtIsNull(normalizedCourseId)
+        Course course = courseRepository.findById(normalizedCourseId)
                 .orElseThrow(() -> new EntityNotFoundException(
                         "Course not found: " + normalizedCourseId));
 
@@ -108,7 +111,7 @@ public class AccessCodeService {
     @Transactional(readOnly = true)
     public List<AccessCodeBatchResponse> getBatchesByCourse(String courseId) {
         String normalizedCourseId = courseId.trim();
-        if (!courseRepository.existsByIdAndDeletedAtIsNull(normalizedCourseId)) {
+        if (!courseRepository.existsById(normalizedCourseId)) {
             throw new EntityNotFoundException("Course not found: " + normalizedCourseId);
         }
 

@@ -1,21 +1,17 @@
-﻿<section class="dashboard">
+<section class="dashboard">
   <div class="mb-6">
-    <h1 class="text-2xl font-bold">Dashboard</h1>
-    <p class="text-gray-500 mt-1">Welcome back! Here's an overview of your platform.</p>
+    <h1 class="text-2xl font-bold">لوحة الإدارة</h1>
+    <p class="text-gray-500 mt-1">مرحباً بعودتك! إليك نظرة عامة على المنصة.</p>
   </div>
 
-  @if (error()) {
-    <p class="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
-      {{ error() }}
-    </p>
-  }
-
-  <div class="grid grid-cols-1 gap-4 mb-5 sm:grid-cols-3">
+  @if (adminService.errors().stats) { <p class="mb-4 text-sm text-red-600" role="alert">{{ adminService.errors().stats }}</p> }
+  @if (adminService.loading().stats) { <p class="mb-4 text-sm text-gray-500" role="status">جارٍ تحميل إحصائيات لوحة التحكم...</p> }
+  <div class="grid grid-cols-1 gap-4 mb-5 sm:grid-cols-2 xl:grid-cols-4">
     @for (stat of stats(); track stat.label) {
       <div class="flex items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
         <div>
           <p class="text-sm text-gray-500">{{ stat.label }}</p>
-          <h2 class="text-3xl font-bold mt-2">{{ loading() ? '…' : stat.value }}</h2>
+          <h2 class="text-3xl font-bold mt-2">{{ stat.value }}</h2>
         </div>
         <div class="p-3 rounded-xl bg-[#f5f7ff] text-[#4378ea]">
           <ng-icon [name]="stat.icon" size="26" />
@@ -24,42 +20,4 @@
     }
   </div>
 
-  <div class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm mb-5">
-    <h2 class="text-lg font-bold mb-4">Recent Students</h2>
-    <div class="overflow-x-auto rounded-xl border border-gray-200">
-      <table class="dashboard-table">
-        <thead><tr><th>Name</th><th>Phone</th><th>Year</th></tr></thead>
-        <tbody>
-          @for (student of recentStudents(); track student.id) {
-            <tr>
-              <td>{{ student.firstName }} {{ student.lastName }}</td>
-              <td>{{ student.phone }}</td>
-              <td>{{ student.year }}</td>
-            </tr>
-          } @empty {
-            <tr><td colspan="3">No students found.</td></tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-  <div class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm mb-5">
-    <h2 class="text-lg font-bold mb-4">Recent Teachers</h2>
-    <div class="overflow-x-auto rounded-xl border border-gray-200">
-      <table class="dashboard-table">
-        <thead><tr><th>Name</th><th>Email</th></tr></thead>
-        <tbody>
-          @for (teacher of recentTeachers(); track teacher.teacherId) {
-            <tr>
-              <td>{{ teacher.firstName }} {{ teacher.lastName }}</td>
-              <td>{{ teacher.email }}</td>
-            </tr>
-          } @empty {
-            <tr><td colspan="2">No teachers found.</td></tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  </div>
 </section>

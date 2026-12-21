@@ -17,6 +17,8 @@ export interface LessonItem {
   description?: string;
   fileName?: string;
   fileSize?: string;
+  contentType?: string;
+  materialUrl?: string;
   articleContent?: string;
   sectionId?: string;
   instructions?: string;
@@ -27,8 +29,4 @@ export interface LessonItem {
   status?: ContentPublishStatus;
   quiz?: Quiz;
   completed?: boolean;
-  /** True when the lesson's content is backed by an uploaded S3 material. */
-  uploaded?: boolean;
-  /** MIME type of the backend lesson material, when known. */
-  contentType?: string;
 }

@@ -1,19 +1,26 @@
 package e_learning.demo.admin;
 
 import e_learning.demo.admin.dto.AdminDashboardStatsResponse;
-import e_learning.demo.admin.dto.AdminEnrollmentResponse;
 import e_learning.demo.admin.dto.AdminStudentResponse;
-import e_learning.demo.admin.dto.CreateEnrollmentRequest;
 import e_learning.demo.admin.dto.CreateTeacherRequest;
 import e_learning.demo.admin.dto.CreateTeacherResponse;
 import e_learning.demo.admin.dto.PendingTeacherResponse;
 import e_learning.demo.admin.dto.TeacherReviewResponse;
-import e_learning.demo.admin.dto.UpdateStudentRequest;
 import e_learning.demo.admin.dto.UpdateTeacherRequest;
+import e_learning.demo.admin.dto.TeacherStudentResponse;
 import e_learning.demo.Course.Course;
 import e_learning.demo.Course.CourseRepository;
+import e_learning.demo.Lesson.Types.Quiz.QuizResultRepository;
+import e_learning.demo.accesscode.AccessCode;
+import e_learning.demo.accesscode.AccessCodeRepository;
+import e_learning.demo.common.ConflictException;
 import e_learning.demo.enrollment.Enrollment;
 import e_learning.demo.enrollment.EnrollmentRepository;
+import e_learning.demo.enrollment.dto.EnrollmentResponse;
+import e_learning.demo.homeworksubmission.HomeworkStorageService;
+import e_learning.demo.homeworksubmission.HomeworkSubmission;
+import e_learning.demo.homeworksubmission.HomeworkSubmissionRepository;
+import e_learning.demo.lessonprogress.LessonProgressRepository;
 import e_learning.demo.student.Student;
 import e_learning.demo.student.StudentRepository;
 import e_learning.demo.teacher.Teacher;
@@ -22,8 +29,6 @@ import e_learning.demo.teacher.TeacherStatus;
 import e_learning.demo.user.Role;
 import e_learning.demo.user.UserAccount;
 import e_learning.demo.user.UserAccountRepository;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -33,6 +38,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -45,9 +52,11 @@ public class AdminService {
     private final StudentRepository studentRepository;
     private final CourseRepository courseRepository;
     private final EnrollmentRepository enrollmentRepository;
-
-    @PersistenceContext
-    private EntityManager entityManager;
+    private final LessonProgressRepository lessonProgressRepository;
+    private final QuizResultRepository quizResultRepository;
+    private final HomeworkSubmissionRepository homeworkSubmissionRepository;
+    private final HomeworkStorageService homeworkStorageService;
+    private final AccessCodeRepository accessCodeRepository;
 
     @Transactional
     public CreateTeacherResponse createTeacher(CreateTeacherRequest request, Long adminUserId) {
@@ -117,13 +126,6 @@ public class AdminService {
         }
         if (request.getFirstName() != null && !request.getFirstName().isBlank()) user.setFirstName(request.getFirstName().trim());
         if (request.getLastName() != null && !request.getLastName().isBlank()) user.setLastName(request.getLastName().trim());
-        if (request.getEmail() != null) {
-            String email = request.getEmail().isBlank() ? null : request.getEmail().trim().toLowerCase();
-            if (email != null && !email.equalsIgnoreCase(user.getEmail()) && userRepository.existsByEmailIgnoreCase(email)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "This email is already registered.");
-            }
-            user.setEmail(email);
-        }
         if (request.getSubject() != null) { teacher.setSubject(request.getSubject()); teacher.setSpecialization(request.getSubject().name()); }
         if (request.getBio() != null) teacher.setBio(request.getBio().trim());
         if (request.getPassword() != null && !request.getPassword().isBlank()) user.setPassword(passwordEncoder.encode(request.getPassword()));
@@ -131,6 +133,25 @@ public class AdminService {
         userRepository.save(user);
         Teacher saved = teacherRepository.save(teacher);
         return toPendingTeacherResponse(saved);
+    }
+
+    @Transactional
+    public TeacherReviewResponse reviewTeacher(Long teacherId, TeacherStatus targetStatus, Long adminUserId) {
+        Admin admin = adminRepository.findByUserAccount_Id(adminUserId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.FORBIDDEN, "Only admins can review teacher accounts."));
+        Teacher teacher = teacherRepository.findById(teacherId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Teacher not found."));
+
+        teacher.setStatus(targetStatus);
+        teacher.setReviewedBy(admin);
+        teacher.setReviewedAt(LocalDateTime.now());
+        Teacher saved = teacherRepository.saveAndFlush(teacher);
+
+        String message = targetStatus == TeacherStatus.APPROVED
+                ? "Teacher account approved."
+                : "Teacher account rejected.";
+        return new TeacherReviewResponse(saved.getId(), saved.getStatus(), saved.getReviewedAt(), message);
     }
 
     @Transactional
@@ -144,120 +165,102 @@ public class AdminService {
         }
     }
 
-    @Transactional
-    public TeacherReviewResponse reviewTeacher(Long teacherId, boolean approve, Long adminUserId) {
-        Admin admin = adminRepository.findByUserAccount_Id(adminUserId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Only admins can review teachers."));
-        Teacher teacher = teacherRepository.findById(teacherId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Teacher not found."));
-
-        teacher.setStatus(approve ? TeacherStatus.APPROVED : TeacherStatus.REJECTED);
-        teacher.setReviewedBy(admin);
-        teacher.setReviewedAt(LocalDateTime.now());
-        Teacher saved = teacherRepository.save(teacher);
-
-        return new TeacherReviewResponse(
-                saved.getId(),
-                saved.getStatus(),
-                saved.getReviewedAt(),
-                approve ? "Teacher approved successfully." : "Teacher registration rejected.");
-    }
-
     @Transactional(readOnly = true)
     public List<AdminStudentResponse> getAllStudents() {
-        return studentRepository.findAll().stream().map(this::toStudentResponse).toList();
-    }
-
-    @Transactional
-    public AdminStudentResponse updateStudent(Long studentId, UpdateStudentRequest request) {
-        Student student = studentRepository.findById(studentId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Student not found."));
-        UserAccount user = student.getUserAccount();
-        if (user == null) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Student account has no user profile.");
-        }
-
-        if (request.getPhone() != null && !request.getPhone().isBlank()) {
-            String phone = request.getPhone().trim();
-            if (!phone.equals(user.getPhone()) && userRepository.existsByPhone(phone)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "This phone number is already registered.");
-            }
-            user.setPhone(phone);
-        }
-        if (request.getFirstName() != null && !request.getFirstName().isBlank()) {
-            user.setFirstName(request.getFirstName().trim());
-        }
-        if (request.getLastName() != null && !request.getLastName().isBlank()) {
-            user.setLastName(request.getLastName().trim());
-        }
-        if (request.getEmail() != null) {
-            String email = request.getEmail().isBlank() ? null : request.getEmail().trim().toLowerCase();
-            if (email != null && !email.equalsIgnoreCase(user.getEmail()) && userRepository.existsByEmailIgnoreCase(email)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "This email is already registered.");
-            }
-            user.setEmail(email);
-        }
-        if (request.getPassword() != null && !request.getPassword().isBlank()) {
-            user.setPassword(passwordEncoder.encode(request.getPassword()));
-        }
-        if (request.getYear() != null) {
-            student.setYear(request.getYear());
-        }
-
-        userRepository.save(user);
-        Student saved = studentRepository.save(student);
-        return toStudentResponse(saved);
+        Map<Long, List<AdminStudentResponse.StudentEnrollmentSummary>> enrollmentsByStudent =
+                enrollmentRepository.findAllDetailed().stream()
+                        .collect(Collectors.groupingBy(
+                                e -> e.getStudent().getId(),
+                                Collectors.mapping(
+                                        e -> new AdminStudentResponse.StudentEnrollmentSummary(
+                                                e.getCourse().getId(),
+                                                e.getCourse().getName(),
+                                                e.getEnrolledAt()),
+                                        Collectors.toList())));
+        return studentRepository.findAll().stream()
+                .map(student -> toStudentResponse(
+                        student, enrollmentsByStudent.getOrDefault(student.getId(), List.of())))
+                .toList();
     }
 
     @Transactional
     public void deleteStudent(Long studentId) {
         Student student = studentRepository.findById(studentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Student not found."));
+
+        List<String> storageKeys = homeworkSubmissionRepository.findAllByStudent_Id(studentId).stream()
+                .map(HomeworkSubmission::getStorageKey)
+                .filter(key -> key != null && !key.isBlank())
+                .toList();
+
+        homeworkSubmissionRepository.deleteAllByStudent_Id(studentId);
+        lessonProgressRepository.deleteAllByStudent_Id(studentId);
+        quizResultRepository.deleteAllByStudent_Id(studentId);
+        enrollmentRepository.deleteAllByStudent_Id(studentId);
+
+        List<AccessCode> redeemedCodes = accessCodeRepository.findAllByUsedBy_Id(studentId);
+        if (!redeemedCodes.isEmpty()) {
+            LocalDateTime fallbackUsedAt = LocalDateTime.now();
+            for (AccessCode code : redeemedCodes) {
+                if (code.getUsedAt() == null) {
+                    code.setUsedAt(fallbackUsedAt);
+                }
+                code.setUsedBy(null);
+            }
+            accessCodeRepository.saveAllAndFlush(redeemedCodes);
+        }
+
+        homeworkSubmissionRepository.flush();
+        lessonProgressRepository.flush();
+        quizResultRepository.flush();
+        enrollmentRepository.flush();
+
         UserAccount user = student.getUserAccount();
-
-        // Remove dependent rows that reference the student before deleting the account.
-        entityManager.createNativeQuery("delete from homework_submissions where student_id = :id")
-                .setParameter("id", studentId).executeUpdate();
-        entityManager.createNativeQuery("delete from quiz_results where student_id = :id")
-                .setParameter("id", studentId).executeUpdate();
-        entityManager.createNativeQuery("delete from lesson_progress where student_id = :id")
-                .setParameter("id", studentId).executeUpdate();
-        entityManager.createNativeQuery("delete from enrollments where student_id = :id")
-                .setParameter("id", studentId).executeUpdate();
-
         studentRepository.delete(student);
+        studentRepository.flush();
         if (user != null) {
             userRepository.delete(user);
+            userRepository.flush();
         }
-    }
 
-    @Transactional(readOnly = true)
-    public List<AdminEnrollmentResponse> getAllEnrollments() {
-        return enrollmentRepository.findAll().stream()
-                .filter(enrollment -> enrollment.getCourse() != null && !enrollment.getCourse().isDeleted())
-                .map(this::toEnrollmentResponse).toList();
+        storageKeys.forEach(homeworkStorageService::deleteQuietly);
     }
 
     @Transactional
-    public AdminEnrollmentResponse enrollStudent(CreateEnrollmentRequest request) {
-        Student student = studentRepository.findById(request.getStudentId())
+    public EnrollmentResponse enrollStudentInCourse(Long studentId, String courseId) {
+        Student student = studentRepository.findById(studentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Student not found."));
-        Course course = courseRepository.findByIdAndDeletedAtIsNull(request.getCourseId())
+        String normalizedCourseId = courseId == null ? "" : courseId.trim();
+        Course course = courseRepository.findById(normalizedCourseId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found."));
-        if (enrollmentRepository.existsByStudent_IdAndCourse_Id(student.getId(), course.getId())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Student is already enrolled in this course.");
+        if (enrollmentRepository.existsByStudent_IdAndCourse_Id(student.getId(), normalizedCourseId)) {
+            throw new ConflictException("Student is already enrolled in this course.");
         }
+
         Enrollment enrollment = new Enrollment();
         enrollment.setStudent(student);
         enrollment.setCourse(course);
-        return toEnrollmentResponse(enrollmentRepository.saveAndFlush(enrollment));
+        Enrollment saved = enrollmentRepository.saveAndFlush(enrollment);
+        return new EnrollmentResponse(
+                saved.getId(),
+                course.getId(),
+                course.getName(),
+                course.getCoverImage(),
+                course.getGrade(),
+                saved.getEnrolledAt());
     }
 
     @Transactional
-    public void deleteEnrollment(Long enrollmentId) {
-        Enrollment enrollment = enrollmentRepository.findById(enrollmentId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Enrollment not found."));
+    public void unenrollStudentFromCourse(Long studentId, String courseId) {
+        if (!studentRepository.existsById(studentId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Student not found.");
+        }
+        String normalizedCourseId = courseId == null ? "" : courseId.trim();
+        Enrollment enrollment = enrollmentRepository.findByStudent_IdAndCourse_Id(studentId, normalizedCourseId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Student is not enrolled in this course."));
         enrollmentRepository.delete(enrollment);
+        enrollmentRepository.flush();
     }
 
     @Transactional(readOnly = true)
@@ -265,8 +268,31 @@ public class AdminService {
         return new AdminDashboardStatsResponse(
                 studentRepository.count(),
                 teacherRepository.count(),
-                courseRepository.countByDeletedAtIsNull(),
+                courseRepository.count(),
                 teacherRepository.findAllByStatus(TeacherStatus.PENDING).size());
+    }
+
+    @Transactional(readOnly = true)
+    public List<TeacherStudentResponse> getStudentsForTeacher(Long teacherId) {
+        teacherRepository.findById(teacherId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Teacher not found."));
+        return enrollmentRepository.findAllDetailedByTeacherId(teacherId).stream()
+                .map(this::toTeacherStudentResponse)
+                .toList();
+    }
+
+    private TeacherStudentResponse toTeacherStudentResponse(Enrollment enrollment) {
+        Student student = enrollment.getStudent();
+        UserAccount user = student.getUserAccount();
+        return new TeacherStudentResponse(
+                student.getId(),
+                user != null ? user.getFirstName() : null,
+                user != null ? user.getLastName() : null,
+                user != null ? user.getPhone() : null,
+                student.getYear(),
+                enrollment.getCourse().getId(),
+                enrollment.getCourse().getName(),
+                enrollment.getEnrolledAt());
     }
 
     private PendingTeacherResponse toPendingTeacherResponse(Teacher teacher) {
@@ -277,41 +303,23 @@ public class AdminService {
                 user != null ? user.getFirstName() : null,
                 user != null ? user.getLastName() : null,
                 user != null ? user.getPhone() : null,
-                user != null ? user.getEmail() : null,
                 teacher.getSpecialization(),
                 teacher.getBio(),
                 teacher.getStatus(),
                 teacher.getReviewedAt());
     }
 
-    private AdminStudentResponse toStudentResponse(Student student) {
+    private AdminStudentResponse toStudentResponse(
+            Student student,
+            List<AdminStudentResponse.StudentEnrollmentSummary> enrollments) {
         UserAccount user = student.getUserAccount();
         return new AdminStudentResponse(
                 student.getId(),
                 user != null ? user.getFirstName() : null,
                 user != null ? user.getLastName() : null,
                 user != null ? user.getPhone() : null,
-                user != null ? user.getEmail() : null,
                 student.getYear(),
-                user != null ? user.getCreatedAt() : null);
-    }
-
-    private AdminEnrollmentResponse toEnrollmentResponse(Enrollment enrollment) {
-        Student student = enrollment.getStudent();
-        UserAccount studentUser = student != null ? student.getUserAccount() : null;
-        Course course = enrollment.getCourse();
-        return new AdminEnrollmentResponse(
-                enrollment.getId(),
-                student != null ? student.getId() : null,
-                studentUser != null
-                        ? ((studentUser.getFirstName() != null ? studentUser.getFirstName() : "") + " "
-                                + (studentUser.getLastName() != null ? studentUser.getLastName() : "")).trim()
-                        : null,
-                studentUser != null ? studentUser.getPhone() : null,
-                student != null ? student.getYear() : null,
-                course != null ? course.getId() : null,
-                course != null ? course.getName() : null,
-                course != null ? course.getGrade() : null,
-                enrollment.getEnrolledAt());
+                enrollments.size(),
+                enrollments);
     }
 }

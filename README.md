@@ -56,10 +56,13 @@ For MinIO, apply the same rules with `mc anonymous`/CORS config or the MinIO con
 
 1. **Lesson material (instructor/admin)** — `POST /api/v1/uploads` with `Idempotency-Key`
    → `{ presignedUrl, objectKey, method, expiresInSeconds, requiredHeaders }`.
-   Client `PUT`s the file to `presignedUrl` with `requiredHeaders`.
-2. **Confirm** — `POST /api/v1/uploads/confirm` with `{ objectKey, sizeBytes, etag }` creates
-   the material + lesson. (In production the `POST /api/v1/webhooks/s3` webhook can confirm
-   the same pending upload when S3 event notifications are configured.)
-3. **Homework (student)** — `POST /api/v1/uploads/homework` → S3 `PUT` →
-   `POST /api/v1/lessons/{lessonId}/homework` with `{ objectKey, fileName, fileSize,
-   contentType, maxScore }`.
+   Client `PUT`s the file to `presignedUrl` with `requiredHeaders` and listens for upload progress
+   via `GET /api/v1/uploads/{uploadId}/events`.
+2. **Confirm** — In production, `POST /api/v1/webhooks/s3` confirms the pending upload when S3
+   event notifications are configured. For local/dev setups without webhooks, `POST /api/v1/uploads/confirm`
+   with `{ objectKey, sizeBytes, etag }` creates the material + lesson directly.
+3. **Homework submissions (student)** — Students submit homework files via the multipart endpoint
+   `POST /api/v1/lessons/{lessonId}/homework/submission`.
+
+For running the server locally without Docker, see `server/run.sh` (Linux/macOS) or `server/run.ps1` (Windows).
+For full endpoint and integration details, see `FRONTEND-BACKEND-INTEGRATION-REPORT.md`.

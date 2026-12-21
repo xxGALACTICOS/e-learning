@@ -2,119 +2,145 @@ import { Injectable, computed, signal, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
-export type UserRole = 'ADMIN' | 'TEACHER' | 'STUDENT';
-
 export interface AuthUser {
   id: number;
   firstName: string;
   lastName: string;
   phone: string;
   year: string;
-  role: UserRole;
+  role: 'STUDENT' | 'TEACHER' | 'ADMIN';
 }
+
 export interface SignupData extends Omit<AuthUser, 'id' | 'role'> {
   password: string;
 }
+
 export interface AuthResponse {
-  token: string;
   id: number;
   firstName: string;
   lastName: string;
   phone: string;
   year: string | null;
-  role: UserRole;
+  role: AuthUser['role'];
 }
-export interface SessionUserResponse {
-  id: number;
-  firstName: string;
-  lastName: string;
-  phone: string;
-  year: string | null;
-  role: UserRole;
-}
+
 export interface OtpSendResponse {
   message: string;
   expiresInSeconds: number;
   resendAfterSeconds: number;
 }
+
 export interface OtpVerifyResponse {
   verificationToken: string;
   message: string;
 }
+
 const API = '/api/auth';
-const SESSION_KEY = 'e-learning.session';
-const TOKEN_KEY = 'e-learning.token';
-const VERIFY_TTL_MS = 5 * 60 * 1000;
-const VALID_ROLES: UserRole[] = ['ADMIN', 'TEACHER', 'STUDENT'];
-
-const GRADE_VALUES: Record<string, string> = {
-  '1st Prep': 'PREP_1',
-  '2nd Prep': 'PREP_2',
-  '3rd Prep': 'PREP_3',
-  '1st Secondary': 'SEC_1',
-  '2nd Secondary': 'SEC_2',
-  '3rd Secondary': 'SEC_3',
-};
-
-const DISPLAY_YEARS: Record<string, string> = {
-  PREP_1: '1st Prep',
-  PREP_2: '2nd Prep',
-  PREP_3: '3rd Prep',
-  SEC_1: '1st Secondary',
-  SEC_2: '2nd Secondary',
-  SEC_3: '3rd Secondary',
-};
+const LEGACY_SESSION_KEY = 'e-learning.session';
+const LEGACY_TOKEN_KEY = 'e-learning.token';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
-  private readonly session = signal<AuthUser | null>(this.readSession());
-  private readonly serverVerified = signal(false);
-  private verifiedAt = 0;
-
+  private readonly session = signal<AuthUser | null>(null);
+  private readonly sessionRestoredState = signal(false);
   readonly user = this.session.asReadonly();
   readonly isLoggedIn = computed(() => this.session() !== null);
-  /** True only when the current session has been confirmed by the server. */
-  readonly isVerified = computed(() => this.serverVerified() && this.session() !== null);
-  readonly role = computed<UserRole | null>(() => this.session()?.role ?? null);
-  readonly isAdmin = computed(() => this.role() === 'ADMIN');
-  readonly isInstructor = computed(() => this.role() === 'TEACHER');
-  readonly isStudent = computed(() => this.role() === 'STUDENT');
+  readonly sessionRestored = this.sessionRestoredState.asReadonly();
 
-  async sendOtp(phone: string, purpose: 'SIGNUP' | 'PASSWORD_RESET'): Promise<OtpSendResponse> {
-    return firstValueFrom(this.http.post<OtpSendResponse>(`${API}/otp/send`, { phone, purpose }));
+  async sendOtp(phone: string, purpose: 'SIGNUP' | 'PASSWORD_RESET', inviteToken?: string): Promise<OtpSendResponse> {
+    return firstValueFrom(this.http.post<OtpSendResponse>(`${API}/otp/send`, { phone, purpose, ...(inviteToken ? { inviteToken } : {}) }));
   }
 
   async verifyOtp(
     phone: string,
     code: string,
     purpose: 'SIGNUP' | 'PASSWORD_RESET',
+    inviteToken?: string,
   ): Promise<OtpVerifyResponse> {
     return firstValueFrom(
-      this.http.post<OtpVerifyResponse>(`${API}/otp/verify`, { phone, code, purpose }),
+      this.http.post<OtpVerifyResponse>(`${API}/otp/verify`, { phone, code, purpose, ...(inviteToken ? { inviteToken } : {}) }),
     );
   }
 
   async signup(data: SignupData, verificationToken: string): Promise<void> {
+    const gradeValues: Record<string, string> = {
+      '3rd Primary': 'PRIMARY_3',
+      '4th Primary': 'PRIMARY_4',
+      '5th Primary': 'PRIMARY_5',
+      '6th Primary': 'PRIMARY_6',
+      '1st Prep': 'PREP_1',
+      '2nd Prep': 'PREP_2',
+      '3rd Prep': 'PREP_3',
+      '1st Secondary': 'SEC_1',
+      '2nd Secondary': 'SEC_2',
+      '3rd Secondary': 'SEC_3',
+      'الثالث الابتدائي': 'PRIMARY_3',
+      'الرابع الابتدائي': 'PRIMARY_4',
+      'الخامس الابتدائي': 'PRIMARY_5',
+      'السادس الابتدائي': 'PRIMARY_6',
+      'الأول الإعدادي': 'PREP_1',
+      'الثاني الإعدادي': 'PREP_2',
+      'الثالث الإعدادي': 'PREP_3',
+      'الأول الثانوي': 'SEC_1',
+      'الثاني الثانوي': 'SEC_2',
+      'الثالث الثانوي': 'SEC_3',
+    };
     const response = await firstValueFrom(
       this.http.post<AuthResponse>(`${API}/register`, {
         ...data,
-        year: GRADE_VALUES[data.year] ?? data.year,
+        year: gradeValues[data.year] ?? data.year,
         verificationToken,
       }),
     );
     this.setSession(response);
   }
 
+  async validateTeacherInvite(token: string): Promise<{
+    valid: boolean; expiresAt: string; firstName: string | null; lastName: string | null;
+    phone: string | null; subject: string | null;
+  }> {
+    return firstValueFrom(this.http.get<{
+      valid: boolean; expiresAt: string; firstName: string | null; lastName: string | null;
+      phone: string | null; subject: string | null;
+    }>(`/api/v1/teachers/invites/${encodeURIComponent(token)}`));
+  }
+
+  async completeTeacherInvite(token: string, data: {
+    firstName: string; lastName: string; phone: string;
+    password: string; subject: string; specialization?: string; bio?: string;
+    verificationToken: string;
+  }): Promise<void> {
+    await firstValueFrom(this.http.post(
+      `/api/v1/teachers/invites/${encodeURIComponent(token)}/complete`, data,
+    ));
+  }
+
   async login(phone: string, password: string): Promise<void> {
     const response = await firstValueFrom(
       this.http.post<AuthResponse>(`${API}/login`, {
-        identifier: phone,
+        phone,
         password,
       }),
     );
     this.setSession(response);
-    this.verifiedAt = Date.now();
+  }
+
+  async restoreSession(): Promise<void> {
+    this.removeLegacyClientToken();
+    try {
+      const response = await firstValueFrom(this.http.get<AuthResponse>(`${API}/me`));
+      this.setSession(response);
+    } catch {
+      this.session.set(null);
+    } finally {
+      this.sessionRestoredState.set(true);
+    }
+  }
+
+  clearSession(): void {
+    this.session.set(null);
+    this.removeLegacyClientToken();
   }
 
   async resetPassword(
@@ -131,92 +157,41 @@ export class AuthService {
     );
   }
 
-  /**
-   * Clears the local session and asks the backend to clear the HttpOnly auth
-   * cookie (`POST /api/auth/logout`).
-   */
-  logout(): void {
-    void firstValueFrom(this.http.post<void>(`${API}/logout`, null)).catch(() => undefined);
+  async logout(): Promise<void> {
     this.session.set(null);
-    this.serverVerified.set(false);
-    this.verifiedAt = 0;
-    localStorage.removeItem(SESSION_KEY);
-    localStorage.removeItem(TOKEN_KEY);
-  }
-
-  homeFor(role: UserRole | null): string {
-    switch (role) {
-      case 'ADMIN':
-        return '/admin';
-      case 'TEACHER':
-        return '/instructor-portal';
-      default:
-        return '/';
-    }
-  }
-
-  /**
-   * Confirms the stored session against the server (`GET /api/auth/me`) and
-   * refreshes the cached user/role. Results are cached briefly to avoid a
-   * network round-trip for every guarded navigation.
-   */
-  /** Updates the cached session user after a successful profile edit. */
-  updateSession(patch: Partial<Pick<AuthUser, 'firstName' | 'lastName' | 'phone' | 'year'>>): void {
-    const current = this.session();
-    if (!current) return;
-    const updated: AuthUser = { ...current, ...patch };
-    this.session.set(updated);
-    localStorage.setItem(SESSION_KEY, JSON.stringify(updated));
-  }
-
-  async verifySession(): Promise<AuthUser | null> {
-    const current = this.session();
-    if (!current) return null;
-    if (Date.now() - this.verifiedAt < VERIFY_TTL_MS) return current;
-
+    this.removeLegacyClientToken();
     try {
-      const response = await firstValueFrom(this.http.get<SessionUserResponse>(`${API}/me`));
-      const user = this.toUser(response);
-      this.session.set(user);
-      this.serverVerified.set(true);
-      localStorage.setItem(SESSION_KEY, JSON.stringify(user));
-      this.verifiedAt = Date.now();
-      return user;
+      await firstValueFrom(this.http.post<void>(`${API}/logout`, {}));
     } catch {
-      this.logout();
-      return null;
+      // Local state is cleared even if the server cannot be reached.
     }
   }
 
   private setSession(response: AuthResponse): void {
-    const user = this.toUser(response);
-    this.session.set(user);
-    this.serverVerified.set(true);
-    localStorage.setItem(SESSION_KEY, JSON.stringify(user));
-    localStorage.setItem(TOKEN_KEY, response.token);
-  }
-
-  private toUser(response: AuthResponse | SessionUserResponse): AuthUser {
-    return {
+    const displayYears: Record<string, string> = {
+      PRIMARY_3: 'الثالث الابتدائي',
+      PRIMARY_4: 'الرابع الابتدائي',
+      PRIMARY_5: 'الخامس الابتدائي',
+      PRIMARY_6: 'السادس الابتدائي',
+      PREP_1: 'الأول الإعدادي',
+      PREP_2: 'الثاني الإعدادي',
+      PREP_3: 'الثالث الإعدادي',
+      SEC_1: 'الأول الثانوي',
+      SEC_2: 'الثاني الثانوي',
+      SEC_3: 'الثالث الثانوي',
+    };
+    this.session.set({
       id: response.id,
       firstName: response.firstName,
       lastName: response.lastName,
       phone: response.phone,
-      year: DISPLAY_YEARS[response.year ?? ''] ?? response.year ?? '',
+      year: displayYears[response.year ?? ''] ?? response.year ?? '',
       role: response.role,
-    };
+    });
   }
 
-  private readSession(): AuthUser | null {
-    try {
-      const raw = localStorage.getItem(SESSION_KEY);
-      if (!raw || !localStorage.getItem(TOKEN_KEY)) return null;
-      const parsed = JSON.parse(raw) as Partial<AuthUser>;
-      // Legacy sessions without a valid role are discarded; users must log in again.
-      if (!parsed || !VALID_ROLES.includes(parsed.role as UserRole)) return null;
-      return parsed as AuthUser;
-    } catch {
-      return null;
-    }
+  private removeLegacyClientToken(): void {
+    localStorage.removeItem(LEGACY_SESSION_KEY);
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
   }
 }

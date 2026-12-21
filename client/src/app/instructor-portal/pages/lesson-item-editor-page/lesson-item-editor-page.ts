@@ -1,4 +1,5 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -14,21 +15,32 @@ import {
   heroXMarkMicro,
 } from '@ng-icons/heroicons/micro';
 import { map } from 'rxjs';
-import { Course } from '../../../courses/models/course.model';
-import { CourseApiService } from '../../../courses/services/course-api.service';
-import { nextLessonPosition } from '../../../courses/services/course-api.adapter';
-import { CourseService, CreateLessonItemInput } from '../../../courses/services/course.service';
-import { Lecture } from '../../../lectures/models/lecture.model';
-import { InstructorPortalService } from '../../services/instructor-portal.service';
-import { LessonEditorType, LessonItem } from '../../../lessons/models/lesson.model';
-import { QuizDurationControl } from '../../../quiz/components/quiz-duration-control/quiz-duration-control';
+import { CreateLessonItemInput } from '../../../courses/services/course.service';
+import { Section } from '../../../courses/models/course-section.model';
+import { CourseApiService } from '../../../courses/api/course-api.service';
+import { InstructorCourseStore } from '../../../courses/api/instructor-course.store';
+import {
+  LessonEditorType,
+  LessonItem,
+} from '../../../lessons/models/lesson.model';
 import { QuizWorkspace } from '../../../quiz/components/quiz-workspace/quiz-workspace';
 import { QuizService } from '../../../quiz/services/quiz.service';
-import type { Quiz } from '../../../quiz/models/quiz.model';
 import { PortalBreadcrumbs } from '../../components/portal-breadcrumbs/portal-breadcrumbs';
 import type { PortalBreadcrumb } from '../../components/portal-breadcrumbs/portal-breadcrumbs';
 
 type VideoSourceMode = 'link' | 'upload';
+
+type LessonLoadState = 'idle' | 'loading' | 'ready' | 'not-found' | 'error';
+
+type EditorViewState =
+  | 'loading-course'
+  | 'course-not-found'
+  | 'request-failed'
+  | 'section-not-found'
+  | 'loading-lesson'
+  | 'lesson-not-found'
+  | 'ready-create'
+  | 'ready-edit';
 
 interface ParsedVideoLink {
   kind: 'youtube' | 'file' | 'invalid';
@@ -52,9 +64,9 @@ function parseVideoLink(value: string): ParsedVideoLink {
 }
 
 function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024) return `${bytes} بايت`;
 
-  const units = ['KB', 'MB', 'GB'];
+  const units = ['ك.ب', 'م.ب', 'ج.ب'];
   let value = bytes;
   let unit = -1;
   do {
@@ -65,36 +77,20 @@ function formatBytes(bytes: number): string {
   return `${value.toFixed(value >= 10 ? 0 : 1)} ${units[unit]}`;
 }
 
-function formatSaveError(error: unknown): string {
-  if (typeof error === 'object' && error !== null) {
-    const payload = (error as { error?: unknown }).error;
-    const record = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : null;
-    const backendMessage =
-      (typeof record?.['message'] === 'string' && record['message']) ||
-      (typeof record?.['detail'] === 'string' && record['detail']) ||
-      (typeof record?.['title'] === 'string' && record['title']) ||
-      (typeof payload === 'string' && payload.trim());
-    if (backendMessage) return backendMessage;
-
-    const status = (error as { status?: number }).status;
-    if (status === 0) return 'The storage upload was blocked. Check the S3 CORS settings and try again.';
-  }
-  if (error instanceof Error && error.message) return error.message;
-  return 'Could not save this lesson. Please try again.';
-}
-
 const TYPE_META: Record<
   LessonEditorType,
   { label: string; icon: string; defaultDuration: number }
 > = {
-  quiz: { label: 'Quiz', icon: 'heroClipboardDocumentCheckMicro', defaultDuration: 30 },
-  video: { label: 'Video', icon: 'heroVideoCameraMicro', defaultDuration: 10 },
-  article: { label: 'Article', icon: 'heroDocumentTextMicro', defaultDuration: 8 },
-  homework: { label: 'Homework', icon: 'heroInboxArrowDownMicro', defaultDuration: 1 },
+  quiz: { label: 'اختبار', icon: 'heroClipboardDocumentCheckMicro', defaultDuration: 30 },
+  video: { label: 'فيديو', icon: 'heroVideoCameraMicro', defaultDuration: 10 },
+  article: { label: 'ملف مرفق', icon: 'heroDocumentTextMicro', defaultDuration: 8 },
+  homework: { label: 'واجب', icon: 'heroInboxArrowDownMicro', defaultDuration: 1 },
 };
 
 function toEditorType(value: string | null | undefined): LessonEditorType {
   if (value === 'quiz') return 'quiz';
+  if (value === 'tutorial') return 'video';
+  if (value === 'attachment') return 'article';
   if (value === 'homework') return 'homework';
   if (value === 'article' || value === 'pdf') return 'article';
   return 'video';
@@ -102,7 +98,7 @@ function toEditorType(value: string | null | undefined): LessonEditorType {
 
 @Component({
   selector: 'app-lesson-item-editor-page',
-  imports: [ReactiveFormsModule, NgIcon, QuizWorkspace, QuizDurationControl, PortalBreadcrumbs],
+  imports: [ReactiveFormsModule, NgIcon, QuizWorkspace, PortalBreadcrumbs],
   viewProviders: [
     provideIcons({
       heroArrowUpTrayMicro,
@@ -117,28 +113,20 @@ function toEditorType(value: string | null | undefined): LessonEditorType {
   ],
   templateUrl: './lesson-item-editor-page.html',
 })
-export class LessonItemEditorPage implements OnInit {
+export class LessonItemEditorPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly courseService = inject(CourseService);
+  private readonly courseStore = inject(InstructorCourseStore);
+  private readonly courseApi = inject(CourseApiService);
   private readonly quizService = inject(QuizService);
-  private readonly api = inject(CourseApiService);
-  private readonly portalService = inject(InstructorPortalService);
-  private videoFile: File | null = null;
-  private pdfFile: File | null = null;
-  private initialized = false;
-
-  readonly saving = signal(false);
-  private get isAdminStudio(): boolean { return this.router.url.startsWith('/admin/'); }
-  private studioUrl(courseId: string): string[] { return this.isAdminStudio ? ['/admin', 'courses', courseId, 'studio'] : ['/instructor-portal', 'courses', courseId]; }
 
   readonly courseId = toSignal(this.route.paramMap.pipe(map((params) => params.get('courseId'))), {
     initialValue: this.route.snapshot.paramMap.get('courseId'),
   });
-  readonly lectureId = toSignal(
-    this.route.paramMap.pipe(map((params) => params.get('lectureId'))),
-    { initialValue: this.route.snapshot.paramMap.get('lectureId') },
-  );
+  // The route carries the persisted section ID.
+  readonly sectionId = toSignal(this.route.paramMap.pipe(map((params) => params.get('sectionId'))), {
+    initialValue: this.route.snapshot.paramMap.get('sectionId'),
+  });
   readonly lessonId = toSignal(this.route.paramMap.pipe(map((params) => params.get('lessonId'))), {
     initialValue: this.route.snapshot.paramMap.get('lessonId'),
   });
@@ -146,26 +134,22 @@ export class LessonItemEditorPage implements OnInit {
     this.route.paramMap.pipe(map((params) => params.get('type'))),
     { initialValue: this.route.snapshot.paramMap.get('type') },
   );
-  private readonly sectionParam = this.route.snapshot.queryParamMap.get('section');
-  private readonly folderParam = this.route.snapshot.queryParamMap.get('folder');
 
   readonly course = computed(() => {
     const id = this.courseId();
-    return id ? (this.courseService.getCourseById(id) ?? null) : null;
+    return id ? (this.courseStore.getCourseById(id) ?? null) : null;
   });
-  readonly lecture = computed(() => {
-    const lectureId = this.lectureId();
-    if (!lectureId) return null;
-    for (const section of this.course()?.sections ?? []) {
-      const lecture = section.lectures.find((entry) => entry.id === lectureId);
-      if (lecture) return lecture;
-    }
-    return null;
+  readonly section = computed<Section | null>(() => {
+    const sectionId = this.sectionId();
+    if (!sectionId) return null;
+    return this.course()?.sections.find((entry) => entry.id === sectionId) ?? null;
   });
+  readonly sectionItems = computed(() => this.section()?.lectures[0]?.items ?? []);
+  readonly lecture = computed(() => this.section()?.lectures[0] ?? null);
   readonly existingItem = computed<LessonItem | null>(() => {
     const lessonId = this.lessonId();
     if (!lessonId) return null;
-    return this.lecture()?.items.find((item) => item.id === lessonId) ?? null;
+    return this.sectionItems().find((item) => item.id === lessonId) ?? null;
   });
 
   readonly editorType = computed<LessonEditorType>(() => {
@@ -174,43 +158,71 @@ export class LessonItemEditorPage implements OnInit {
     return toEditorType(this.typeParam());
   });
   readonly typeMeta = computed(() => TYPE_META[this.editorType()]);
-  readonly isEditing = computed(() => !!this.existingItem());
-  readonly notFound = computed(
-    () => !this.course() || !this.lecture() || (!!this.lessonId() && !this.existingItem()),
-  );
+  readonly isEditing = computed(() => !!this.lessonId());
+
+  private readonly lessonState = signal<LessonLoadState>('idle');
+  readonly viewState = computed<EditorViewState>(() => {
+    const courseId = this.courseId();
+    if (!courseId) return 'course-not-found';
+
+    // Even when a course is present in the shared cache, wait for this editor's own load to
+    // finish before deciding that a section or lesson is missing.
+    const courseState = this.courseStore.courseState(courseId);
+    if (courseState === 'not-found') return 'course-not-found';
+    if (courseState === 'error') return 'request-failed';
+    if (courseState !== 'ready') return 'loading-course';
+
+    const course = this.course();
+    if (!course) return 'loading-course';
+    if (!this.sectionId() || !this.section()) return 'section-not-found';
+
+    const lessonId = this.lessonId();
+    if (!lessonId) return 'ready-create';
+
+    const state = this.lessonState();
+    if (state === 'not-found') return 'lesson-not-found';
+    if (state === 'error') return 'request-failed';
+    if (state !== 'ready' || !this.existingItem()) return 'loading-lesson';
+    return 'ready-edit';
+  });
 
   readonly breadcrumbs = computed<PortalBreadcrumb[]>(() => {
     const courseId = this.courseId();
-    const items: PortalBreadcrumb[] = [{ label: 'Courses', link: this.isAdminStudio ? '/admin/courses' : '/instructor-portal/courses' }];
+    const items: PortalBreadcrumb[] = [{ label: 'الكورسات', link: '/instructor-portal/courses' }];
     if (courseId) {
       items.push({
-        label: this.course()?.title ?? 'Course',
-        link: this.isAdminStudio ? `/admin/courses/${courseId}/studio` : `/instructor-portal/courses/${courseId}`,
+        label: this.course()?.title ?? 'كورس',
+        link: `/instructor-portal/courses/${courseId}`,
       });
     }
-    const lecture = this.lecture();
-    if (lecture) items.push({ label: lecture.title });
+    const section = this.section();
+    if (section) items.push({ label: section.title });
     items.push({
-      label: `${this.isEditing() ? 'Edit' : 'New'} ${this.typeMeta().label.toLowerCase()}`,
+      label: this.isEditing() ? `تعديل ${this.typeMeta().label}` : `${this.typeMeta().label} جديد`,
     });
     return items;
   });
 
+  private readonly loadedQuiz = signal<import('../../../quiz/models/quiz.model').Quiz | null>(null);
   readonly questions = this.quizService.questions;
   readonly totalPoints = this.quizService.totalPoints;
 
   readonly videoMode = signal<VideoSourceMode>('link');
+  readonly videoFile = signal<File | null>(null);
+  readonly homeworkFile = signal<File | null>(null);
   readonly videoFileName = signal('');
   readonly videoFileSize = signal('');
+  readonly articleFile = signal<File | null>(null);
   readonly articleFileName = signal('');
   readonly articleFileSize = signal('');
+  readonly uploadProgress = signal<number | null>(null);
+  readonly uploadStage = signal<'idle' | 'preparing' | 'transferring' | 'processing' | 'complete'>('idle');
+  readonly uploadElapsedMs = signal<number | null>(null);
+  private uploadEvents: EventSource | null = null;
 
   readonly form = new FormGroup({
     title: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    duration: new FormControl(TYPE_META.video.defaultDuration, {
-      nonNullable: true,
-      validators: [Validators.required, Validators.min(1)],
-    }),
+    description: new FormControl('', { nonNullable: true }),
     videoLink: new FormControl('', { nonNullable: true }),
     videoUrl: new FormControl('', { nonNullable: true }),
     articleContent: new FormControl('', { nonNullable: true }),
@@ -227,90 +239,109 @@ export class LessonItemEditorPage implements OnInit {
     }),
   });
   readonly formError = signal<string | null>(null);
+  private formInitializedKey: string | null = null;
 
-  async ngOnInit(): Promise<void> {
-    const courseId = this.courseId();
-    if (courseId && !this.course()) {
-      await this.portalService.loadCourse(courseId);
-    }
-    if (this.initialized) return;
-    this.initialized = true;
-    await this.initialize();
+  constructor() {
+    effect(() => {
+      const courseId = this.courseId();
+      if (courseId) this.courseStore.loadCourse(courseId);
+    });
+
+    // Editing retrieves the lesson by its actual id. A new-lesson route has no lesson id, so
+    // no lesson GET is ever issued for it.
+    effect(() => {
+      const courseId = this.courseId();
+      const lessonId = this.lessonId();
+      if (!courseId || !lessonId) return;
+      if (this.courseStore.courseState(courseId) !== 'ready') return;
+      if (this.lessonState() !== 'idle') return;
+      this.lessonState.set('loading');
+      this.courseApi.getLesson(courseId, lessonId).subscribe({
+        next: () => {
+          const item = this.existingItem();
+          if (!item) { this.lessonState.set('not-found'); return; }
+          if (item.type !== 'quiz') { this.lessonState.set('ready'); return; }
+          this.courseApi.getQuizPreview(courseId, lessonId).subscribe({
+            next: (apiQuiz) => {
+              const questions = apiQuiz.questions.map((question, questionIndex) => {
+                const choices = question.choices.map((choice, choiceIndex) => ({
+                  id: `choice-${questionIndex}-${choiceIndex}`,
+                  label: String.fromCharCode(65 + choiceIndex),
+                  text: choice,
+                }));
+                return {
+                  id: `question-${questionIndex}`,
+                  prompt: question.question,
+                  imageUrl: null,
+                  points: 1,
+                  choices,
+                  correctChoiceId: choices.find((choice) => choice.text === question.correctAnswer)?.id ?? null,
+                };
+              });
+              this.loadedQuiz.set({
+                id: apiQuiz.id,
+                title: apiQuiz.name,
+                courseTitle: this.course()?.title ?? '',
+                durationSeconds: 1800,
+                questions,
+              });
+              this.lessonState.set('ready');
+            },
+            error: () => this.lessonState.set('error'),
+          });
+        },
+        error: (error: unknown) => {
+          this.lessonState.set(
+            error instanceof HttpErrorResponse && error.status === 404 ? 'not-found' : 'error',
+          );
+        },
+      });
+    });
+
+    effect(() => {
+      const state = this.viewState();
+      const key = `${this.courseId()}|${this.sectionId()}|${this.lessonId() ?? 'new'}`;
+      if ((state === 'ready-create' || state === 'ready-edit') && this.formInitializedKey !== key) {
+        this.formInitializedKey = key;
+        this.initialize();
+      }
+    });
   }
 
-  private async initialize(): Promise<void> {
+  private initialize(): void {
     const type = this.editorType();
     const item = this.existingItem();
     const lecture = this.lecture();
     const course = this.course();
-    const meta = TYPE_META[type];
 
     if (type === 'quiz') {
-      if (item?.quiz) {
+      const loadedQuiz = this.loadedQuiz();
+      if (loadedQuiz) {
+        this.quizService.loadQuiz(loadedQuiz);
+      } else if (item?.quiz) {
         this.quizService.loadQuiz(item.quiz);
-      } else if (item && course) {
-        try {
-          const response = await this.api.getQuizForEdit(course.id, item.id);
-          const labels = ['A', 'B', 'C', 'D', 'E', 'F'];
-          const quiz: Quiz = {
-            id: response.id,
-            title: item.title ?? response.name,
-            courseTitle: course.title,
-            durationSeconds: Math.max(1, item.duration ?? meta.defaultDuration) * 60,
-            questions: (response.questions ?? []).map((question, questionIndex) => {
-              const choices = question.choices.map((text, choiceIndex) => ({
-                id: `api-${item.id}-q-${questionIndex}-c-${choiceIndex}`,
-                label: labels[choiceIndex] ?? String(choiceIndex + 1),
-                text,
-              }));
-              const correctChoiceId =
-                choices.find((choice) => choice.text === question.correctAnswer)?.id ?? null;
-              return {
-                id: `api-${item.id}-q-${questionIndex}`,
-                prompt: question.question,
-                imageUrl: null,
-                points: 1,
-                choices,
-                correctChoiceId,
-              };
-            }),
-          };
-          this.quizService.loadQuiz(quiz);
-        } catch {
-          const title = item.title ?? `${lecture?.title ?? 'Lesson'} quiz`;
-          this.quizService.startNewQuiz(
-            title,
-            course.title,
-            item.duration ?? TYPE_META.quiz.defaultDuration,
-          );
-        }
       } else {
-        const title = item?.title ?? `${lecture?.title ?? 'Lesson'} quiz`;
+        const title = item?.title ?? `اختبار ${lecture?.title ?? 'الدرس'}`;
         this.quizService.startNewQuiz(
           title,
           course?.title ?? '',
-          item?.duration ?? TYPE_META.quiz.defaultDuration,
+          TYPE_META.quiz.defaultDuration,
         );
       }
     }
 
-    const quizDuration = Math.max(1, Math.round(this.quizService.quiz().durationSeconds / 60));
-    const duration = type === 'quiz' ? quizDuration : (item?.duration ?? meta.defaultDuration);
 
     if (type === 'video' && item?.videoUrl) {
       if (item.videoUrl.startsWith('blob:')) {
         this.videoMode.set('upload');
-        this.videoFileName.set(item.fileName ?? 'Uploaded video');
+        this.videoFileName.set(item.fileName ?? 'فيديو مرفوع');
         this.videoFileSize.set(item.fileSize ?? '');
       } else {
         this.videoMode.set('link');
       }
-    } else if (type === 'video' && item?.uploaded) {
-      this.videoMode.set('upload');
-      this.videoFileName.set(item.fileName ?? 'Uploaded video');
     }
     if (type === 'article' && item?.fileUrl) {
-      this.articleFileName.set(item.fileName ?? 'Attached PDF');
+      this.articleFileName.set(item.fileName ?? 'ملف PDF مرفق');
       this.articleFileSize.set(item.fileSize ?? '');
     }
 
@@ -318,8 +349,8 @@ export class LessonItemEditorPage implements OnInit {
       type === 'video' && item?.videoUrl && !item.videoUrl.startsWith('blob:') ? item.videoUrl : '';
 
     this.form.reset({
-      title: item?.title ?? (type === 'quiz' ? `${lecture?.title ?? 'Lesson'} quiz` : ''),
-      duration,
+      title: item?.title ?? (type === 'quiz' ? `اختبار ${lecture?.title ?? 'الدرس'}` : ''),
+      description: item?.description && item.description !== item.title ? item.description : '',
       videoLink: item?.videoId ? `https://www.youtube.com/watch?v=${item.videoId}` : linkedVideoUrl,
       videoUrl: item?.videoUrl ?? '',
       articleContent: item?.articleContent ?? '',
@@ -329,18 +360,6 @@ export class LessonItemEditorPage implements OnInit {
       maxScore: item?.maxScore ?? 20,
       passScore: item?.passScore ?? 70,
     });
-  }
-
-  syncQuizDuration(): void {
-    const parsed = Number(this.form.controls.duration.value);
-    if (!Number.isFinite(parsed)) return;
-    this.quizService.setDurationMinutes(parsed);
-  }
-
-  setDurationMinutes(minutes: number): void {
-    const safe = Math.min(240, Math.max(1, Math.round(minutes)));
-    this.form.controls.duration.setValue(safe, { emitEvent: false });
-    this.quizService.setDurationMinutes(safe);
   }
 
   setVideoMode(mode: VideoSourceMode): void {
@@ -382,18 +401,18 @@ export class LessonItemEditorPage implements OnInit {
 
   acceptVideoFile(file: File): void {
     if (!file.type.startsWith('video/')) {
-      this.formError.set('Choose a video file (MP4, WebM or MOV).');
+      this.formError.set('اختر ملف فيديو (MP4 أو WebM أو MOV).');
       return;
     }
     this.formError.set(null);
-    this.videoFile = file;
+    this.videoFile.set(file);
     this.form.controls.videoUrl.setValue(URL.createObjectURL(file));
     this.videoFileName.set(file.name);
     this.videoFileSize.set(formatBytes(file.size));
   }
 
   removeVideoFile(): void {
-    this.videoFile = null;
+    this.videoFile.set(null);
     this.form.controls.videoUrl.setValue('');
     this.videoFileName.set('');
     this.videoFileSize.set('');
@@ -419,48 +438,56 @@ export class LessonItemEditorPage implements OnInit {
   acceptPdfFile(file: File): void {
     const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
     if (!isPdf) {
-      this.formError.set('Choose a PDF file to attach.');
+      this.formError.set('اختر ملف PDF لإرفاقه.');
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      this.formError.set('PDFs must be 10 MB or smaller.');
+      this.formError.set('يجب ألا يتجاوز حجم ملف PDF 10 ميجابايت.');
       return;
     }
     this.formError.set(null);
-    this.pdfFile = file;
+    this.articleFile.set(file);
     this.form.controls.articleFileUrl.setValue(URL.createObjectURL(file));
     this.articleFileName.set(file.name);
     this.articleFileSize.set(formatBytes(file.size));
   }
 
   removeArticleFile(): void {
-    this.pdfFile = null;
+    this.articleFile.set(null);
     this.form.controls.articleFileUrl.setValue('');
     this.articleFileName.set('');
     this.articleFileSize.set('');
   }
 
-  async save(): Promise<void> {
+  onHomeworkFileInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    if (file && (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) {
+      this.formError.set('يجب أن يكون ملف الواجب بصيغة PDF.');
+    } else if (file && file.size > 10 * 1024 * 1024) {
+      this.formError.set('يجب ألا يتجاوز حجم ملف PDF 10 ميجابايت.');
+    } else {
+      this.homeworkFile.set(file);
+      this.formError.set(null);
+    }
+    input.value = '';
+  }
+
+  save(): void {
     const title = this.form.controls.title.value.trim();
     if (!title) {
       this.form.controls.title.setErrors({ required: true });
       this.form.markAllAsTouched();
-      this.formError.set('Give this lesson a title before saving.');
+      this.formError.set('يرجى إدخال عنوان للدرس قبل الحفظ.');
       return;
     }
 
     const course = this.course();
-    const lecture = this.lecture();
-    if (!course || !lecture) return;
+    if (!course || !this.section()) return;
 
-    if (course.source === 'api') {
-      await this.saveRemote(course, lecture, title);
-      return;
-    }
-
+    const description = this.form.controls.description.value.trim() || undefined;
     const type = this.editorType();
     if (type === 'quiz') {
-      this.syncQuizDuration();
       const problem = this.validateQuiz();
       if (problem) {
         this.formError.set(problem);
@@ -471,10 +498,11 @@ export class LessonItemEditorPage implements OnInit {
       const quiz = structuredClone(this.quizService.quiz());
       quiz.title = title;
       quiz.courseTitle = course.title;
-      this.persist(course.id, lecture.id, {
+      this.persist(course.id, {
         type: 'quiz',
         title,
-        duration: Math.max(1, Math.round(quiz.durationSeconds / 60)),
+        description,
+        duration: TYPE_META.quiz.defaultDuration,
         questionCount: quiz.questions.length,
         passScore: this.form.controls.passScore.value,
         status: 'Published',
@@ -490,10 +518,11 @@ export class LessonItemEditorPage implements OnInit {
         return;
       }
 
-      this.persist(course.id, lecture.id, {
+      this.persist(course.id, {
         type: 'video',
         title,
-        duration: Math.max(1, Math.round(this.form.controls.duration.value || 10)),
+        description,
+        duration: TYPE_META.video.defaultDuration,
         videoId: video.videoId,
         videoUrl: video.videoUrl,
         fileName: video.fileName,
@@ -504,13 +533,18 @@ export class LessonItemEditorPage implements OnInit {
     }
 
     if (type === 'homework') {
+      if (!this.isEditing() && !this.homeworkFile()) {
+        this.formError.set('يرجى إرفاق ملف PDF للواجب قبل الحفظ.');
+        return;
+      }
       const instructions = this.form.controls.instructions.value.trim();
       const dueDate = this.form.controls.dueDate.value.trim();
 
-      this.persist(course.id, lecture.id, {
+      this.persist(course.id, {
         type: 'homework',
         title,
-        duration: 1,
+        description,
+        duration: TYPE_META.homework.defaultDuration,
         instructions: instructions || undefined,
         dueDate: dueDate || undefined,
         maxScore: Math.max(1, Math.round(this.form.controls.maxScore.value || 20)),
@@ -519,21 +553,19 @@ export class LessonItemEditorPage implements OnInit {
       return;
     }
 
-    const content = this.form.controls.articleContent.value.trim();
-    const pdfUrl = this.form.controls.articleFileUrl.value;
-    if (!content && !pdfUrl) {
-      this.formError.set('Write the article content or attach a PDF before saving.');
+    if (!this.isEditing() && !this.articleFile()) {
+      this.formError.set('يرجى إرفاق ملف PDF قبل حفظ درس المرفق.');
       return;
     }
 
-    this.persist(course.id, lecture.id, {
+    this.persist(course.id, {
       type: 'article',
       title,
-      duration: Math.max(1, Math.round(this.form.controls.duration.value || 10)),
-      articleContent: content || undefined,
-      fileUrl: pdfUrl || '',
-      fileName: pdfUrl ? this.articleFileName() || undefined : undefined,
-      fileSize: pdfUrl ? this.articleFileSize() || undefined : undefined,
+      description,
+      duration: TYPE_META.article.defaultDuration,
+      fileUrl: this.form.controls.articleFileUrl.value,
+      fileName: this.articleFileName() || undefined,
+      fileSize: this.articleFileSize() || undefined,
       status: 'Published',
     });
   }
@@ -543,7 +575,7 @@ export class LessonItemEditorPage implements OnInit {
     | { error: string } {
     if (this.videoMode() === 'upload') {
       const url = this.form.controls.videoUrl.value;
-      if (!url) return { error: 'Choose a video file to upload.' };
+      if (!url) return { error: 'اختر ملف فيديو لرفعه.' };
       return {
         videoUrl: url,
         fileName: this.videoFileName() || undefined,
@@ -554,321 +586,270 @@ export class LessonItemEditorPage implements OnInit {
     const parsed = parseVideoLink(this.form.controls.videoLink.value);
     if (parsed.kind === 'youtube') return { videoId: parsed.id };
     if (parsed.kind === 'file') return { videoUrl: parsed.url };
-    return { error: 'Paste a YouTube link or a direct video link ending in .mp4 or .webm.' };
+    return { error: 'الصق رابط يوتيوب أو رابط فيديو مباشر ينتهي بـ .mp4 أو .webm.' };
   }
 
   cancel(): void {
     const courseId = this.courseId();
-    const queryParams = this.folderParam ? { folder: this.folderParam } : undefined;
     void this.router.navigate(
-      courseId ? this.studioUrl(courseId) : (this.isAdminStudio ? ['/admin', 'courses'] : ['/instructor-portal', 'courses']),
-      queryParams ? { queryParams } : {},
+      courseId ? ['/instructor-portal', 'courses', courseId] : ['/instructor-portal', 'courses'],
     );
   }
 
   private validateQuiz(): string | null {
     const quiz = this.quizService.quiz();
-    if (!quiz.questions.length) return 'Add at least one question to this quiz.';
+    if (!quiz.questions.length) return 'أضف سؤالاً واحداً على الأقل لهذا الاختبار.';
 
-    const missingContent = quiz.questions.findIndex(
-      (question) => !question.prompt.trim() && !question.imageUrl,
-    );
+    const missingContent = quiz.questions.findIndex((question) => !question.prompt.trim());
     if (missingContent !== -1) {
-      return `Question ${missingContent + 1} needs a prompt or an image.`;
+      return `السؤال رقم ${missingContent + 1} يحتاج إلى نص أو صورة.`;
     }
 
-    const missingAnswer = quiz.questions.findIndex((question) => !question.correctChoiceId);
+    const missingChoices = quiz.questions.findIndex((question) => question.choices.length < 2 || question.choices.some((choice) => !choice.text.trim()));
+    if (missingChoices !== -1) return `السؤال رقم ${missingChoices + 1} يحتاج إلى خيارين مكتملين على الأقل.`;
+
+    const missingAnswer = quiz.questions.findIndex((question) => !question.correctChoiceId || !question.choices.some((choice) => choice.id === question.correctChoiceId && choice.text.trim()));
     if (missingAnswer !== -1) {
-      return `Mark the correct answer for question ${missingAnswer + 1}.`;
+      return `حدّد الإجابة الصحيحة للسؤال رقم ${missingAnswer + 1}.`;
     }
 
     return null;
   }
 
-  private persist(courseId: string, lectureId: string, input: CreateLessonItemInput): void {
-    const item = this.existingItem();
-    if (item) {
-      this.courseService.updateLessonItem(courseId, lectureId, item.id, input);
-      this.notifyAndReturn(`Updated "${input.title}".`);
-      return;
-    }
+  private persist(courseId: string, input: CreateLessonItemInput): void {
+    // Use the resolved section, which may be the empty section reconstructed from the route.
+    const section = this.section();
+    const lessonContainer = section?.lectures[0];
+    const sectionId = section?.id ?? '';
+    if (!sectionId) { this.formError.set('اختر قسماً صالحاً للكورس قبل الحفظ.'); return; }
+    if (!lessonContainer) return;
 
-    const section = this.sectionParam;
-    const sectionExists =
-      !!section && !!this.lecture()?.sections?.some((entry) => entry.id === section);
-    const created = this.courseService.addLessonItem(courseId, lectureId, {
-      ...input,
-      sectionId: sectionExists ? section : undefined,
-    });
-    if (!created) {
-      this.formError.set('This lesson could not be saved.');
-      return;
-    }
-    this.notifyAndReturn(`Added "${created.title}".`);
-  }
-
-  private async saveRemote(course: Course, lecture: Lecture, title: string): Promise<void> {
-    const type = this.editorType();
-    this.formError.set(null);
-    this.saving.set(true);
-    const courseId = course.id;
-    const sectionName = lecture.title;
-    const published = true;
     const existing = this.existingItem();
-    const description = existing?.description?.trim() || `${title}`;
-    const position = existing ? this.positionOf(course, existing.id) : nextLessonPosition(course);
+    const position = existing
+      ? lessonContainer.items.findIndex((entry) => entry.id === existing.id) + 1
+      : lessonContainer.items.length + 1;
+    const description = input.description?.trim() || input.instructions?.trim() || input.title;
 
-    try {
-      if (type === 'homework') {
-        const content = JSON.stringify({
-          instructions: this.form.controls.instructions.value.trim(),
-          dueDate: this.form.controls.dueDate.value || null,
-          maxScore: this.form.controls.maxScore.value,
-        });
-        if (!this.form.controls.instructions.value.trim()) {
-          this.formError.set('Add the homework instructions before saving.');
-          return;
-        }
-        if (existing) {
-          await this.api.updateLesson(courseId, existing.id, { name: title, description, position, published, content });
-        } else {
-          await this.api.createLinkLesson(courseId, { name: title, description, type: 'HOMEWORK', sectionName, position, content, published });
-        }
-        await this.finishRemote(courseId, `Saved "${title}".`);
-        return;
-      }
-
-      if (type === 'quiz') {
-        this.syncQuizDuration();
-        const problem = this.validateQuiz();
-        if (problem) {
-          this.formError.set(problem);
-          return;
-        }
-        const quiz = this.quizService.quiz();
-        const questions = quiz.questions.map((question) => {
-          const choices = question.choices.map((choice) => choice.text.trim()).filter(Boolean);
-          if (choices.length < 2) {
-            throw new Error('Each question needs at least two answer choices.');
-          }
-          const correct = question.choices.find((choice) => choice.id === question.correctChoiceId);
-          const correctAnswer = correct?.text.trim();
-          if (!correctAnswer) {
-            throw new Error('Mark the correct answer for every question.');
-          }
-          return {
-            question: question.prompt.trim(),
-            choices,
-            correctAnswer,
-          };
-        });
-        if (existing) {
-          await this.api.updateQuiz(courseId, existing.id, {
-            name: title,
-            description,
-            position,
-            published,
-            questions,
-          });
-        } else {
-          const created = await this.api.createQuiz(courseId, {
-            name: title,
-            description,
-            sectionName,
-            position,
-            questions,
-          });
-          if (!published && created.lessonId) {
-            await this.api.updateLesson(courseId, created.lessonId, { published: false });
-          }
-        }
-        await this.finishRemote(courseId, `Saved "${title}".`);
-        return;
-      }
-
-      if (type === 'video') {
-        if (this.videoMode() === 'upload') {
-          if (this.videoFile) {
-            await this.uploadLessonFile(
-              courseId,
-              sectionName,
-              'TUTORIAL',
-              title,
-              description,
-              this.videoFile,
-              position,
-              published,
-              existing?.id,
-            );
-          } else if (existing && (existing.videoUrl || existing.uploaded)) {
-            await this.api.updateLesson(courseId, existing.id, {
-              name: title,
-              position,
-              published,
+    if (existing) {
+      this.courseStore.updateLesson(courseId, existing.id, { name: input.title, description, sectionId, position }).subscribe({
+        next: () => {
+          if (input.type === 'quiz' && input.quiz) {
+            const questions = input.quiz.questions.map((question) => ({
+              question: question.prompt.trim(),
+              choices: question.choices.map((choice) => choice.text.trim()),
+              correctAnswer: question.choices.find((choice) => choice.id === question.correctChoiceId)?.text.trim() ?? '',
+            }));
+            this.courseStore.updateQuiz(courseId, existing.id, { questions }).subscribe({
+              next: () => this.notifyAndReturn(`تم تحديث الاختبار «${input.title}» وحفظ ${questions.length} سؤال.`),
+              error: () => this.formError.set(this.courseStore.error() ?? 'تم حفظ بيانات الدرس، ولكن تعذر تحديث أسئلة الاختبار.'),
             });
-          } else {
-            this.formError.set('Choose a video file to upload.');
             return;
           }
-        } else {
-          const video = this.collectVideo();
-          if ('error' in video) {
-            this.formError.set(video.error);
+
+          const replacementFile = input.type === 'video' ? this.videoFile()
+            : input.type === 'article' ? this.articleFile()
+            : input.type === 'homework' ? this.homeworkFile() : null;
+          if (replacementFile) {
+            const apiType = input.type === 'video' ? 'TUTORIAL' : input.type === 'article' ? 'ATTACHMENT' : 'HOMEWORK';
+            this.uploadMaterialFile(courseId, existing.id, sectionId, position, input, description, replacementFile, apiType);
             return;
           }
-          const externalUrl = video.videoUrl ?? (video.videoId ? `https://www.youtube.com/watch?v=${video.videoId}` : '');
-          if (!externalUrl) {
-            this.formError.set('Paste a YouTube link or a direct video link ending in .mp4 or .webm.');
-            return;
-          }
-          if (existing) {
-            await this.api.updateLesson(courseId, existing.id, {
-              name: title,
-              position,
-              published,
-              externalUrl,
-            });
-          } else {
-            await this.api.createLinkLesson(courseId, {
-              name: title,
-              description,
-              type: 'TUTORIAL',
-              sectionName,
-              position,
-              externalUrl,
-              published,
-            });
-          }
-        }
-        await this.finishRemote(courseId, `Saved "${title}".`);
-        return;
-      }
 
-      // Article / PDF attachment.
-      const content = this.form.controls.articleContent.value.trim();
-      if (this.pdfFile) {
-        await this.uploadLessonFile(
-          courseId,
-          sectionName,
-          'ATTACHMENT',
-          title,
-          description,
-          this.pdfFile,
-          position,
-          published,
-          existing?.id,
-        );
-      } else if (existing && (existing.fileUrl || existing.type === 'pdf')) {
-        await this.api.updateLesson(courseId, existing.id, {
-          name: title,
-          position,
-          published,
-          ...(content ? { content } : {}),
-        });
-      } else if (content) {
-        if (existing) {
-          await this.api.updateLesson(courseId, existing.id, {
-            name: title,
-            position,
-            published,
-            content,
-          });
-        } else {
-          await this.api.createLinkLesson(courseId, {
-            name: title,
-            description,
-            type: 'ATTACHMENT',
-            sectionName,
-            position,
-            content,
-            published,
-          });
-        }
-      } else {
-        this.formError.set('Write the article content or attach a PDF before saving.');
-        return;
-      }
-
-      await this.finishRemote(courseId, `Saved "${title}".`);
-    } catch (error) {
-      this.formError.set(formatSaveError(error));
-    } finally {
-      this.saving.set(false);
+          if (input.type === 'video') {
+            const replacementUrl = input.videoId
+              ? `https://www.youtube.com/watch?v=${input.videoId}`
+              : input.videoUrl ?? '';
+            const currentUrl = existing.videoId
+              ? `https://www.youtube.com/watch?v=${existing.videoId}`
+              : existing.videoUrl ?? '';
+            if (replacementUrl && replacementUrl !== currentUrl) {
+              this.courseStore.replaceTutorialMaterial(courseId, existing.id, replacementUrl).subscribe({
+                next: () => this.notifyAndReturn(`تم تحديث «${input.title}» واستبدال الفيديو الخاص به.`),
+                error: () => this.formError.set(this.courseStore.error() ?? 'تعذر استبدال هذا الفيديو.'),
+              });
+              return;
+            }
+          }
+          this.notifyAndReturn(`تم تحديث «${input.title}».`);
+        },
+        error: () => this.formError.set(this.courseStore.error() ?? 'تعذر تحديث هذا الدرس.'),
+      });
+      return;
     }
+
+    if (input.type === 'quiz') {
+      const quiz = input.quiz;
+      if (!quiz) { this.formError.set('محتوى الاختبار غير مكتمل.'); return; }
+      const questions = quiz.questions.map((question) => ({
+        question: question.prompt.trim(),
+        choices: question.choices.map((choice) => choice.text.trim()),
+        correctAnswer: question.choices.find((choice) => choice.id === question.correctChoiceId)?.text.trim() ?? '',
+      }));
+      this.courseStore.createQuiz(courseId, {
+        name: input.title,
+        description,
+        sectionId,
+        position,
+        questions,
+      }).subscribe({
+        next: () => this.notifyAndReturn(`تم إنشاء درس الاختبار «${input.title}».`),
+        error: () => this.formError.set(this.courseStore.error() ?? 'تعذر إنشاء درس الاختبار.'),
+      });
+      return;
+    }
+
+    if (input.type === 'video' && input.videoId) {
+      this.courseStore.createLesson(courseId, { name: input.title, description, type: 'TUTORIAL', sectionId, position, youtubeUrl: `https://www.youtube.com/watch?v=${input.videoId}` }).subscribe({
+        next: () => this.notifyAndReturn(`تمت إضافة فيديو الشرح «${input.title}».`),
+        error: () => this.formError.set(this.courseStore.error() ?? 'تعذر إنشاء فيديو الشرح.'),
+      });
+      return;
+    }
+
+    const file = input.type === 'video' ? this.videoFile()
+      : input.type === 'article' ? this.articleFile()
+      : input.type === 'homework' ? this.homeworkFile() : null;
+    if (!file) {
+      this.formError.set('اختر الملف الخاص بهذا الدرس قبل الحفظ.');
+      return;
+    }
+    const apiType = input.type === 'video' ? 'TUTORIAL'
+      : input.type === 'article' ? 'ATTACHMENT' : 'HOMEWORK';
+
+    this.uploadMaterialFile(courseId, undefined, sectionId, position, input, description, file, apiType);
   }
 
-  private positionOf(course: Course, lessonId: string): number {
-    const ordered = course.sections.flatMap((section) =>
-      section.lectures.flatMap((lecture) => lecture.items),
-    );
-    const index = ordered.findIndex((item) => item.id === lessonId);
-    return index >= 0 ? index + 1 : nextLessonPosition(course);
-  }
 
-  /**
-   * Upload flow: request a presigned PUT URL (`POST /api/v1/uploads`), upload the
-   * file directly to S3/MinIO, then confirm through `POST /api/v1/uploads/confirm`
-   * which creates the material and lesson.
-   */
-  private async uploadLessonFile(
+  private uploadMaterialFile(
     courseId: string,
-    sectionName: string,
-    apiType: 'TUTORIAL' | 'ATTACHMENT',
-    title: string,
+    lessonId: string | undefined,
+    sectionId: string,
+    position: number,
+    input: CreateLessonItemInput,
     description: string,
     file: File,
-    position: number,
-    published: boolean,
-    replaceLessonId?: string,
-  ): Promise<void> {
-    const contentType =
-      file.type || (apiType === 'ATTACHMENT' ? 'application/pdf' : 'video/mp4');
-    // When replacing an existing uploaded material, create the new lesson at a
-    // temporary position first so the unique (course_id, name, position)
-    // constraint does not collide with the lesson we are about to delete.
-    const replacing = !!replaceLessonId;
-    const uploadPosition = replacing
-      ? position + 100000 + Math.floor(Math.random() * 100000)
-      : position;
-    const intent = await this.api.createUploadIntent({
+    apiType: 'TUTORIAL' | 'ATTACHMENT' | 'HOMEWORK',
+  ): void {
+    this.uploadStage.set('preparing');
+    this.uploadProgress.set(0);
+    this.uploadElapsedMs.set(null);
+    this.courseStore.createUploadIntent({
       fileName: file.name,
-      contentType,
+      contentType: file.type || (apiType === 'TUTORIAL' ? 'video/mp4' : 'application/pdf'),
       sizeBytes: file.size,
       courseId,
       type: apiType,
-      lessonName: title,
-      lessonDescription: description || title,
-      sectionName,
-      position: uploadPosition,
+      lessonName: input.title,
+      lessonDescription: description,
+      sectionId,
+      position,
+      ...(lessonId ? { lessonId } : {}),
+    }, crypto.randomUUID()).subscribe({
+      next: (intent) => this.transferAndAwaitConfirmation(intent, file, input.title),
+      error: () => {
+        this.uploadStage.set('idle');
+        this.uploadProgress.set(null);
+        this.formError.set(this.courseStore.error() ?? 'تعذر تجهيز رفع ملف الدرس.');
+      },
     });
-    const etag = await this.api.uploadFileToPresignedUrl(intent, file);
-    const confirmed = await this.api.confirmUpload(intent.objectKey, file.size, etag ?? undefined);
-    if (!confirmed.lessonId) {
-      throw new Error('Upload succeeded but the lesson was not confirmed yet. Please try again.');
-    }
-    if (replaceLessonId && replaceLessonId !== confirmed.lessonId) {
-      await this.api.deleteLesson(courseId, replaceLessonId);
-    }
-    const patch: { published?: boolean; position?: number } = {};
-    if (!published) patch.published = false;
-    if (replacing) patch.position = position;
-    if (Object.keys(patch).length) {
-      await this.api.updateLesson(courseId, confirmed.lessonId, patch);
-    }
   }
 
-  private async finishRemote(courseId: string, notice: string): Promise<void> {
-    await this.portalService.loadCourse(courseId);
-    this.notifyAndReturn(notice, courseId);
+  private transferAndAwaitConfirmation(
+    intent: { uploadId: string; presignedUrl: string; method: string; requiredHeaders: Record<string, string> },
+    file: File,
+    lessonTitle: string,
+  ): void {
+    // Non-browser test/SSR runtimes may not expose EventSource. Keep the direct upload
+    // functional there; real browsers use the authenticated SSE confirmation stream.
+    if (typeof EventSource === 'undefined') {
+      this.uploadStage.set('transferring');
+      fetch(intent.presignedUrl, {
+        method: intent.method || 'PUT',
+        headers: intent.requiredHeaders,
+        body: file,
+      }).then((response) => {
+        if (!response.ok) throw new Error('فشل رفع الملف (' + response.status + ').');
+        this.uploadProgress.set(100);
+        this.uploadStage.set('processing');
+      }).catch((error: unknown) => {
+        this.uploadStage.set('idle');
+        this.formError.set(error instanceof Error ? error.message : 'تعذر رفع ملف هذا الدرس.');
+      });
+      return;
+    }
+
+    this.uploadEvents?.close();
+    const events = new EventSource(`/api/v1/uploads/${encodeURIComponent(intent.uploadId)}/events`, {
+      withCredentials: true,
+    });
+    this.uploadEvents = events;
+    events.addEventListener('upload-progress', (rawEvent: Event) => {
+      const message = rawEvent as MessageEvent<string>;
+      let update: { status: string; elapsedMillis?: number; lessonId?: string };
+      try {
+        update = JSON.parse(message.data) as typeof update;
+      } catch {
+        return;
+      }
+      if (update.status === 'PRESIGNED') return;
+      if (update.status === 'CONFIRMED') {
+        this.uploadStage.set('complete');
+        this.uploadProgress.set(100);
+        this.uploadElapsedMs.set(update.elapsedMillis ?? 0);
+        events.close();
+        this.uploadEvents = null;
+        this.notifyAndReturn(`تم رفع «${lessonTitle}» وهو جاهز الآن. تم تأكيد التخزين خلال ${this.formatElapsed(update.elapsedMillis ?? 0)}.`);
+      }
+    });
+    events.onerror = () => {
+      if (events.readyState === EventSource.CLOSED && this.uploadStage() !== 'complete') {
+        this.formError.set('انقطع الاتصال بمتابعة حالة الرفع. قد يكون الملف لا يزال قيد المعالجة؛ يرجى تحديث الكورس بعد لحظات.');
+      }
+    };
+
+    this.uploadStage.set('transferring');
+    const request = new XMLHttpRequest();
+    request.open(intent.method || 'PUT', intent.presignedUrl);
+    for (const [name, value] of Object.entries(intent.requiredHeaders)) request.setRequestHeader(name, value);
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) this.uploadProgress.set(Math.round((event.loaded / event.total) * 100));
+    };
+    request.onload = () => {
+      if (request.status < 200 || request.status >= 300) {
+        events.close();
+        this.uploadEvents = null;
+        this.uploadStage.set('idle');
+        this.formError.set(`فشل رفع الملف (${request.status}).`);
+        return;
+      }
+      this.uploadProgress.set(100);
+      this.uploadStage.set('processing');
+    };
+    request.onerror = () => {
+      events.close();
+      this.uploadEvents = null;
+      this.uploadStage.set('idle');
+      this.formError.set('حدث خطأ في الشبكة أثناء رفع الملف. يرجى المحاولة مرة أخرى.');
+    };
+    request.onabort = () => {
+      events.close();
+      this.uploadEvents = null;
+      this.uploadStage.set('idle');
+      this.formError.set('تم إلغاء عملية الرفع.');
+    };
+    request.send(file);
   }
 
-  private notifyAndReturn(notice: string, courseIdOverride?: string): void {
-    const courseId = courseIdOverride ?? this.courseId();
-    const queryParams: Record<string, string> = { notice };
-    if (this.folderParam) queryParams['folder'] = this.folderParam;
+  formatElapsed(milliseconds: number): string {
+    if (milliseconds < 1000) return `${milliseconds} مللي ثانية`;
+    return `${(milliseconds / 1000).toFixed(1)} ثانية`;
+  }
+
+  private notifyAndReturn(notice: string): void {
+    const courseId = this.courseId();
     void this.router.navigate(
-      courseId ? this.studioUrl(courseId) : (this.isAdminStudio ? ['/admin', 'courses'] : ['/instructor-portal', 'courses']),
-      { queryParams },
+      courseId ? ['/instructor-portal', 'courses', courseId] : ['/instructor-portal', 'courses'],
+      { queryParams: { notice } },
     );
   }
 }

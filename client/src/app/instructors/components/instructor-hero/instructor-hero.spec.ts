@@ -1,20 +1,21 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import type { Instructor, InstructorSubject } from '../../models/instructor.model';
+import type { InstructorProfileView, InstructorSubject } from '../../models/instructor.model';
 import { InstructorHero } from './instructor-hero';
+
+const BASE_INSTRUCTOR: InstructorProfileView = {
+  id: 1,
+  username: '1',
+  name: 'Dr. Maya Hassan',
+  image: 'https://example.com/maya.jpg',
+  bio: 'Mathematics and science educator.',
+  subject: 'math',
+};
 
 describe('InstructorHero', () => {
   let fixture: ComponentFixture<InstructorHero>;
 
-  const baseInstructor: Instructor = {
-    username: 'test-instructor',
-    name: 'Test Instructor',
-    image: '/images/instructor.png',
-    bio: 'Instructor bio',
-    subject: 'math',
-  };
-
-  const instructorFor = (subject: InstructorSubject): Instructor => ({
-    ...baseInstructor,
+  const instructorFor = (subject: InstructorSubject): InstructorProfileView => ({
+    ...BASE_INSTRUCTOR,
     subject,
   });
 

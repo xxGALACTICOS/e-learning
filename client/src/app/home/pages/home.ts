@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
-import { Hero } from '../components/hero/hero';
-import { InstructorSection } from '../../instructors/components/instructor-section/instructor-section';
 import { CoursesSection } from '../../courses/components/courses-section/courses-section';
+import { InstructorSection } from '../../instructors/components/instructor-section/instructor-section';
+import { Hero } from '../components/hero/hero';
 import { StatsSection } from '../components/stats-section/stats-section';
 
 @Component({
@@ -10,4 +10,4 @@ import { StatsSection } from '../components/stats-section/stats-section';
   styleUrl: './home.css',
   templateUrl: './home.html',
 })
-export class Home { }
+export class Home {}

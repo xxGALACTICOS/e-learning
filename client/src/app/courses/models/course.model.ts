@@ -17,9 +17,5 @@ export interface Course {
   enrolledStudents?: number;
   updatedAt?: string;
   isPurchased?: boolean;
-  /** Backend grade enum + origin flag for API-backed courses. */
-  grade?: string;
-  source?: 'api' | 'local';
-  lessonCount?: number;
   sections: Section[];
 }

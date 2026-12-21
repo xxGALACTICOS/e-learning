@@ -39,8 +39,8 @@ export class PortalSidebar {
     return ['/instructor-portal', tab === 'courses' ? 'courses' : tab];
   }
 
-  logout(): void {
-    this.auth.logout();
-    void this.router.navigateByUrl('/');
+  async logout(): Promise<void> {
+    await this.auth.logout();
+    await this.router.navigateByUrl('/');
   }
 }

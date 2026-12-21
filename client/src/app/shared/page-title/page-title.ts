@@ -1,18 +1,17 @@
 import { inject, Injectable } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { ResolveFn, RouterStateSnapshot, TitleStrategy } from '@angular/router';
-import { findCourseLesson } from '../../courses/services/course-lessons';
 import { CourseService } from '../../courses/services/course.service';
 import { InstructorPortalService } from '../../instructor-portal/services/instructor-portal.service';
 import { LessonContentType } from '../../lessons/models/lesson.model';
 import { QuizService } from '../../quiz/services/quiz.service';
 
 const TYPE_LABELS: Record<LessonContentType, string> = {
-  quiz: 'quiz',
-  video: 'video',
-  article: 'article',
-  pdf: 'pdf',
-  homework: 'homework',
+  quiz: 'اختبار',
+  video: 'فيديو',
+  article: 'ملف',
+  pdf: 'ملف',
+  homework: 'واجب',
 };
 
 @Injectable({
@@ -23,7 +22,7 @@ export class PageTitleStrategy extends TitleStrategy {
 
   override updateTitle(snapshot: RouterStateSnapshot): void {
     const pageTitle = this.buildTitle(snapshot);
-    this.title.setTitle(pageTitle ? `${pageTitle} · Edumate` : 'Edumate');
+    this.title.setTitle(pageTitle ? `${pageTitle} · corex64` : 'corex64');
   }
 }
 
@@ -42,25 +41,38 @@ function findLecture(
 export const coursePageTitle: ResolveFn<string> = (route) => {
   const courseId = route.paramMap.get('courseID');
   const course = courseId ? inject(CourseService).getCourseById(courseId) : undefined;
-  return course?.title ?? 'Course';
+  return course?.title ?? 'كورس';
+};
+
+export const lecturePageTitle: ResolveFn<string> = (route) => {
+  const { lecture } = findLecture(
+    inject(CourseService),
+    route.paramMap.get('courseID'),
+    route.paramMap.get('lec_id'),
+  );
+  return lecture?.title ?? 'محاضرة';
 };
 
 export const lessonPageTitle: ResolveFn<string> = (route) => {
-  const course = inject(CourseService).getCourseById(route.paramMap.get('courseID') ?? '');
-  const lesson = findCourseLesson(course, route.paramMap.get('lesson_id'))?.lesson;
-  return lesson?.title ?? 'Lesson';
+  const { lecture } = findLecture(
+    inject(CourseService),
+    route.paramMap.get('courseID'),
+    route.paramMap.get('lec_id'),
+  );
+  const lesson = lecture?.items.find((item) => item.id === route.paramMap.get('lesson_id'));
+  return lesson?.title ?? 'درس';
 };
 
 export const portalCourseTitle: ResolveFn<string> = (route) => {
   const courseId = route.paramMap.get('courseId');
   const course = courseId ? inject(CourseService).getCourseById(courseId) : undefined;
-  return course?.title ?? 'Course';
+  return course?.title ?? 'كورس';
 };
 
 export const portalGradeTitle: ResolveFn<string> = (route) => {
   const gradeId = route.paramMap.get('gradeId');
   const grade = gradeId ? inject(InstructorPortalService).getGradeById(gradeId) : undefined;
-  return grade?.label ?? 'All courses';
+  return grade?.label ?? 'جميع الكورسات';
 };
 
 export const lessonEditorTitle: ResolveFn<string> = (route) => {
@@ -74,30 +86,17 @@ export const lessonEditorTitle: ResolveFn<string> = (route) => {
   if (item) return item.title;
 
   const type = (route.paramMap.get('type') ?? 'video') as LessonContentType;
-  return `New ${TYPE_LABELS[type] ?? 'lesson'}`;
+  return `${TYPE_LABELS[type] ?? 'درس'} جديد`;
 };
 
-export const instructorPageTitle: ResolveFn<string> = (route) => {
-  const username = route.paramMap.get('username') ?? '';
-  const editable = inject(InstructorPortalService).instructor();
-  if (editable.username === username && editable.name) return editable.name;
-
-  return username
-    ? username
-        .split('-')
-        .filter(Boolean)
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(' ')
-    : 'Instructor';
-};
+export const instructorPageTitle: ResolveFn<string> = () => 'المعلم';
 
 export const quizPageTitle: ResolveFn<string> = (route) => {
   const courseService = inject(CourseService);
   const params = route.queryParamMap;
-  const course = params.get('courseId')
-    ? courseService.getCourseById(params.get('courseId') ?? '')
-    : undefined;
-  const item = findCourseLesson(course, params.get('lessonId'))?.lesson;
+  const { lecture } = findLecture(courseService, params.get('courseId'), params.get('lectureId'));
+  const lessonId = params.get('lessonId');
+  const item = lessonId ? lecture?.items.find((entry) => entry.id === lessonId) : undefined;
   if (item?.quiz) return item.quiz.title;
   if (item) return item.title;
 

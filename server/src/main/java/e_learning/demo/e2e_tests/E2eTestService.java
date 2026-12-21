@@ -41,7 +41,7 @@ public class E2eTestService {
 
     @Transactional
     public Course ensureMockCourse() {
-        return this.courseRepository.findAllByDeletedAtIsNull().stream().findFirst().orElseGet(() -> this.courseRepository.save(
+        return this.courseRepository.findAll().stream().findFirst().orElseGet(() -> this.courseRepository.save(
                 new Course(
                         "E2E Mock Course",
                         "Auto-created for e2e upload/watch test",

@@ -14,5 +14,8 @@ public record SendOtpRequest(
 
     @Schema(description = "OTP purpose", example = "SIGNUP")
     @NotNull(message = "Purpose is required.")
-    OtpPurpose purpose
+    OtpPurpose purpose,
+
+    @Schema(description = "Admin-issued teacher invitation token. Required for teacher signup OTP.")
+    String inviteToken
 ) {}

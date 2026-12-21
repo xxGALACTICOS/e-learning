@@ -1,13 +1,14 @@
 package e_learning.demo.Course.dtos;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 import e_learning.demo.Course.Course;
 import e_learning.demo.Course.CourseStatus;
+import e_learning.demo.Course.Section;
+import e_learning.demo.Course.sections.dto.SectionResponse;
 import e_learning.demo.Lesson.dtos.LessonDetailResponse;
 import e_learning.demo.constants.GradeEnum;
-import e_learning.demo.constants.SubjectEnum;
+import e_learning.demo.teacher.Teacher;
 
 public record CourseLessonsResponse(
         String id,
@@ -16,17 +17,19 @@ public record CourseLessonsResponse(
         GradeEnum grade,
         Integer price,
         String coverImage,
-        SubjectEnum subject,
+        String subject,
         CourseStatus status,
-        String code,
         Long teacherId,
-        String instructorName,
-        int lessonCount,
-        LocalDateTime createdAt,
-        LocalDateTime updatedAt,
+        String teacherName,
+        List<SectionResponse> sections,
         List<LessonDetailResponse> lessons) {
 
-    public static CourseLessonsResponse from(Course course, List<LessonDetailResponse> lessons, String instructorName) {
+    public static CourseLessonsResponse from(Course course, List<Section> sections, List<LessonDetailResponse> lessons) {
+        Teacher teacher = course.getTeacher();
+        String teacherName = null;
+        if (teacher != null && teacher.getUserAccount() != null) {
+            teacherName = (teacher.getUserAccount().getFirstName() + " " + teacher.getUserAccount().getLastName()).trim();
+        }
         return new CourseLessonsResponse(
                 course.getId(),
                 course.getName(),
@@ -36,12 +39,9 @@ public record CourseLessonsResponse(
                 course.getCoverImage(),
                 course.getSubject(),
                 course.getStatus(),
-                course.getCode(),
                 course.getTeacherId(),
-                instructorName,
-                lessons == null ? 0 : lessons.size(),
-                course.getCreatedAt(),
-                course.getUpdatedAt(),
+                teacherName,
+                sections.stream().map(SectionResponse::from).toList(),
                 lessons);
     }
 }

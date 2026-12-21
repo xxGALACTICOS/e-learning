@@ -13,7 +13,7 @@ export interface StudioGrade {
   id: string;
   code: string;
   label: string;
-  stage: 'Preparatory' | 'Secondary';
+  stage: 'المرحلة الإعدادية' | 'المرحلة الثانوية' | 'Preparatory' | 'Secondary';
   description: string;
   icon: string;
   featuredBadge?: string;
@@ -72,16 +72,31 @@ export type EngagementLevel = 'High' | 'Moderate' | 'At Risk';
 
 export interface StudentCourseProgress {
   id: string;
+  studentId: number;
   studentName: string;
+  studentPhone: string;
   studentYear: string;
   courseId: string;
   courseTitle: string;
+  enrolledAt: string;
   completedLessons: number;
   totalLessons: number;
   completionPercent: number;
-  averageScore: number;
-  timeSpentHours: number;
+  quizAttempts: number;
+  averageScore: number | null;
+  homeworkSubmittedCount: number;
+  homeworkGradedCount: number;
+  homeworkPendingCount: number;
   lastActive: string;
   engagement: EngagementLevel;
-  instructorNote?: string;
+}
+
+export interface CourseEngagementOverview {
+  courseId: string;
+  courseTitle: string;
+  studentCount: number;
+  totalLessons: number;
+  averageCompletion: number;
+  averageScore: number | null;
+  pendingHomeworks: number;
 }

@@ -65,7 +65,7 @@ public class TeacherInviteController {
             @ApiResponse(responseCode = "201", description = "Teacher account created", content = @Content(schema = @Schema(implementation = TeacherInvitePublicResponse.class))),
             @ApiResponse(responseCode = "400", description = "Invalid request/token mismatch", content = @Content),
             @ApiResponse(responseCode = "404", description = "Invite not found/invalid", content = @Content),
-            @ApiResponse(responseCode = "409", description = "Invite used / phone or email conflict", content = @Content),
+            @ApiResponse(responseCode = "409", description = "Invite used / phone conflict", content = @Content),
             @ApiResponse(responseCode = "410", description = "Invite expired", content = @Content)
     })
     public ResponseEntity<TeacherInvitePublicResponse> completeInvite(
